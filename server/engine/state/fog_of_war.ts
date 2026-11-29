@@ -204,6 +204,8 @@ export class FogOfWarFilter {
       playersList.push(playerSnapshot);
     });
 
+    playersList.sort((a, b) => a.seatIndex - b.seatIndex);
+
     const activeReactions = state.pendingReactions.filter((r: any) => {
       const target = state.players.get(r.targetPlayerId);
       return Boolean(target && !target.isDead);

@@ -107,6 +107,7 @@ class GameEngine {
             enableCharacterSelect: enableCharSelect,
             expansions,
             is3PlayerVariant: enable3PVariant,
+            shuffleSeats: Boolean(options?.shuffleSeats),
             recentCharacterIdsByPlayer: options?.recentCharacterIdsByPlayer,
             remainingCharacterIds: options?.remainingCharacterIds,
         });

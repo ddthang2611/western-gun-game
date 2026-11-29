@@ -27,6 +27,7 @@ export const CharacterCandidateCard: React.FC<CharacterCandidateCardProps> = ({
         />
       }
       delayMs={200}
+      touchMode="hold"
     >
       <button
         type="button"

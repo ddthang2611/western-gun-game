@@ -3,6 +3,8 @@
 .ui-popover {
   display: inline-block;
   position: relative;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
 
   &__panel {
     position: fixed;
@@ -38,7 +40,5 @@
     font-weight: bold;
     color: $western-text-gold;
     margin-bottom: 4px;
-    border-bottom: 1px solid rgba(201, 147, 59, 0.3);
-    padding-bottom: 3px;
   }
 }

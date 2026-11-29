@@ -1,5 +1,5 @@
 import { GameEngine } from "../engine/game_engine";
-import { BotDecisionEngine } from "../engine/bot/index";
+import { BotDecisionEngine, buildForcedCardFallback } from "../engine/bot/index";
 import { DomainEvent, PlayerCommand } from "../engine/types/actions";
 
 export type BotCommandExecutor = (
@@ -331,6 +331,8 @@ export class BotRunner {
         return { playerId: botId, type: "END_TURN", discardCardIds: discardIds };
       }
       if (snap.currentPhase === 2) {
+        const forcedCmd = buildForcedCardFallback(snap, botId);
+        if (forcedCmd) return forcedCmd;
         return { playerId: botId, type: "END_TURN" };
       }
     }
