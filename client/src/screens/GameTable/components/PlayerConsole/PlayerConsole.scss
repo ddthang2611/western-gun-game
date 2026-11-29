@@ -55,14 +55,14 @@
     line-height: 1.2;
     display: flex;
     align-items: center;
-    justify-content: center;
-    text-align: center;
+    justify-content: flex-start;
+    gap: 7px;
     color: transparent;
     font-weight: 500;
     transition: all 0.2s ease;
     cursor: default;
     box-sizing: border-box;
-    @include text-truncate;
+    min-width: 0;
 
     &--occupied {
       border-color: $western-border-gold;
@@ -76,6 +76,17 @@
       background-color: rgba(14, 10, 7, 0.22);
       border: 1px dashed rgba(110, 80, 52, 0.22);
     }
+  }
+
+  &__equip-icon {
+    flex-shrink: 0;
+    display: block;
+  }
+
+  &__equip-name {
+    min-width: 0;
+    flex: 1;
+    @include text-truncate;
   }
 
   &__console-hand {
@@ -339,7 +350,13 @@
     &__equip-slot {
       min-height: 21px;
       padding: 2px 4px;
+      gap: 5px;
       font-size: 10px;
+    }
+
+    &__equip-icon {
+      width: 14px;
+      height: 14px;
     }
   }
 

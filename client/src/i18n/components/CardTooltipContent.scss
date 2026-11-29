@@ -13,6 +13,39 @@
   gap: 4px;
 }
 
+.wg-card-tooltip__tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+
+  &--offensive {
+    background: rgba(185, 28, 28, 0.34);
+    border: 1px solid rgba(248, 113, 113, 0.72);
+    color: #fecaca;
+  }
+
+  &--defensive {
+    background: rgba(21, 128, 61, 0.34);
+    border: 1px solid rgba(74, 222, 128, 0.72);
+    color: #bbf7d0;
+  }
+
+  &--slot_1,
+  &--slot_2,
+  &--slot_3,
+  &--slot_4,
+  &--slot_5,
+  &--slot_6 {
+    background: rgba(29, 78, 216, 0.34);
+    border: 1px solid rgba(96, 165, 250, 0.72);
+    color: #bfdbfe;
+  }
+}
+
 .wg-card-tooltip__badge {
   display: inline-flex;
   align-items: center;
@@ -58,8 +91,7 @@
 
 .wg-card-tooltip__secondary {
   margin-top: 2px;
-  padding-top: 6px;
-  border-top: 1px dashed rgba(212, 175, 55, 0.25);
+  padding-top: 2px;
   display: flex;
   align-items: flex-start;
   gap: 6px;

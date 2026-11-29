@@ -2,6 +2,7 @@ import React from "react";
 import type { GreenCard } from "../../../../types/game";
 import { CardTooltipContent, useI18n } from "../../../../i18n";
 import { DebouncedPopover } from "../../../../components/ui";
+import { resolveCardTacticalTag } from "../../../../utils/cardTags";
 
 export interface GreenDelayGridProps {
   greenCards: GreenCard[];
@@ -47,11 +48,13 @@ export const GreenDelayGrid: React.FC<GreenDelayGridProps> = ({
               key={gCard.id}
               content={
                 <CardTooltipContent
+                  tacticalTag={resolveCardTacticalTag(gCard.card)}
                   primaryDesc={cardLoc.primary.desc || gCard.card.desc}
                   secondaryDesc={cardLoc.secondary?.desc}
                 />
               }
               delayMs={250}
+              touchMode="hold"
             >
               <button
                 type="button"

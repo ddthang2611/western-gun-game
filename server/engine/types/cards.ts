@@ -1,6 +1,15 @@
 export type Suit = "spades" | "hearts" | "diamonds" | "clubs";
 export type Rank = "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "J" | "Q" | "K" | "A";
 export type CardBorder = "brown" | "blue" | "green";
+export type CardTacticalTag =
+  | "offensive"
+  | "defensive"
+  | "slot_1"
+  | "slot_2"
+  | "slot_3"
+  | "slot_4"
+  | "slot_5"
+  | "slot_6";
 export type CardCategory = "action" | "weapon" | "equipment" | "green_delay" | "green_delayed" | "event" | string;
 
 export interface EngineCard {
@@ -11,6 +20,7 @@ export interface EngineCard {
   name: string;
   border: CardBorder;
   category: CardCategory;
+  tacticalTag?: CardTacticalTag;
   weaponRange?: number;
   rank: Rank;
   suit: Suit;

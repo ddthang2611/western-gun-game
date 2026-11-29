@@ -1,6 +1,15 @@
 export type Suit = "spades" | "hearts" | "diamonds" | "clubs";
 export type Rank = "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "J" | "Q" | "K" | "A";
 export type CardBorder = "brown" | "blue" | "green";
+export type CardTacticalTag =
+  | "offensive"
+  | "defensive"
+  | "slot_1"
+  | "slot_2"
+  | "slot_3"
+  | "slot_4"
+  | "slot_5"
+  | "slot_6";
 export type RoleType = "sheriff" | "deputy" | "outlaw" | "renegade";
 
 export interface Card {
@@ -8,6 +17,7 @@ export interface Card {
   templateId?: string;
   name: string;
   border: CardBorder;
+  tacticalTag?: CardTacticalTag;
   rank: Rank;
   suit: Suit;
   desc: string;

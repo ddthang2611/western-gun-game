@@ -1,8 +1,10 @@
 import React from "react";
+import type { CardTacticalTag } from "../../types/game";
 import { useI18n } from "../useI18n";
 import "./CardTooltipContent.scss";
 
 interface CardTooltipContentProps {
+  tacticalTag?: CardTacticalTag;
   typeLabel?: string;
   primaryDesc: string;
   secondaryTitle?: string;
@@ -14,6 +16,7 @@ interface CardTooltipContentProps {
 }
 
 export const CardTooltipContent: React.FC<CardTooltipContentProps> = ({
+  tacticalTag,
   typeLabel,
   primaryDesc,
   secondaryTitle,
@@ -29,8 +32,13 @@ export const CardTooltipContent: React.FC<CardTooltipContentProps> = ({
 
   return (
     <div className="wg-card-tooltip">
-      {(typeLabel || range !== undefined || (rank && suitSym)) && (
+      {(tacticalTag || typeLabel || range !== undefined || (rank && suitSym)) && (
         <div className="wg-card-tooltip__badges">
+          {tacticalTag && (
+            <span className={`wg-card-tooltip__tag wg-card-tooltip__tag--${tacticalTag}`}>
+              {t(`popover.tag.${tacticalTag}`)}
+            </span>
+          )}
           {typeLabel && <span className="wg-card-tooltip__badge">{typeLabel}</span>}
           {range !== undefined && (
             <span className="wg-card-tooltip__badge wg-card-tooltip__badge--range">

@@ -6,6 +6,7 @@ import {
   EngineEventCard,
   CardBorder,
   CardCategory,
+  CardTacticalTag,
   Rank,
   Suit,
 } from "../engine/types/cards";
@@ -517,6 +518,7 @@ export class GameSessionManager {
       name: c.name_en,
       border: c.border as CardBorder,
       category: c.category as CardCategory,
+      tacticalTag: (c.tactical_tag as CardTacticalTag) || undefined,
       weaponRange: c.weapon_range || undefined,
       rank: c.rank as Rank,
       suit: c.suit as Suit,
@@ -786,6 +788,7 @@ export class GameSessionManager {
           enableCharacterSelect: true,
           expansions,
           enable3PlayerVariant: is3PVariant,
+          shuffleSeats: true,
           recentCharacterIdsByPlayer: recentByPlayer,
           remainingCharacterIds: remainingIds,
         }

@@ -24,10 +24,12 @@ export const OpponentJudgementBadges: React.FC<OpponentJudgementBadgesProps> = (
         <DebouncedPopover
           content={
             <CardTooltipContent
+              tacticalTag="offensive"
               primaryDesc={jailLoc.primary.desc}
               secondaryDesc={jailLoc.secondary?.desc}
             />
           }
+          touchMode="tap"
         >
           <Badge variant="info" shape="diamond">
             J
@@ -38,10 +40,12 @@ export const OpponentJudgementBadges: React.FC<OpponentJudgementBadgesProps> = (
         <DebouncedPopover
           content={
             <CardTooltipContent
+              tacticalTag="offensive"
               primaryDesc={dynamiteLoc.primary.desc}
               secondaryDesc={dynamiteLoc.secondary?.desc}
             />
           }
+          touchMode="tap"
         >
           <Badge variant="danger" shape="diamond">
             D

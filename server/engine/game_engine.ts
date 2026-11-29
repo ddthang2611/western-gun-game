@@ -102,6 +102,7 @@ export class GameEngine {
       enableCharacterSelect?: boolean;
       expansions?: string[];
       enable3PlayerVariant?: boolean;
+      shuffleSeats?: boolean;
       recentCharacterIdsByPlayer?: ReadonlyMap<string, ReadonlySet<string>>;
       remainingCharacterIds?: ReadonlySet<string>;
     }
@@ -157,6 +158,7 @@ export class GameEngine {
         enableCharacterSelect: enableCharSelect,
         expansions,
         is3PlayerVariant: enable3PVariant,
+        shuffleSeats: Boolean(options?.shuffleSeats),
         recentCharacterIdsByPlayer: options?.recentCharacterIdsByPlayer,
         remainingCharacterIds: options?.remainingCharacterIds,
       }

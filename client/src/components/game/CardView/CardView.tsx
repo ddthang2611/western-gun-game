@@ -1,6 +1,7 @@
 import React from "react";
 import type { Card, Suit } from "../../../types/game";
 import { CardTooltipContent, useI18n } from "../../../i18n";
+import { resolveCardTacticalTag } from "../../../utils/cardTags";
 import { DebouncedPopover } from "../../ui/DebouncedPopover/DebouncedPopover";
 import "./CardView.scss";
 
@@ -115,11 +116,13 @@ export const CardView: React.FC<CardViewProps> = ({
     <DebouncedPopover
       content={
         <CardTooltipContent
+          tacticalTag={resolveCardTacticalTag(card)}
           primaryDesc={primary.desc || card.desc}
           secondaryDesc={secondary?.desc}
         />
       }
       delayMs={300}
+      touchMode={onClick ? "hold" : "tap"}
     >
       {cardElement}
     </DebouncedPopover>

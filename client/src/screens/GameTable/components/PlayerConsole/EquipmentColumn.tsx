@@ -1,7 +1,8 @@
 import React from "react";
 import type { EquipmentSlot } from "../../../../types/game";
 import { CardTooltipContent, useI18n } from "../../../../i18n";
-import { DebouncedPopover } from "../../../../components/ui";
+import { DebouncedPopover, EquipmentSlotIcon } from "../../../../components/ui";
+import { resolveCardTacticalTag } from "../../../../utils/cardTags";
 import { getFixedEquipmentSlots } from "../../../../utils/equipments";
 
 export interface EquipmentColumnProps {
@@ -28,7 +29,14 @@ export const EquipmentColumn: React.FC<EquipmentColumnProps> = ({
               data-flight-anchor={anchor}
               className="game-table__equip-slot game-table__equip-slot--empty"
               aria-hidden="true"
-            />
+            >
+              <EquipmentSlotIcon
+                slotKey={slot.slotKey}
+                active={false}
+                size={16}
+                className="game-table__equip-icon"
+              />
+            </div>
           );
         }
 
@@ -39,17 +47,25 @@ export const EquipmentColumn: React.FC<EquipmentColumnProps> = ({
             key={slot.slotKey}
             content={
               <CardTooltipContent
+                tacticalTag={resolveCardTacticalTag(slot.card)}
                 primaryDesc={cardLoc.primary.desc || slot.card.desc}
                 secondaryDesc={cardLoc.secondary?.desc}
               />
             }
             delayMs={250}
+            touchMode="tap"
           >
             <div
               data-flight-anchor={anchor}
               className="game-table__equip-slot game-table__equip-slot--occupied"
             >
-              {slot.card.name}
+              <EquipmentSlotIcon
+                slotKey={slot.slotKey}
+                active
+                size={16}
+                className="game-table__equip-icon"
+              />
+              <span className="game-table__equip-name">{slot.card.name}</span>
             </div>
           </DebouncedPopover>
         );

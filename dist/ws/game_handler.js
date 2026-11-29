@@ -454,6 +454,7 @@ class GameSessionManager {
             name: c.name_en,
             border: c.border,
             category: c.category,
+            tacticalTag: c.tactical_tag || undefined,
             weaponRange: c.weapon_range || undefined,
             rank: c.rank,
             suit: c.suit,
@@ -671,6 +672,7 @@ class GameSessionManager {
                 enableCharacterSelect: true,
                 expansions,
                 enable3PlayerVariant: is3PVariant,
+                shuffleSeats: true,
                 recentCharacterIdsByPlayer: recentByPlayer,
                 remainingCharacterIds: remainingIds,
             });

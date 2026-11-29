@@ -123,6 +123,7 @@ class SetupDealer {
         let enableCharacterSelect = false;
         let expansions;
         let is3PlayerVariant = false;
+        let shuffleSeats = false;
         let recentCharacterIdsByPlayer;
         let remainingCharacterIds;
         if ("playerIds" in stateOrOptions) {
@@ -135,6 +136,7 @@ class SetupDealer {
             enableCharacterSelect = Boolean(stateOrOptions.enableCharacterSelect);
             expansions = stateOrOptions.expansions ?? state?.expansions;
             is3PlayerVariant = Boolean(stateOrOptions.is3PlayerVariant ?? state?.is3PlayerVariant);
+            shuffleSeats = Boolean(stateOrOptions.shuffleSeats);
             recentCharacterIdsByPlayer = stateOrOptions.recentCharacterIdsByPlayer;
             remainingCharacterIds = stateOrOptions.remainingCharacterIds;
         }
@@ -147,17 +149,19 @@ class SetupDealer {
             enableCharacterSelect = Boolean(optionsArg?.enableCharacterSelect);
             expansions = optionsArg?.expansions ?? state.expansions;
             is3PlayerVariant = Boolean(optionsArg?.is3PlayerVariant ?? state.is3PlayerVariant);
+            shuffleSeats = Boolean(optionsArg?.shuffleSeats);
             recentCharacterIdsByPlayer = optionsArg?.recentCharacterIdsByPlayer;
             remainingCharacterIds = optionsArg?.remainingCharacterIds;
         }
-        const use3PVariant = playerInfos.length === 3 && is3PlayerVariant;
-        const roles = this.shuffleArray(this.getRoleDistribution(playerInfos.length, use3PVariant));
+        const seatedPlayers = shuffleSeats ? this.shuffleArray(playerInfos) : playerInfos;
+        const use3PVariant = seatedPlayers.length === 3 && is3PlayerVariant;
+        const roles = this.shuffleArray(this.getRoleDistribution(seatedPlayers.length, use3PVariant));
         const requiredCount = dualCharacterMode ? 2 : 1;
         const desiredCandidateCount = requiredCount === 2 ? 4 : 3;
         const filteredChars = this.filterByExpansions(allCharacters, expansions);
-        const minRequired = playerInfos.length * requiredCount;
+        const minRequired = seatedPlayers.length * requiredCount;
         const charSource = filteredChars.length >= minRequired ? filteredChars : allCharacters;
-        const maxDisjointPerPlayer = Math.max(requiredCount, Math.floor(charSource.length / Math.max(1, playerInfos.length)));
+        const maxDisjointPerPlayer = Math.max(requiredCount, Math.floor(charSource.length / Math.max(1, seatedPlayers.length)));
         const candidateCount = Math.min(desiredCandidateCount, maxDisjointPerPlayer);
         // Draw from unseen room shoe first before reshuffled used characters
         const characterPool = remainingCharacterIds?.size
@@ -172,7 +176,7 @@ class SetupDealer {
             state.is3PlayerVariant = use3PVariant;
             state.pendingCharacterSelect.clear();
         }
-        const dealOrder = this.shuffleArray(playerInfos);
+        const dealOrder = this.shuffleArray(seatedPlayers);
         const perPlayerDrawCount = enableCharacterSelect && state ? candidateCount : requiredCount;
         const dealtByPlayer = new Map();
         for (const user of dealOrder) {
@@ -182,7 +186,7 @@ class SetupDealer {
         const players = new Map();
         let sheriffId = "";
         let deputyId = "";
-        playerInfos.forEach((user, index) => {
+        seatedPlayers.forEach((user, index) => {
             const role = roles[index];
             const isSheriff = !use3PVariant && role === "sheriff";
             if (isSheriff)

@@ -1,6 +1,7 @@
 import React from "react";
 import type { Player } from "../../../types/game";
 import { CardTooltipContent, useI18n } from "../../../i18n";
+import { resolveCardTacticalTag } from "../../../utils/cardTags";
 import { getFixedEquipmentSlots } from "../../../utils/equipments";
 import { BulletMeter } from "../BulletMeter/BulletMeter";
 import { CharacterPortrait } from "../CharacterPortrait/CharacterPortrait";
@@ -140,6 +141,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                       secondaryDesc={charLoc.secondary?.desc}
                     />
                   }
+                  touchMode={canSelect ? "hold" : "tap"}
                 >
                   <div className="opponent-seat__hero-slot">
                     <CharacterPortrait character={hero} size="seat" />
@@ -200,11 +202,13 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     key={slot.slotKey}
                     content={
                       <CardTooltipContent
+                        tacticalTag={resolveCardTacticalTag(slot.card)}
                         primaryDesc={cardLoc.primary.desc || slot.card.desc}
                         secondaryDesc={cardLoc.secondary?.desc}
                       />
                     }
                     delayMs={250}
+                    touchMode={canSelect ? "hold" : "tap"}
                   >
                     <div
                       data-flight-anchor={anchor}
@@ -255,11 +259,13 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     key={gCard.id || `grn_${idx}`}
                     content={
                       <CardTooltipContent
+                        tacticalTag={resolveCardTacticalTag(gCard.card)}
                         primaryDesc={gLoc.primary.desc || gCard.card.desc}
                         secondaryDesc={gLoc.secondary?.desc}
                       />
                     }
                     delayMs={250}
+                    touchMode={canSelect ? "hold" : "tap"}
                   >
                     <div
                       className={`opponent-seat__equip-row ${

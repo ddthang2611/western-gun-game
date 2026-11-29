@@ -2,6 +2,7 @@ import React from "react";
 import type { RoleType, Card, Suit, StructuredLogEntry } from "../../../types/game";
 import { CardTooltipContent, useI18n } from "../../../i18n";
 import { DebouncedPopover } from "../../../components/ui";
+import { resolveCardTacticalTag } from "../../../utils/cardTags";
 import { formatSimpleLog } from "../../../utils/formatters";
 import "./TableSidebar.scss";
 
@@ -73,11 +74,13 @@ export const TableSidebar: React.FC<TableSidebarProps> = ({
               <DebouncedPopover
                 content={
                   <CardTooltipContent
+                    tacticalTag={resolveCardTacticalTag(topDiscard)}
                     primaryDesc={topCardLoc.primary.desc || topDiscard.desc}
                     secondaryDesc={topCardLoc.secondary?.desc}
                   />
                 }
                 delayMs={200}
+                touchMode="tap"
               >
                 <div
                   className="game-table__pile-card game-table__pile-card--discard"

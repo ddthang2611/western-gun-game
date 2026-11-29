@@ -8,8 +8,12 @@ export interface DebouncedPopoverProps {
   delayMs?: number;
   children: React.ReactNode;
   position?: "top" | "bottom" | "auto";
+  touchMode?: "tap" | "hold";
   className?: string;
 }
+
+const TOUCH_HOLD_MS = 150;
+const TOUCH_DRAG_PX = 12;
 
 export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
   content,
@@ -17,6 +21,7 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
   delayMs = 300,
   children,
   position = "auto",
+  touchMode = "hold",
   className = "",
 }) => {
   const [isVisible, setIsVisible] = useState(false);
@@ -29,53 +34,68 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
 
   const tooltipId = useId();
   const timerRef = useRef<number | null>(null);
+  const touchHoldTimerRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const initialPosRef = useRef<{ x: number; y: number } | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchMovedRef = useRef(false);
+  const openedByHoldRef = useRef(false);
+  const lastTouchAtRef = useRef(0);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    if (touchHoldTimerRef.current !== null) {
+      window.clearTimeout(touchHoldTimerRef.current);
+      touchHoldTimerRef.current = null;
+    }
   }, []);
 
-  const scheduleOpen = useCallback(() => {
-    timerRef.current = window.setTimeout(() => {
-      if (!containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      const canPlaceAbove = rect.top >= 175;
-      const placeAbove =
-        position === "top"
-          ? canPlaceAbove
-          : position === "bottom"
-          ? false
-          : canPlaceAbove && (rect.bottom + 170 > window.innerHeight || rect.top > window.innerHeight * 0.48);
+  const openAtAnchor = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const canPlaceAbove = rect.top >= 175;
+    const placeAbove =
+      position === "top"
+        ? canPlaceAbove
+        : position === "bottom"
+        ? false
+        : canPlaceAbove && (rect.bottom + 170 > window.innerHeight || rect.top > window.innerHeight * 0.48);
 
-      setPortalTarget(containerRef.current.closest("dialog") || document.body);
-      setCoords({
-        x: Math.min(Math.max(rect.left + rect.width / 2, 150), window.innerWidth - 150),
-        y: placeAbove ? Math.max(rect.top - 8, 12) : Math.min(rect.bottom + 8, window.innerHeight - 16),
-        placeAbove,
-      });
-      setIsVisible(true);
-    }, delayMs);
-  }, [delayMs, position]);
+    setPortalTarget(containerRef.current.closest("dialog") || document.body);
+    setCoords({
+      x: Math.min(Math.max(rect.left + rect.width / 2, 150), window.innerWidth - 150),
+      y: placeAbove ? Math.max(rect.top - 8, 12) : Math.min(rect.bottom + 8, window.innerHeight - 16),
+      placeAbove,
+    });
+    setIsVisible(true);
+  }, [position]);
+
+  const scheduleOpen = useCallback(() => {
+    timerRef.current = window.setTimeout(openAtAnchor, delayMs);
+  }, [delayMs, openAtAnchor]);
 
   const handleClose = useCallback(() => {
     clearTimer();
     initialPosRef.current = null;
+    touchStartRef.current = null;
     setIsVisible(false);
   }, [clearTimer]);
 
+  const isRecentTouch = () => Date.now() - lastTouchAtRef.current < 800;
+
   const handleMouseEnter = (e: React.MouseEvent) => {
+    if (isRecentTouch()) return;
     clearTimer();
     initialPosRef.current = { x: e.clientX, y: e.clientY };
     scheduleOpen();
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (!initialPosRef.current || isVisible) return;
+    if (isRecentTouch() || !initialPosRef.current || isVisible) return;
     const dx = Math.abs(e.clientX - initialPosRef.current.x);
     const dy = Math.abs(e.clientY - initialPosRef.current.y);
 
@@ -83,6 +103,75 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
       initialPosRef.current = { x: e.clientX, y: e.clientY };
       clearTimer();
       scheduleOpen();
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+    lastTouchAtRef.current = Date.now();
+    clearTimer();
+    touchStartRef.current = { x: e.clientX, y: e.clientY };
+    touchMovedRef.current = false;
+    openedByHoldRef.current = false;
+
+    touchHoldTimerRef.current = window.setTimeout(() => {
+      touchHoldTimerRef.current = null;
+      openedByHoldRef.current = true;
+      openAtAnchor();
+    }, TOUCH_HOLD_MS);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if ((e.pointerType !== "touch" && e.pointerType !== "pen") || !touchStartRef.current) {
+      return;
+    }
+    const dx = e.clientX - touchStartRef.current.x;
+    const dy = e.clientY - touchStartRef.current.y;
+    if (Math.hypot(dx, dy) > TOUCH_DRAG_PX) {
+      touchMovedRef.current = true;
+      if (touchHoldTimerRef.current !== null) {
+        window.clearTimeout(touchHoldTimerRef.current);
+        touchHoldTimerRef.current = null;
+      }
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+    lastTouchAtRef.current = Date.now();
+    if (touchHoldTimerRef.current !== null) {
+      window.clearTimeout(touchHoldTimerRef.current);
+      touchHoldTimerRef.current = null;
+    }
+    if (!openedByHoldRef.current && !touchMovedRef.current && touchMode === "tap") {
+      if (isVisible) {
+        handleClose();
+      } else {
+        openAtAnchor();
+      }
+    }
+    touchStartRef.current = null;
+  };
+
+  const handlePointerCancel = () => {
+    if (touchHoldTimerRef.current !== null) {
+      window.clearTimeout(touchHoldTimerRef.current);
+      touchHoldTimerRef.current = null;
+    }
+    touchStartRef.current = null;
+  };
+
+  const handleClickCapture = (e: React.MouseEvent) => {
+    if (openedByHoldRef.current) {
+      openedByHoldRef.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    if (isRecentTouch()) {
+      e.preventDefault();
     }
   };
 
@@ -115,8 +204,22 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
         handleClose();
       }
     };
+    const onDocPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (
+        target &&
+        !containerRef.current?.contains(target) &&
+        !panelRef.current?.contains(target)
+      ) {
+        handleClose();
+      }
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onDocPointerDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onDocPointerDown, true);
+    };
   }, [isVisible, handleClose]);
 
   useEffect(() => {
@@ -144,7 +247,14 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
       onMouseEnter={handleMouseEnter}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleClose}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onClickCapture={handleClickCapture}
+      onContextMenu={handleContextMenu}
       onFocus={() => {
+        if (isRecentTouch()) return;
         clearTimer();
         scheduleOpen();
       }}

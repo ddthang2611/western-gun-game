@@ -19,6 +19,16 @@ export interface UiComponentRow {
   height: number;
 }
 
+export type DbCardTacticalTag =
+  | "offensive"
+  | "defensive"
+  | "slot_1"
+  | "slot_2"
+  | "slot_3"
+  | "slot_4"
+  | "slot_5"
+  | "slot_6";
+
 export interface CardTemplateRow {
   template_id: string;
   pack: string;
@@ -26,6 +36,7 @@ export interface CardTemplateRow {
   name_en: string;
   border: string;
   category: string;
+  tactical_tag?: DbCardTacticalTag;
   weapon_range: number | null;
   target_type: string;
   max_distance: number | null;
@@ -65,6 +76,7 @@ export interface CardRow {
   name_en: string;
   border: string;
   category: string;
+  tactical_tag?: DbCardTacticalTag;
   weapon_range: number | null;
   rank: string;
   rank_value: number;

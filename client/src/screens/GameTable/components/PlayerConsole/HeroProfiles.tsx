@@ -33,6 +33,7 @@ export const HeroProfiles: React.FC<HeroProfilesProps> = ({
                   />
                 }
                 delayMs={250}
+                touchMode="tap"
               >
               <div className="game-table__hero-portrait-wrap">
                 <CharacterPortrait

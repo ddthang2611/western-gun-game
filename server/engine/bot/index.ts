@@ -1,5 +1,6 @@
 export { BotDecisionEngine } from "./bot_decision_engine";
 export { BotBeliefTracker } from "./bot_belief_tracker";
+export { buildForcedCardFallback } from "./bot_action_planner";
 export {
   evaluateCharacterForRole,
   evaluateKeepValue,

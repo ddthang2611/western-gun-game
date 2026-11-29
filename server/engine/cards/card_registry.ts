@@ -53,6 +53,7 @@ export interface CardDefinition {
   healAmount?: number;
   drawOnPlay?: number;
   slotKey?: EquipmentSlotKey;
+  replacesExistingSlot?: boolean;
   weaponRange?: number;
   greenKind?: "ACTIVE" | "DEFENSE";
   manipulation?: "STEAL" | "DESTROY";
@@ -236,26 +237,31 @@ const CARD_DEFINITIONS: CardDefinition[] = [
   def("VOLCANIC", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "weapon",
+    replacesExistingSlot: true,
     weaponRange: 1,
   }),
   def("SCHOFIELD", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "weapon",
+    replacesExistingSlot: true,
     weaponRange: 2,
   }),
   def("REMINGTON", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "weapon",
+    replacesExistingSlot: true,
     weaponRange: 3,
   }),
   def("REV. CARABINE", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "weapon",
+    replacesExistingSlot: true,
     weaponRange: 4,
   }),
   def("WINCHESTER", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "weapon",
+    replacesExistingSlot: true,
     weaponRange: 5,
   }),
 
@@ -466,6 +472,11 @@ export class CardRegistry {
   // Check weapon card
   public static isWeaponCard(cardOrName: EngineCard | string): boolean {
     return this.get(cardOrName)?.slotKey === "weapon";
+  }
+
+  // Check if equip replaces slot
+  public static replacesExistingSlot(cardOrName: EngineCard | string): boolean {
+    return Boolean(this.get(cardOrName)?.replacesExistingSlot);
   }
 
   // Resolve equipment slot key
