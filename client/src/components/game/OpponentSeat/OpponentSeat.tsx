@@ -1,22 +1,29 @@
-import React from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Player } from "../../../types/game";
 import { CardTooltipContent, useI18n } from "../../../i18n";
 import { resolveCardTacticalTag } from "../../../utils/cardTags";
-import { getFixedEquipmentSlots } from "../../../utils/equipments";
+import {
+  getExtraEquipments,
+  getFixedEquipmentSlots,
+  normalizeEquipmentName,
+} from "../../../utils/equipments";
 import { BulletMeter } from "../BulletMeter/BulletMeter";
 import { CharacterPortrait } from "../CharacterPortrait/CharacterPortrait";
 import { DebouncedPopover } from "../../ui/DebouncedPopover/DebouncedPopover";
 import { Badge } from "../../ui/Badge/Badge";
+import { EquipmentSlotIcon } from "../../ui/icons/Icons";
 import { OpponentJudgementBadges } from "./OpponentJudgementBadges";
 import "./OpponentSeat.scss";
 
 export interface OpponentSeatProps {
   player: Player;
   isCurrentTurn?: boolean;
+  isNearDeath?: boolean;
   isTargetSelected?: boolean;
   isTargetable?: boolean;
   isInRange?: boolean;
   distance?: number;
+  myDistanceModKey?: string;
   concealedInPlayCardIds?: string[];
   onSelectTarget?: () => void;
 }
@@ -24,10 +31,12 @@ export interface OpponentSeatProps {
 export const OpponentSeat: React.FC<OpponentSeatProps> = ({
   player,
   isCurrentTurn = false,
+  isNearDeath = false,
   isTargetSelected = false,
   isTargetable = false,
   isInRange = true,
   distance,
+  myDistanceModKey = "",
   concealedInPlayCardIds,
   onSelectTarget,
 }) => {
@@ -51,13 +60,65 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
           !(j.card && concealedSet.has(j.card.id))
       )
     : player.hasDynamite;
-  const isDead = player.hp <= 0;
+
+  const isDead =
+    player.isDead !== undefined
+      ? Boolean(player.isDead)
+      : !isNearDeath && player.hp <= 0;
+  const isNearDeathActive = !isDead && (isNearDeath || player.hp <= 0);
   const canSelect = !isDead && isTargetable && isInRange;
-  const isDimmed = !isDead && isTargetable && !isInRange;
+  const isDimmed = !isDead && !isNearDeathActive && isTargetable && !isInRange;
+
+  const distanceEquipSig = useMemo(() => {
+    const hideouts = getExtraEquipments(player.equipments)
+      .filter((c) => normalizeEquipmentName(c.name) === "HIDEOUT")
+      .map((c) => c.id)
+      .sort()
+      .join(",");
+    return `${myDistanceModKey}|${player.equipments?.horseDef?.id || ""}|${hideouts}`;
+  }, [myDistanceModKey, player.equipments]);
+
+  const prevDistRef = useRef<{ dist?: number; sig: string }>({
+    dist: distance,
+    sig: distanceEquipSig,
+  });
+  const [distDelta, setDistDelta] = useState<{ value: number; key: number } | null>(null);
+
+  useEffect(() => {
+    const prev = prevDistRef.current;
+    prevDistRef.current = { dist: distance, sig: distanceEquipSig };
+    if (
+      isDead ||
+      distance === undefined ||
+      prev.dist === undefined ||
+      distance >= 99 ||
+      prev.dist >= 99 ||
+      prev.sig === distanceEquipSig
+    ) {
+      return;
+    }
+    const delta = distance - prev.dist;
+    if (delta === 0) return;
+    const seq = Date.now();
+    const showTimer = window.setTimeout(() => {
+      setDistDelta({ value: delta, key: seq });
+    }, 0);
+    const clearTimer = window.setTimeout(() => {
+      setDistDelta((curr) => (curr?.key === seq ? null : curr));
+    }, 1500);
+    return () => {
+      window.clearTimeout(showTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [distance, distanceEquipSig, isDead]);
 
   const seatClasses = [
     "opponent-seat",
-    isCurrentTurn && !isDead ? "opponent-seat--active-turn" : "",
+    isNearDeathActive
+      ? "opponent-seat--near-death"
+      : isCurrentTurn && !isDead
+      ? "opponent-seat--active-turn"
+      : "",
     isTargetSelected ? "opponent-seat--selected" : "",
     canSelect ? "opponent-seat--targetable" : "",
     isDead ? "opponent-seat--dead" : isDimmed ? "opponent-seat--out-of-range" : "",
@@ -160,15 +221,29 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
               showText={false}
             />
             {distance !== undefined && (
-              <span
-                className={`opponent-seat__distance ${
-                  isInRange
-                    ? "opponent-seat__distance--in-range"
-                    : "opponent-seat__distance--out-of-range"
-                }`}
-                title={t("table.distanceLabel", { dist: distance })}
-              >
-                D{distance}
+              <span className="opponent-seat__distance-wrap">
+                <span
+                  className={`opponent-seat__distance ${
+                    isInRange
+                      ? "opponent-seat__distance--in-range"
+                      : "opponent-seat__distance--out-of-range"
+                  }`}
+                  title={t("table.distanceLabel", { dist: distance })}
+                >
+                  D{distance}
+                </span>
+                {distDelta && (
+                  <span
+                    key={distDelta.key}
+                    className={`opponent-seat__distance-delta ${
+                      distDelta.value > 0
+                        ? "opponent-seat__distance-delta--up"
+                        : "opponent-seat__distance-delta--down"
+                    }`}
+                  >
+                    {distDelta.value > 0 ? `+${distDelta.value}` : distDelta.value}
+                  </span>
+                )}
               </span>
             )}
           </div>
@@ -192,7 +267,14 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                       data-flight-anchor={anchor}
                       className="opponent-seat__equip-row"
                       aria-hidden="true"
-                    />
+                    >
+                      <EquipmentSlotIcon
+                        slotKey={slot.slotKey}
+                        active={false}
+                        size={14}
+                        className="opponent-seat__equip-placeholder-icon"
+                      />
+                    </div>
                   );
                 }
 

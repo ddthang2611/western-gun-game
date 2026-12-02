@@ -1,6 +1,7 @@
 import {
   SimulationState,
   EnginePlayer,
+  PendingPhase0Continuation,
   PendingTurnStartChoice,
 } from "../types/state";
 import { EngineCard } from "../types/cards";
@@ -356,18 +357,57 @@ export class TurnManager {
     }
 
     state.currentPhase = 0;
+    const entriesBeforePhase0 = ArenaChainManager.ensureChain(state).entries.length;
     const jRes = JudgementPhase.executePhase0(state, player, events);
 
-    if (jRes.waitingForRescue || state.activeChain.length > 0) {
+    if (jRes.waitingForRescue || state.activeChain.length > 0 || state.pendingReactions.length > 0) {
       return;
     }
 
-    if (jRes.playerDied) {
+    if (
+      state.arenaPacingEnabled &&
+      ArenaChainManager.ensureChain(state).entries.length > entriesBeforePhase0
+    ) {
+      state.pendingPhase0Continuation = {
+        playerId: player.id,
+        outcome: jRes.playerDied
+          ? "PLAYER_DIED"
+          : jRes.turnSkipped
+          ? "SKIP_TURN_JAIL"
+          : "PROCEED_PHASE_1",
+      };
+      return;
+    }
+
+    this.completePhase0Continuation(
+      state,
+      {
+        playerId: player.id,
+        outcome: jRes.playerDied
+          ? "PLAYER_DIED"
+          : jRes.turnSkipped
+          ? "SKIP_TURN_JAIL"
+          : "PROCEED_PHASE_1",
+      },
+      events
+    );
+  }
+
+  // Resume Phase 1 or turn skip once Phase 0 arena settles
+  public static completePhase0Continuation(
+    state: SimulationState,
+    cont: PendingPhase0Continuation,
+    events: DomainEvent[]
+  ): void {
+    const player = state.players.get(cont.playerId);
+    if (!player) return;
+
+    if (cont.outcome === "PLAYER_DIED" || player.isDead) {
       this.advanceToNextTurn(state, player.id, events);
       return;
     }
 
-    if (jRes.turnSkipped) {
+    if (cont.outcome === "SKIP_TURN_JAIL") {
       events.push({
         type: "TURN_SKIPPED",
         payload: {

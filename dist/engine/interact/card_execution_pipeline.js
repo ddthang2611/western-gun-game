@@ -139,7 +139,8 @@ class CardExecutionPipeline {
         if (isEquip) {
             const equipSlotKey = def?.slotKey ?? arena_chain_manager_1.ArenaChainManager.resolveEquipmentSlotKey(card);
             if (isWeaponEquip) {
-                if (player.equipments.weapon?.name === card.name) {
+                const replacesSlot = def ? Boolean(def.replacesExistingSlot) : true;
+                if (!replacesSlot && player.equipments.weapon?.name === card.name) {
                     return { ok: false, message: `You already have ${card.name} equipped.` };
                 }
             }
@@ -513,7 +514,9 @@ class CardExecutionPipeline {
         });
         if (plan.isEquip) {
             if (plan.isWeaponEquip && player.equipments.weapon) {
-                atomic_effects_1.AtomicEffects.discardCard(state, player.equipments.weapon, deckManager);
+                const previousWeapon = player.equipments.weapon;
+                player.equipments.weapon = undefined;
+                atomic_effects_1.AtomicEffects.discardCard(state, previousWeapon, deckManager);
             }
             else if (plan.isImmuneShortcut) {
                 atomic_effects_1.AtomicEffects.discardCards(state, removed, deckManager);

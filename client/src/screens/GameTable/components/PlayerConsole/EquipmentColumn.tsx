@@ -33,7 +33,7 @@ export const EquipmentColumn: React.FC<EquipmentColumnProps> = ({
               <EquipmentSlotIcon
                 slotKey={slot.slotKey}
                 active={false}
-                size={16}
+                size={20}
                 className="game-table__equip-icon"
               />
             </div>
@@ -62,7 +62,7 @@ export const EquipmentColumn: React.FC<EquipmentColumnProps> = ({
               <EquipmentSlotIcon
                 slotKey={slot.slotKey}
                 active
-                size={16}
+                size={20}
                 className="game-table__equip-icon"
               />
               <span className="game-table__equip-name">{slot.card.name}</span>

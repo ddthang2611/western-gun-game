@@ -62,6 +62,7 @@ export const EMPTY_LIVE_TABLE: TableState = {
   gameOver: null,
   activeEvent: null,
   matchPaused: false,
+  turnTimer: null,
 };
 
 export interface ComputeActionHintParams {

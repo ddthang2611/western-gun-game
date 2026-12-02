@@ -417,4 +417,9 @@ export interface TableState {
   gameOver?: GameOverInfo | null;
   activeEvent?: ActiveEventInfo | null;
   matchPaused?: boolean;
+  turnTimer?: {
+    remainingMs: number;
+    durationMs: number;
+    isPaused?: boolean;
+  } | null;
 }

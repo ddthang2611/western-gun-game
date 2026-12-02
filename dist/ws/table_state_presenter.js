@@ -28,7 +28,7 @@ function mapClientEquipments(equipments) {
     };
 }
 // Convert sanitized snapshot to client TableState
-function buildTableState(snapshot, playerId, engine, combatLog, matchPaused, isPlayerOnline, matchId, hostId, structuredCombatLog = [], isPlayerBot) {
+function buildTableState(snapshot, playerId, engine, combatLog, matchPaused, isPlayerOnline, matchId, hostId, structuredCombatLog = [], isPlayerBot, turnTimer) {
     const simState = engine.getState();
     const myPlayer = snapshot.players.find((p) => p.id === playerId);
     const mySimPlayer = simState.players.get(playerId);
@@ -240,5 +240,6 @@ function buildTableState(snapshot, playerId, engine, combatLog, matchPaused, isP
         pendingElGringoPick: mappedElGringoPick,
         gameOver: snapshot.gameOver || null,
         matchPaused,
+        turnTimer: turnTimer ?? null,
     };
 }

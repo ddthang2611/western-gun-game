@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.solvePhase3Discard = solvePhase3Discard;
 exports.planPhase2Action = planPhase2Action;
+exports.buildForcedCardFallback = buildForcedCardFallback;
 const card_registry_1 = require("../cards/card_registry");
 const bot_types_1 = require("./bot_types");
 const bot_state_utils_1 = require("./bot_state_utils");
@@ -59,9 +60,269 @@ function planPhase2Action(ctx) {
         !turnMemory.rejectedSignatures.has(c.signature))
         .sort((a, b) => b.score - a.score);
     if (viable.length === 0) {
+        if (forcedId) {
+            const forcedFallback = buildForcedCardFallback(snapshot, botId, turnMemory.rejectedSignatures);
+            if (forcedFallback)
+                return forcedFallback;
+        }
         return { playerId: botId, type: "END_TURN" };
     }
     return viable[0].command;
+}
+// Build fallback command for Law of the West card
+function buildForcedCardFallback(snapshot, botId, rejectedSignatures) {
+    const me = (0, bot_state_utils_1.getPlayerById)(snapshot, botId);
+    const hand = snapshot.myState?.handCards || [];
+    const forcedId = me?.forcedPlayCardId;
+    if (!me || me.isDead || !forcedId)
+        return null;
+    const card = hand.find((c) => c.id === forcedId);
+    if (!card || (0, bot_state_utils_1.isCardBlockedByEvent)(snapshot, me, card))
+        return null;
+    const name = norm(card.name);
+    const isCalamity = (0, bot_state_utils_1.hasSkill)(me, "Calamity Janet", snapshot);
+    const isBangSub = name === "MISSED!" && isCalamity;
+    const def = isBangSub ? card_registry_1.CardRegistry.get("BANG!") : card_registry_1.CardRegistry.get(card);
+    if (!def || (def.zone === "REACTION_ONLY" && !isBangSub))
+        return null;
+    const tryCommand = (cmd) => {
+        if (!rejectedSignatures)
+            return cmd;
+        return rejectedSignatures.has((0, bot_state_utils_1.buildCommandSignature)(cmd)) ? null : cmd;
+    };
+    let extraDiscardId;
+    if (def.extraHandDiscard > 0) {
+        const extra = hand.find((c) => c.id !== card.id);
+        if (!extra)
+            return null;
+        extraDiscardId = extra.id;
+    }
+    const extraFields = extraDiscardId ? { discardCardIds: [extraDiscardId] } : {};
+    if (def.zone === "EQUIP_BLUE" || def.zone === "EQUIP_GREEN") {
+        if (def.slotKey === "weapon") {
+            return tryCommand({ playerId: botId, type: "PLAY_CARD", cardId: card.id });
+        }
+        if (def.zone === "EQUIP_BLUE") {
+            if (def.slotKey === "horseDef" && me.equipments?.horseDef)
+                return null;
+            if (def.slotKey === "horseOff" && me.equipments?.horseOff)
+                return null;
+            if (def.slotKey === "barrel" && me.equipments?.barrel)
+                return null;
+            if (def.slotKey !== "horseDef" &&
+                def.slotKey !== "horseOff" &&
+                def.slotKey !== "barrel" &&
+                (0, bot_state_utils_1.hasEquippedByName)(me, name)) {
+                return null;
+            }
+            return tryCommand({ playerId: botId, type: "PLAY_CARD", cardId: card.id });
+        }
+        if ((me.greenCards || []).some((g) => norm(g.card.name) === name))
+            return null;
+        return tryCommand({ playerId: botId, type: "PLAY_CARD", cardId: card.id });
+    }
+    if (def.zone === "JUDGEMENT") {
+        if (name === "DYNAMITE") {
+            if ((me.judgements || []).some((j) => j.type === "DYNAMITE" || norm(j.card.name) === "DYNAMITE")) {
+                return null;
+            }
+            return tryCommand({ playerId: botId, type: "PLAY_CARD", cardId: card.id });
+        }
+        if (name === "JAIL") {
+            for (const target of snapshot.players) {
+                if (target.isDead || target.id === botId || target.isSheriff)
+                    continue;
+                if ((target.judgements || []).some((j) => j.type === "JAIL"))
+                    continue;
+                const cmd = tryCommand({
+                    playerId: botId,
+                    type: "PLAY_CARD",
+                    cardId: card.id,
+                    targetPlayerId: target.id,
+                });
+                if (cmd)
+                    return cmd;
+            }
+            return null;
+        }
+    }
+    if (def.targeting.scope === "SELF" ||
+        def.targeting.scope === "ALL_LIVING" ||
+        def.targeting.scope === "ALL_OTHERS") {
+        return tryCommand({
+            playerId: botId,
+            type: "PLAY_CARD",
+            cardId: card.id,
+            ...extraFields,
+        });
+    }
+    if (def.targeting.scope === "SINGLE_ANY") {
+        const candidates = snapshot.players.filter((p) => !p.isDead && !p.isGhost);
+        for (const target of candidates) {
+            if (target.id !== botId && (0, bot_state_utils_1.isImmuneToCard)(target, card, me, snapshot))
+                continue;
+            const cmd = tryCommand({
+                playerId: botId,
+                type: "PLAY_CARD",
+                cardId: card.id,
+                targetPlayerId: target.id,
+                ...extraFields,
+            });
+            if (cmd)
+                return cmd;
+        }
+        return tryCommand({
+            playerId: botId,
+            type: "PLAY_CARD",
+            cardId: card.id,
+            targetPlayerId: botId,
+            ...extraFields,
+        });
+    }
+    const others = snapshot.players.filter((p) => !p.isDead && p.id !== botId);
+    if (name === "BANG!" || isBangSub) {
+        const range = (0, bot_state_utils_1.getWeaponRange)(snapshot, me);
+        const bangLimit = (0, bot_state_utils_1.getBangLimit)(snapshot, me);
+        const eventCode = snapshot.activeEvent?.effectCode;
+        const secondBang = eventCode === "EVENT_FOC_SNIPER"
+            ? hand.find((c) => c.id !== card.id &&
+                (norm(c.name) === "BANG!" || (norm(c.name) === "MISSED!" && isCalamity)))
+            : undefined;
+        if (snapshot.bangCountThisTurn < bangLimit) {
+            for (const target of others) {
+                if ((0, bot_state_utils_1.calculateDistance)(snapshot, me, target) > range)
+                    continue;
+                const cmd = tryCommand({
+                    playerId: botId,
+                    type: "PLAY_CARD",
+                    cardId: card.id,
+                    targetPlayerId: target.id,
+                });
+                if (cmd)
+                    return cmd;
+            }
+        }
+        if (secondBang) {
+            for (const target of others) {
+                if ((0, bot_state_utils_1.calculateDistance)(snapshot, me, target) > range)
+                    continue;
+                const cmd = tryCommand({
+                    playerId: botId,
+                    type: "PLAY_CARD",
+                    cardId: card.id,
+                    targetPlayerId: target.id,
+                    discardCardIds: [secondBang.id],
+                });
+                if (cmd)
+                    return cmd;
+            }
+        }
+        if (eventCode === "EVENT_FOC_RICOCHET") {
+            for (const target of others) {
+                const blueCards = (0, bot_state_utils_1.getEquippedBlueCards)(target);
+                const targetArea = blueCards.length > 0
+                    ? "EQUIPMENT"
+                    : (target.greenCards?.length ?? 0) > 0
+                        ? "GREEN"
+                        : (target.judgements?.length ?? 0) > 0
+                            ? "JUDGEMENT"
+                            : null;
+                const targetCardId = blueCards[0]?.id ??
+                    target.greenCards?.[0]?.card.id ??
+                    target.judgements?.[0]?.card?.id;
+                if (!targetArea || !targetCardId)
+                    continue;
+                const cmd = tryCommand({
+                    playerId: botId,
+                    type: "PLAY_CARD",
+                    cardId: card.id,
+                    targetPlayerId: target.id,
+                    targetArea,
+                    targetCardId,
+                });
+                if (cmd)
+                    return cmd;
+            }
+        }
+        return null;
+    }
+    if (card_registry_1.CardRegistry.isManipulationCard(card)) {
+        for (const target of others) {
+            if (def.targeting.distance === "EXACT_1" &&
+                (0, bot_state_utils_1.calculateDistance)(snapshot, me, target) !== 1) {
+                continue;
+            }
+            if (target.handCount > 0) {
+                const cmd = tryCommand({
+                    playerId: botId,
+                    type: "PLAY_CARD",
+                    cardId: card.id,
+                    targetPlayerId: target.id,
+                    targetArea: "HAND",
+                    ...extraFields,
+                });
+                if (cmd)
+                    return cmd;
+            }
+            const blueCards = (0, bot_state_utils_1.getEquippedBlueCards)(target);
+            if (blueCards.length > 0) {
+                const cmd = tryCommand({
+                    playerId: botId,
+                    type: "PLAY_CARD",
+                    cardId: card.id,
+                    targetPlayerId: target.id,
+                    targetArea: "EQUIPMENT",
+                    targetCardId: blueCards[0].id,
+                    ...extraFields,
+                });
+                if (cmd)
+                    return cmd;
+            }
+            if ((target.greenCards?.length ?? 0) > 0) {
+                const cmd = tryCommand({
+                    playerId: botId,
+                    type: "PLAY_CARD",
+                    cardId: card.id,
+                    targetPlayerId: target.id,
+                    targetArea: "GREEN",
+                    targetCardId: target.greenCards[0].card.id,
+                    ...extraFields,
+                });
+                if (cmd)
+                    return cmd;
+            }
+            if ((target.judgements?.length ?? 0) > 0 && target.judgements[0].card) {
+                const cmd = tryCommand({
+                    playerId: botId,
+                    type: "PLAY_CARD",
+                    cardId: card.id,
+                    targetPlayerId: target.id,
+                    targetArea: "JUDGEMENT",
+                    targetCardId: target.judgements[0].card.id,
+                    ...extraFields,
+                });
+                if (cmd)
+                    return cmd;
+            }
+        }
+        return null;
+    }
+    for (const target of others) {
+        if (def.targeting.distance === "EXACT_1" &&
+            (0, bot_state_utils_1.calculateDistance)(snapshot, me, target) !== 1) {
+            continue;
+        }
+        const cmd = tryCommand({
+            playerId: botId,
+            type: "PLAY_CARD",
+            cardId: card.id,
+            targetPlayerId: target.id,
+            ...extraFields,
+        });
+        if (cmd)
+            return cmd;
+    }
+    return null;
 }
 // Collect ready green card activations
 function collectReadyGreenCandidates(ctx, out) {
@@ -470,20 +731,34 @@ function evaluateEquipOrJudgement(card, zone, ctx, out) {
         pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, score, `equip_${name}`);
         return;
     }
-    // Weapon replacement rules with strict Volcanic switch guard
+    // Weapon replacement rules with same-name and forced-play support
+    const isForcedCard = me.forcedPlayCardId === card.id;
+    const isSuzyLastCard = (0, bot_state_utils_1.hasSkill)(me, "Suzy Lafayette", snapshot) && ctx.hand.length === 1;
     const curWeapon = me.equipments?.weapon;
-    if (curWeapon && norm(curWeapon.name) === name)
-        return;
+    const curIsSameName = Boolean(curWeapon && norm(curWeapon.name) === name);
     const curRange = (0, bot_state_utils_1.getWeaponRange)(snapshot, me);
     const newRange = card.weaponRange ?? def?.weaponRange ?? 1;
     const bangCount = countBangCardsInHand(ctx);
     const hasEnemyAtDist1 = ctx.alivePlayers.some((p) => p.id !== botId && (0, bot_target_scorer_1.computeHostility)(p, ctx) > 25 && (0, bot_state_utils_1.calculateDistance)(snapshot, me, p) <= 1);
+    if (curIsSameName) {
+        if (!isForcedCard && !isSuzyLastCard)
+            return;
+        const score = isForcedCard ? 12 : 42;
+        pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, score, "replace_same_weapon");
+        return;
+    }
     if (name === "VOLCANIC") {
         // Only replace long-range weapon with Volcanic when dist-1 enemy exists and >= 2 BANGs ready
         if (curRange >= 2 && !(hasEnemyAtDist1 && bangCount >= 2)) {
+            if (isForcedCard) {
+                pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, 8, "forced_equip_volcanic");
+            }
             return;
         }
         if (!hasEnemyAtDist1 && bangCount < 2) {
+            if (isForcedCard) {
+                pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, 8, "forced_equip_volcanic");
+            }
             return;
         }
         const burstScore = hasEnemyAtDist1 && bangCount >= 2 ? 98 + bangCount * 10 : 52;
@@ -493,12 +768,18 @@ function evaluateEquipOrJudgement(card, zone, ctx, out) {
     // If currently holding Volcanic with active dist-1 burst, fire first before swapping
     const curIsVolcanic = curWeapon && norm(curWeapon.name) === "VOLCANIC";
     if (curIsVolcanic && hasEnemyAtDist1 && bangCount >= 2) {
+        if (isForcedCard) {
+            pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, 8, "forced_swap_weapon");
+        }
         return;
     }
     if (newRange > curRange) {
         const unlock = computeRangeUnlockBonus(ctx, { overrideWeapon: card });
         const score = 68 + newRange * 6 + unlock;
         pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, score, `equip_weapon_${name}`);
+    }
+    else if (isForcedCard) {
+        pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, 8, `forced_equip_weapon_${name}`);
     }
 }
 // Collect active character skills (Chuck, Jose, Sid, Doc Holyday)

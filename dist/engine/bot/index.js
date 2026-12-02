@@ -1,10 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.scoreJailTarget = exports.scoreHealTarget = exports.scoreAttackTarget = exports.pickBestManipulationArea = exports.get3PQuarryRole = exports.computeThreat = exports.computeHostility = exports.estimateTargetDefense = exports.evaluateInPlayCardValue = exports.evaluateKeepValue = exports.evaluateCharacterForRole = exports.BotBeliefTracker = exports.BotDecisionEngine = void 0;
+exports.scoreJailTarget = exports.scoreHealTarget = exports.scoreAttackTarget = exports.pickBestManipulationArea = exports.get3PQuarryRole = exports.computeThreat = exports.computeHostility = exports.estimateTargetDefense = exports.evaluateInPlayCardValue = exports.evaluateKeepValue = exports.evaluateCharacterForRole = exports.buildForcedCardFallback = exports.BotBeliefTracker = exports.BotDecisionEngine = void 0;
 var bot_decision_engine_1 = require("./bot_decision_engine");
 Object.defineProperty(exports, "BotDecisionEngine", { enumerable: true, get: function () { return bot_decision_engine_1.BotDecisionEngine; } });
 var bot_belief_tracker_1 = require("./bot_belief_tracker");
 Object.defineProperty(exports, "BotBeliefTracker", { enumerable: true, get: function () { return bot_belief_tracker_1.BotBeliefTracker; } });
+var bot_action_planner_1 = require("./bot_action_planner");
+Object.defineProperty(exports, "buildForcedCardFallback", { enumerable: true, get: function () { return bot_action_planner_1.buildForcedCardFallback; } });
 var bot_card_evaluator_1 = require("./bot_card_evaluator");
 Object.defineProperty(exports, "evaluateCharacterForRole", { enumerable: true, get: function () { return bot_card_evaluator_1.evaluateCharacterForRole; } });
 Object.defineProperty(exports, "evaluateKeepValue", { enumerable: true, get: function () { return bot_card_evaluator_1.evaluateKeepValue; } });

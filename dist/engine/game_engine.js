@@ -57,7 +57,9 @@ class GameEngine {
             vendettaExtraTurnUsed: false,
             pendingCharacterSelect: new Map(),
             pendingTurnStartChoice: null,
+            pendingPhase0Continuation: null,
             pendingPhase1Choice: null,
+            arenaPacingEnabled: this.enableArenaPacing,
             activeChain: [],
             pendingReactions: [],
             arenaChain: arena_chain_manager_1.ArenaChainManager.createIdleChain(),
@@ -93,7 +95,9 @@ class GameEngine {
         this.state.vendettaExtraTurnUsed = false;
         this.state.pendingCharacterSelect.clear();
         this.state.pendingTurnStartChoice = null;
+        this.state.pendingPhase0Continuation = null;
         this.state.pendingPhase1Choice = null;
+        this.state.arenaPacingEnabled = this.enableArenaPacing;
         this.state.activeChain = [];
         this.state.pendingReactions = [];
         this.state.arenaChain = arena_chain_manager_1.ArenaChainManager.createIdleChain();
@@ -211,6 +215,7 @@ class GameEngine {
         }
         if (this.state.matchPhase === "PLAYING" &&
             !this.state.gameOver &&
+            !this.state.pendingPhase0Continuation &&
             this.state.pendingReactions.length === 0 &&
             this.state.activeChain.length === 0) {
             const turnPlayer = this.state.players.get(this.state.turnPlayerId);
@@ -227,10 +232,20 @@ class GameEngine {
     // Clear Card Arena once settling timer expires
     completeArenaSettling() {
         const changed = arena_chain_manager_1.ArenaChainManager.completeSettling(this.state);
+        const events = [];
         if (changed) {
+            if (this.state.pendingPhase0Continuation &&
+                !this.state.gameOver &&
+                this.state.matchPhase === "PLAYING") {
+                const cont = this.state.pendingPhase0Continuation;
+                this.state.pendingPhase0Continuation = null;
+                turn_manager_1.TurnManager.completePhase0Continuation(this.state, cont, events);
+                this.appendWinEventIfNeeded(events);
+                arena_chain_manager_1.ArenaChainManager.finalizeAfterCommand(this.state, 0, this.enableArenaPacing);
+            }
             this.state.stateSeq = (this.state.stateSeq ?? 0) + 1;
         }
-        return { changed, stateSeq: this.state.stateSeq };
+        return { changed, stateSeq: this.state.stateSeq, events };
     }
     isArenaPacingEnabled() {
         return this.enableArenaPacing;
@@ -425,6 +440,7 @@ class GameEngine {
         }
         if (this.state.currentPhase === 0 &&
             !this.state.pendingTurnStartChoice &&
+            !this.state.pendingPhase0Continuation &&
             !this.state.pendingPhase1Choice) {
             turn_manager_1.TurnManager.continueTurnAfterTurnStart(this.state, turnPlayer, events);
             this.appendWinEventIfNeeded(events);
@@ -504,7 +520,9 @@ class GameEngine {
             activeEvent: cloned.activeEvent ?? null,
             firstEliminatedPlayerId: cloned.firstEliminatedPlayerId ?? null,
             pendingTurnStartChoice: cloned.pendingTurnStartChoice ?? null,
+            pendingPhase0Continuation: cloned.pendingPhase0Continuation ?? null,
             pendingPhase1Choice: cloned.pendingPhase1Choice ?? null,
+            arenaPacingEnabled: options?.enableArenaPacing ?? false,
         };
         return engine;
     }

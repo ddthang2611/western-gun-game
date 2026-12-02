@@ -84,7 +84,9 @@ export class GameEngine {
       vendettaExtraTurnUsed: false,
       pendingCharacterSelect: new Map(),
       pendingTurnStartChoice: null,
+      pendingPhase0Continuation: null,
       pendingPhase1Choice: null,
+      arenaPacingEnabled: this.enableArenaPacing,
       activeChain: [],
       pendingReactions: [],
       arenaChain: ArenaChainManager.createIdleChain(),
@@ -137,7 +139,9 @@ export class GameEngine {
     this.state.vendettaExtraTurnUsed = false;
     this.state.pendingCharacterSelect.clear();
     this.state.pendingTurnStartChoice = null;
+    this.state.pendingPhase0Continuation = null;
     this.state.pendingPhase1Choice = null;
+    this.state.arenaPacingEnabled = this.enableArenaPacing;
     this.state.activeChain = [];
     this.state.pendingReactions = [];
     this.state.arenaChain = ArenaChainManager.createIdleChain();
@@ -285,6 +289,7 @@ export class GameEngine {
     if (
       this.state.matchPhase === "PLAYING" &&
       !this.state.gameOver &&
+      !this.state.pendingPhase0Continuation &&
       this.state.pendingReactions.length === 0 &&
       this.state.activeChain.length === 0
     ) {
@@ -307,12 +312,28 @@ export class GameEngine {
   }
 
   // Clear Card Arena once settling timer expires
-  public completeArenaSettling(): { changed: boolean; stateSeq: number } {
+  public completeArenaSettling(): {
+    changed: boolean;
+    stateSeq: number;
+    events: DomainEvent[];
+  } {
     const changed = ArenaChainManager.completeSettling(this.state);
+    const events: DomainEvent[] = [];
     if (changed) {
+      if (
+        this.state.pendingPhase0Continuation &&
+        !this.state.gameOver &&
+        this.state.matchPhase === "PLAYING"
+      ) {
+        const cont = this.state.pendingPhase0Continuation;
+        this.state.pendingPhase0Continuation = null;
+        TurnManager.completePhase0Continuation(this.state, cont, events);
+        this.appendWinEventIfNeeded(events);
+        ArenaChainManager.finalizeAfterCommand(this.state, 0, this.enableArenaPacing);
+      }
       this.state.stateSeq = (this.state.stateSeq ?? 0) + 1;
     }
-    return { changed, stateSeq: this.state.stateSeq };
+    return { changed, stateSeq: this.state.stateSeq, events };
   }
 
   public isArenaPacingEnabled(): boolean {
@@ -555,6 +576,7 @@ export class GameEngine {
     if (
       this.state.currentPhase === 0 &&
       !this.state.pendingTurnStartChoice &&
+      !this.state.pendingPhase0Continuation &&
       !this.state.pendingPhase1Choice
     ) {
       TurnManager.continueTurnAfterTurnStart(this.state, turnPlayer, events);
@@ -653,7 +675,9 @@ export class GameEngine {
       activeEvent: cloned.activeEvent ?? null,
       firstEliminatedPlayerId: cloned.firstEliminatedPlayerId ?? null,
       pendingTurnStartChoice: cloned.pendingTurnStartChoice ?? null,
+      pendingPhase0Continuation: cloned.pendingPhase0Continuation ?? null,
       pendingPhase1Choice: cloned.pendingPhase1Choice ?? null,
+      arenaPacingEnabled: options?.enableArenaPacing ?? false,
     };
 
     return engine;

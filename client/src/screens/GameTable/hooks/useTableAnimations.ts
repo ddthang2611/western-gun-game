@@ -23,6 +23,8 @@ export const ARENA_EXIT_MS = 260;
 export const PLACEMENT_RETURN_MS = 680;
 
 const ARENA_ANCHOR = '[data-flight-anchor="card-arena"], .inflight-chain';
+const ARENA_END_ANCHOR =
+  '[data-flight-anchor="card-arena-tail"], [data-flight-anchor="card-arena"], .inflight-chain';
 const DRAW_PILE_ANCHOR = '[data-flight-anchor="draw-pile"], .game-table__pile-card--stack';
 const DISCARD_PILE_ANCHOR =
   '[data-flight-anchor="discard-pile"], .game-table__pile-card--discard';
@@ -247,6 +249,7 @@ export function useTableAnimations(
         startScale: options?.startScale,
         endScale: options?.endScale,
         fadeOutAtEnd: options?.fadeOutAtEnd,
+        targetOffsetX: options?.targetOffsetX,
       };
       setFlyingCards((prev) => [...prev, flight]);
       scheduleTimeout(() => {
@@ -480,7 +483,7 @@ export function useTableAnimations(
           entry.originZone === "JUDGEMENT";
 
         scheduleTimeout(() => {
-          enqueueFlight(fromAnchor, ARENA_ANCHOR, {
+          enqueueFlight(fromAnchor, ARENA_END_ANCHOR, {
             faceDown: false,
             cardImage: normImg(entry.card.image),
             label: entry.card.name,
@@ -488,6 +491,7 @@ export function useTableAnimations(
             startScale: isSmallOrigin ? 0.55 : 0.9,
             endScale: 1,
             fadeOutAtEnd: false,
+            targetOffsetX: idx * 34,
           });
         }, launchDelay);
 

@@ -73,6 +73,11 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
             </div>
           );
         })}
+        <span
+          className="inflight-chain__tail-anchor"
+          data-flight-anchor="card-arena-tail"
+          aria-hidden="true"
+        />
       </div>
     </div>
   );
