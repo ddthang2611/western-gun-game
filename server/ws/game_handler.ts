@@ -37,7 +37,8 @@ import { BotRunner } from "./bot_runner";
 
 export class GameSessionManager {
   private static instance: GameSessionManager;
-  private static readonly INACTIVITY_TIMEOUT_MS = 60_000;
+  private static readonly INACTIVITY_TIMEOUT_MS = 30_000;
+  private static readonly CHARACTER_SELECT_TIMEOUT_MS = 60_000;
   private static readonly MAX_RESTORED_EVENTS = 100;
 
   private engines: Map<string, GameEngine> = new Map();
@@ -45,6 +46,7 @@ export class GameSessionManager {
   private matchEventSeqs: Map<string, number> = new Map();
   private matchIds: Map<string, string> = new Map();
   private inactivityTimers: Map<string, NodeJS.Timeout> = new Map();
+  private inactivityDeadlines: Map<string, { deadlineAt: number; durationMs: number }> = new Map();
   private arenaTimers: Map<string, NodeJS.Timeout> = new Map();
   private botRunners: Map<string, BotRunner> = new Map();
   private recentPlayerCharacters: Map<string, string[]> = new Map();
@@ -72,6 +74,7 @@ export class GameSessionManager {
       clearTimeout(existing);
       this.inactivityTimers.delete(roomId);
     }
+    this.inactivityDeadlines.delete(roomId);
   }
 
   // Track dealt candidates symmetrically to avoid immediate repeats
@@ -205,7 +208,11 @@ export class GameSessionManager {
       }
       const cleared = engine.completeArenaSettling();
       if (cleared.changed) {
-        this.persistEventsAndState(roomId, [], engine);
+        const events = cleared.events || [];
+        this.persistEventsAndState(roomId, events, engine);
+        if (events.length > 0) {
+          this.emitDomainEvents(roomId, events, engine, lobbyManager);
+        }
         this.broadcastGameSnapshot(roomId, engine, lobbyManager);
       }
     }, remainingMs);
@@ -226,18 +233,65 @@ export class GameSessionManager {
     if (simState.gameOver || simState.matchPhase === "FINISHED") {
       return;
     }
-    if (simState.arenaChain?.status === "SETTLING") {
+    if (simState.arenaChain?.status === "SETTLING" || simState.pendingPhase0Continuation) {
       return;
     }
     if (this.isMatchPaused(engine, lobbyManager)) {
       return;
     }
 
+    const now = Date.now();
+    const stepLockMs =
+      simState.arenaChain?.status === "ACTIVE_CHAIN" &&
+      (simState.arenaChain.stepLockUntil || 0) > now
+        ? (simState.arenaChain.stepLockUntil || 0) - now
+        : 0;
+    const durationMs =
+      simState.matchPhase === "CHARACTER_SELECT"
+        ? GameSessionManager.CHARACTER_SELECT_TIMEOUT_MS
+        : GameSessionManager.INACTIVITY_TIMEOUT_MS;
+    const totalWaitMs = durationMs + stepLockMs;
+
+    this.inactivityDeadlines.set(roomId, {
+      deadlineAt: now + totalWaitMs,
+      durationMs,
+    });
+
     const timer = setTimeout(() => {
       this.handleInactivityTimeout(roomId, engine, lobbyManager);
-    }, GameSessionManager.INACTIVITY_TIMEOUT_MS);
+    }, totalWaitMs);
     timer.unref?.();
     this.inactivityTimers.set(roomId, timer);
+  }
+
+  // Compute remaining turn timer for client display
+  private getTurnTimerSnapshot(
+    roomId: string,
+    engine: GameEngine,
+    lobbyManager: LobbyManager
+  ): { remainingMs: number; durationMs: number; isPaused?: boolean } | null {
+    const simState = engine.getState();
+    if (simState.gameOver || simState.matchPhase !== "PLAYING") {
+      return null;
+    }
+    const paused = this.isMatchPaused(engine, lobbyManager);
+    const entry = this.inactivityDeadlines.get(roomId);
+    if (!entry) {
+      return {
+        remainingMs: GameSessionManager.INACTIVITY_TIMEOUT_MS,
+        durationMs: GameSessionManager.INACTIVITY_TIMEOUT_MS,
+        isPaused: paused || simState.arenaChain?.status === "SETTLING",
+      };
+    }
+    const remainingMs = Math.max(
+      0,
+      Math.min(entry.durationMs, entry.deadlineAt - Date.now())
+    );
+    return {
+      remainingMs,
+      durationMs: entry.durationMs,
+      isPaused: paused || simState.arenaChain?.status === "SETTLING",
+    };
   }
 
   // Auto-pass or auto-skip on inactivity
@@ -966,6 +1020,7 @@ export class GameSessionManager {
     const roomLogs = this.combatLogs.get(roomId) || [];
     const logs = getLogsForPlayer(roomLogs, playerId, 100);
     const structuredLogs = getStructuredLogsForPlayer(roomLogs, playerId, 100);
+    const turnTimer = this.getTurnTimerSnapshot(roomId, engine, lobbyManager);
     const tableState = buildTableState(
       snapshot,
       playerId,
@@ -976,7 +1031,8 @@ export class GameSessionManager {
       this.matchIds.get(roomId),
       lobbyManager.getHostId(),
       structuredLogs,
-      (pId) => botRunner?.isBot(pId) ?? false
+      (pId) => botRunner?.isBot(pId) ?? false,
+      turnTimer
     );
 
     lobbyManager.sendToPlayer(playerId, "TABLE_STATE", tableState);
@@ -989,10 +1045,12 @@ export class GameSessionManager {
     roomId: string,
     lobbyManager: LobbyManager
   ): void {
-    this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
     this.syncArenaTimer(roomId, engine, lobbyManager);
-    this.refreshInactivityTimer(roomId, engine, lobbyManager);
+    if (!this.inactivityTimers.has(roomId)) {
+      this.refreshInactivityTimer(roomId, engine, lobbyManager);
+    }
     this.syncBotRunner(roomId, engine, lobbyManager, false);
+    this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
   }
 
   // Broadcast snapshots strictly to participants
@@ -1001,12 +1059,12 @@ export class GameSessionManager {
     engine: GameEngine,
     lobbyManager: LobbyManager
   ): void {
-    for (const playerId of engine.getState().players.keys()) {
-      this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
-    }
     this.syncArenaTimer(roomId, engine, lobbyManager);
     this.refreshInactivityTimer(roomId, engine, lobbyManager);
     this.syncBotRunner(roomId, engine, lobbyManager);
+    for (const playerId of engine.getState().players.keys()) {
+      this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
+    }
   }
 
   // Broadcast domain events and logs

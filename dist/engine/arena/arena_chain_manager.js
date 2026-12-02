@@ -1,11 +1,13 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ArenaChainManager = exports.ARENA_PLACEMENT_RETURN_MS = exports.ARENA_HOLD_NO_NEW_CARD_MS = exports.ARENA_HOLD_CHAIN_MS = exports.ARENA_HOLD_SIMPLE_MS = exports.ARENA_STEP_BUFFER_MS = exports.ARENA_BATCH_STAGGER_MS = exports.ARENA_FLIGHT_MS = void 0;
+exports.ArenaChainManager = exports.ARENA_PLACEMENT_RETURN_MS = exports.ARENA_HOLD_NO_NEW_CARD_MS = exports.ARENA_HOLD_CHAIN_MS = exports.ARENA_HOLD_SIMPLE_MS = exports.ARENA_CHECK_READ_PAUSE_MS = exports.ARENA_STEP_READ_PAUSE_MS = exports.ARENA_STEP_BUFFER_MS = exports.ARENA_BATCH_STAGGER_MS = exports.ARENA_FLIGHT_MS = void 0;
 const inventory_1 = require("../utils/inventory");
 const card_registry_1 = require("../cards/card_registry");
 exports.ARENA_FLIGHT_MS = 720;
 exports.ARENA_BATCH_STAGGER_MS = 480;
 exports.ARENA_STEP_BUFFER_MS = 120;
+exports.ARENA_STEP_READ_PAUSE_MS = 220;
+exports.ARENA_CHECK_READ_PAUSE_MS = 750;
 exports.ARENA_HOLD_SIMPLE_MS = 1200;
 exports.ARENA_HOLD_CHAIN_MS = 1700;
 exports.ARENA_HOLD_NO_NEW_CARD_MS = 850;
@@ -146,11 +148,16 @@ class ArenaChainManager {
         const flightMs = this.calcBatchFlightMs(addedCount);
         // Keep chain active for pending reactions or activeChain
         if ((state.pendingReactions.length > 0 || state.activeChain.length > 0) && !state.gameOver) {
+            const addedEntries = chain.entries.slice(entriesBeforeCount);
+            const hasCheckResult = addedEntries.some((e) => e.kind === "CHECK_RESULT");
+            const readPauseMs = hasCheckResult
+                ? exports.ARENA_CHECK_READ_PAUSE_MS
+                : exports.ARENA_STEP_READ_PAUSE_MS;
             chain.status = "ACTIVE_CHAIN";
             chain.settleUntil = 0;
             chain.stepLockUntil =
                 enablePacing && addedCount > 0
-                    ? now + Math.max(0, flightMs - 60)
+                    ? now + flightMs + readPauseMs
                     : 0;
             return;
         }
@@ -207,10 +214,8 @@ class ArenaChainManager {
                 state.arenaChain = this.createIdleChain();
                 return { allowed: true, autoCleared: true };
             }
-            if (state.activeChain.length > 0 && command.type === "SELECT_STOLEN_CARD") {
-                return { allowed: true };
-            }
-            if (command.type === "RESOLVE_REACTION") {
+            if ((state.activeChain.length > 0 && command.type === "SELECT_STOLEN_CARD") ||
+                command.type === "RESOLVE_REACTION") {
                 if (enablePacing && chain.stepLockUntil > 0 && now < chain.stepLockUntil) {
                     return {
                         allowed: false,

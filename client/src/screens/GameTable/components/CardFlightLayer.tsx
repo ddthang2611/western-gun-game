@@ -12,6 +12,7 @@ export interface FlyingCardItem {
   startScale?: number;
   endScale?: number;
   fadeOutAtEnd?: boolean;
+  targetOffsetX?: number;
 }
 
 interface FlightNodeProps {
@@ -24,6 +25,31 @@ const getElementCenter = (selector: string): { x: number; y: number } | null => 
     .map((s) => s.trim())
     .filter(Boolean);
   for (const sel of candidates) {
+    if (sel.includes("card-arena-tail")) {
+      const slots = document.querySelectorAll<HTMLElement>(
+        ".inflight-chain__fan .inflight-chain__card-slot"
+      );
+      if (slots.length > 0) {
+        const lastSlot = slots[slots.length - 1];
+        const lastRect = lastSlot.getBoundingClientRect();
+        if (lastRect.width > 0 && lastRect.height > 0) {
+          const stepX = Math.max(34, lastRect.width * 0.42);
+          const chainBox = document
+            .querySelector<HTMLElement>(".inflight-chain")
+            ?.getBoundingClientRect();
+          const rawX = lastRect.left + lastRect.width / 2 + stepX;
+          const clampedX = chainBox
+            ? Math.min(rawX, chainBox.right - lastRect.width * 0.5)
+            : rawX;
+          return {
+            x: clampedX,
+            y: lastRect.top + lastRect.height / 2,
+          };
+        }
+      }
+      continue;
+    }
+
     const el = document.querySelector<HTMLElement>(sel);
     if (!el) continue;
     const rect = el.getBoundingClientRect();
@@ -50,7 +76,7 @@ const FlightNode: React.FC<FlightNodeProps> = ({ item }) => {
       return;
     }
 
-    const dx = to.x - from.x;
+    const dx = to.x + (item.targetOffsetX ?? 0) - from.x;
     const dy = to.y - from.y;
     const duration = item.durationMs ?? 720;
     const startScale = item.startScale ?? 0.9;

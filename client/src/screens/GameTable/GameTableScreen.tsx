@@ -370,6 +370,10 @@ export const GameTableScreen: React.FC<GameTableScreenProps> = ({
             ricochetActive={vm.isRicochetActive}
             selectedTargetId={selection.selectedTargetId}
             weaponRange={vm.activeEquipments.weapon?.range || 1}
+            myEquipments={vm.activeEquipments}
+            nearDeathPlayerIds={(state.pendingReactions || [])
+              .filter((r) => r.type === "NEAR_DEATH_RESCUE")
+              .map((r) => r.targetPlayerId)}
             canTarget={!vm.isActionLocked && (!vm.requiresExtraDiscard || selection.discardCostIds.length >= 1)}
             disabled={vm.isTurnLocked || vm.isArenaLocked}
             concealedInPlayCardIds={animations.concealedInPlayCardIds}
@@ -415,6 +419,8 @@ export const GameTableScreen: React.FC<GameTableScreenProps> = ({
         isSkillMode={vm.isSkillMode}
         canConfirmSkill={vm.canConfirmSkill}
         canRicochetEquip={vm.canRicochetEquip}
+        turnTimer={state.turnTimer}
+        stateSeq={state.stateSeq}
         onPlayCard={actions.handlePlayCard}
         onRicochetEquip={actions.handleOpenRicochetEquip}
         onConfirmSkill={actions.handleConfirmSkill}
@@ -441,6 +447,14 @@ export const GameTableScreen: React.FC<GameTableScreenProps> = ({
         concealedInPlayCardIds={animations.concealedInPlayCardIds}
         selectedGreenCardId={selection.selectedGreenCardId}
         isCurrentTurn={vm.isMyTurn && state.matchPhase !== "CHARACTER_SELECT"}
+        isNearDeath={
+          !isMock &&
+          Boolean(
+            vm.myPlayer &&
+              !vm.myPlayer.isDead &&
+              (state.myPendingReaction?.type === "NEAR_DEATH_RESCUE" || vm.activeHp <= 0)
+          )
+        }
         isLocked={vm.isTurnLocked || vm.isArenaLocked}
         onSelectCard={selection.handleSelectHandCard}
         onTriggerGreenCard={selection.handleTriggerGreenCard}

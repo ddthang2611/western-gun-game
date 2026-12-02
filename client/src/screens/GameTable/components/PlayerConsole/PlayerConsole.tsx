@@ -20,6 +20,7 @@ export interface PlayerConsoleProps {
   concealedInPlayCardIds?: string[];
   selectedGreenCardId?: string | null;
   isCurrentTurn?: boolean;
+  isNearDeath?: boolean;
   isLocked?: boolean;
   onSelectCard: (card: Card) => void;
   onTriggerGreenCard: (card: GreenCard) => void;
@@ -39,6 +40,7 @@ export const PlayerConsole: React.FC<PlayerConsoleProps> = ({
   concealedInPlayCardIds,
   selectedGreenCardId,
   isCurrentTurn = false,
+  isNearDeath = false,
   isLocked = false,
   onSelectCard,
   onTriggerGreenCard,
@@ -46,7 +48,11 @@ export const PlayerConsole: React.FC<PlayerConsoleProps> = ({
   return (
     <footer
       className={`game-table__player-console${
-        isCurrentTurn ? " game-table__player-console--active-turn" : ""
+        isNearDeath
+          ? " game-table__player-console--near-death"
+          : isCurrentTurn
+          ? " game-table__player-console--active-turn"
+          : ""
       }${isLocked ? " game-table__player-console--locked" : ""}`}
     >
       {/* Left: 6 fixed equipment slots */}

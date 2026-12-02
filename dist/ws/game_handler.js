@@ -20,13 +20,15 @@ const setup_dealer_1 = require("../engine/deck/setup_dealer");
 const bot_runner_1 = require("./bot_runner");
 class GameSessionManager {
     static instance;
-    static INACTIVITY_TIMEOUT_MS = 60_000;
+    static INACTIVITY_TIMEOUT_MS = 30_000;
+    static CHARACTER_SELECT_TIMEOUT_MS = 60_000;
     static MAX_RESTORED_EVENTS = 100;
     engines = new Map();
     combatLogs = new Map();
     matchEventSeqs = new Map();
     matchIds = new Map();
     inactivityTimers = new Map();
+    inactivityDeadlines = new Map();
     arenaTimers = new Map();
     botRunners = new Map();
     recentPlayerCharacters = new Map();
@@ -50,6 +52,7 @@ class GameSessionManager {
             clearTimeout(existing);
             this.inactivityTimers.delete(roomId);
         }
+        this.inactivityDeadlines.delete(roomId);
     }
     // Track dealt candidates symmetrically to avoid immediate repeats
     recordRecentPlayerCharacters(playerId, dealtIds, poolSize) {
@@ -148,7 +151,11 @@ class GameSessionManager {
             }
             const cleared = engine.completeArenaSettling();
             if (cleared.changed) {
-                this.persistEventsAndState(roomId, [], engine);
+                const events = cleared.events || [];
+                this.persistEventsAndState(roomId, events, engine);
+                if (events.length > 0) {
+                    this.emitDomainEvents(roomId, events, engine, lobbyManager);
+                }
                 this.broadcastGameSnapshot(roomId, engine, lobbyManager);
             }
         }, remainingMs);
@@ -164,17 +171,52 @@ class GameSessionManager {
         if (simState.gameOver || simState.matchPhase === "FINISHED") {
             return;
         }
-        if (simState.arenaChain?.status === "SETTLING") {
+        if (simState.arenaChain?.status === "SETTLING" || simState.pendingPhase0Continuation) {
             return;
         }
         if (this.isMatchPaused(engine, lobbyManager)) {
             return;
         }
+        const now = Date.now();
+        const stepLockMs = simState.arenaChain?.status === "ACTIVE_CHAIN" &&
+            (simState.arenaChain.stepLockUntil || 0) > now
+            ? (simState.arenaChain.stepLockUntil || 0) - now
+            : 0;
+        const durationMs = simState.matchPhase === "CHARACTER_SELECT"
+            ? GameSessionManager.CHARACTER_SELECT_TIMEOUT_MS
+            : GameSessionManager.INACTIVITY_TIMEOUT_MS;
+        const totalWaitMs = durationMs + stepLockMs;
+        this.inactivityDeadlines.set(roomId, {
+            deadlineAt: now + totalWaitMs,
+            durationMs,
+        });
         const timer = setTimeout(() => {
             this.handleInactivityTimeout(roomId, engine, lobbyManager);
-        }, GameSessionManager.INACTIVITY_TIMEOUT_MS);
+        }, totalWaitMs);
         timer.unref?.();
         this.inactivityTimers.set(roomId, timer);
+    }
+    // Compute remaining turn timer for client display
+    getTurnTimerSnapshot(roomId, engine, lobbyManager) {
+        const simState = engine.getState();
+        if (simState.gameOver || simState.matchPhase !== "PLAYING") {
+            return null;
+        }
+        const paused = this.isMatchPaused(engine, lobbyManager);
+        const entry = this.inactivityDeadlines.get(roomId);
+        if (!entry) {
+            return {
+                remainingMs: GameSessionManager.INACTIVITY_TIMEOUT_MS,
+                durationMs: GameSessionManager.INACTIVITY_TIMEOUT_MS,
+                isPaused: paused || simState.arenaChain?.status === "SETTLING",
+            };
+        }
+        const remainingMs = Math.max(0, Math.min(entry.durationMs, entry.deadlineAt - Date.now()));
+        return {
+            remainingMs,
+            durationMs: entry.durationMs,
+            isPaused: paused || simState.arenaChain?.status === "SETTLING",
+        };
     }
     // Auto-pass or auto-skip on inactivity
     handleInactivityTimeout(roomId, engine, lobbyManager) {
@@ -813,24 +855,27 @@ class GameSessionManager {
         const roomLogs = this.combatLogs.get(roomId) || [];
         const logs = (0, combat_log_formatter_1.getLogsForPlayer)(roomLogs, playerId, 100);
         const structuredLogs = (0, combat_log_formatter_1.getStructuredLogsForPlayer)(roomLogs, playerId, 100);
-        const tableState = (0, table_state_presenter_1.buildTableState)(snapshot, playerId, engine, logs, this.isMatchPaused(engine, lobbyManager), (pId) => lobbyManager.isPlayerOnline(pId), this.matchIds.get(roomId), lobbyManager.getHostId(), structuredLogs, (pId) => botRunner?.isBot(pId) ?? false);
+        const turnTimer = this.getTurnTimerSnapshot(roomId, engine, lobbyManager);
+        const tableState = (0, table_state_presenter_1.buildTableState)(snapshot, playerId, engine, logs, this.isMatchPaused(engine, lobbyManager), (pId) => lobbyManager.isPlayerOnline(pId), this.matchIds.get(roomId), lobbyManager.getHostId(), structuredLogs, (pId) => botRunner?.isBot(pId) ?? false, turnTimer);
         lobbyManager.sendToPlayer(playerId, "TABLE_STATE", tableState);
     }
     // Send private snapshot to player
     sendPlayerSnapshot(engine, playerId, roomId, lobbyManager) {
-        this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
         this.syncArenaTimer(roomId, engine, lobbyManager);
-        this.refreshInactivityTimer(roomId, engine, lobbyManager);
+        if (!this.inactivityTimers.has(roomId)) {
+            this.refreshInactivityTimer(roomId, engine, lobbyManager);
+        }
         this.syncBotRunner(roomId, engine, lobbyManager, false);
+        this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
     }
     // Broadcast snapshots strictly to participants
     broadcastGameSnapshot(roomId, engine, lobbyManager) {
-        for (const playerId of engine.getState().players.keys()) {
-            this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
-        }
         this.syncArenaTimer(roomId, engine, lobbyManager);
         this.refreshInactivityTimer(roomId, engine, lobbyManager);
         this.syncBotRunner(roomId, engine, lobbyManager);
+        for (const playerId of engine.getState().players.keys()) {
+            this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
+        }
     }
     // Broadcast domain events and logs
     emitDomainEvents(roomId, events, engine, lobbyManager) {

@@ -39,7 +39,8 @@ export function buildTableState(
   matchId?: string,
   hostId?: string,
   structuredCombatLog: StructuredLogEntry[] = [],
-  isPlayerBot?: (id: string) => boolean
+  isPlayerBot?: (id: string) => boolean,
+  turnTimer?: { remainingMs: number; durationMs: number; isPaused?: boolean } | null
 ): any {
   const simState = engine.getState();
   const myPlayer = snapshot.players.find((p) => p.id === playerId);
@@ -273,5 +274,6 @@ export function buildTableState(
     pendingElGringoPick: mappedElGringoPick,
     gameOver: snapshot.gameOver || null,
     matchPaused,
+    turnTimer: turnTimer ?? null,
   };
 }

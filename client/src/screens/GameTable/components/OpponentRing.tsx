@@ -1,6 +1,7 @@
-import React from "react";
-import type { Player, Card, GreenCard } from "../../../types/game";
+import React, { useMemo } from "react";
+import type { Player, Card, EquipmentSlot, GreenCard } from "../../../types/game";
 import { OpponentSeat } from "../../../components/game";
+import { getExtraEquipments, normalizeEquipmentName } from "../../../utils/equipments";
 import {
   MANIPULATE_CARDS,
   TARGETED_CARD_NAMES,
@@ -18,6 +19,8 @@ export interface OpponentRingProps {
   ricochetActive?: boolean;
   selectedTargetId: string | null;
   weaponRange: number;
+  myEquipments?: EquipmentSlot;
+  nearDeathPlayerIds?: string[];
   canTarget?: boolean;
   disabled?: boolean;
   concealedInPlayCardIds?: string[];
@@ -34,12 +37,26 @@ export const OpponentRing: React.FC<OpponentRingProps> = ({
   ricochetActive = false,
   selectedTargetId,
   weaponRange,
+  myEquipments,
+  nearDeathPlayerIds,
   canTarget = true,
   disabled = false,
   concealedInPlayCardIds,
   onSelectTarget,
   centerNode,
 }) => {
+  const myDistanceModKey = useMemo(() => {
+    const binoculars = getExtraEquipments(myEquipments)
+      .filter((c) => normalizeEquipmentName(c.name) === "BINOCULAR")
+      .map((c) => c.id)
+      .sort()
+      .join(",");
+    return `${myEquipments?.horseOff?.id || ""}|${binoculars}`;
+  }, [myEquipments]);
+  const nearDeathSet = useMemo(
+    () => new Set(nearDeathPlayerIds || []),
+    [nearDeathPlayerIds]
+  );
   const targetingAllowed = canTarget && !disabled;
   const handCardName =
     selectedCard && selectedCard.border !== "green" ? selectedCard.name : undefined;
@@ -103,10 +120,12 @@ export const OpponentRing: React.FC<OpponentRingProps> = ({
         key={opp.id}
         player={opp}
         isCurrentTurn={Boolean(activePlayerId && opp.id === activePlayerId)}
+        isNearDeath={nearDeathSet.has(opp.id) || (!opp.isDead && opp.hp <= 0)}
         isTargetSelected={selectedTargetId === opp.id}
         isTargetable={isCardTargeted}
         isInRange={inRange}
         distance={opp.distanceFromMe}
+        myDistanceModKey={myDistanceModKey}
         concealedInPlayCardIds={concealedInPlayCardIds}
         onSelectTarget={() => {
           if (!targetingAllowed) return;

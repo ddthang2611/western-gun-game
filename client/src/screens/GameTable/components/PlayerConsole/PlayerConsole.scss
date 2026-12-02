@@ -1,6 +1,18 @@
 @use "../../../../styles/variables" as *;
 @use "../../../../styles/mixins" as *;
 
+@keyframes consoleNearDeathPulse {
+  0%,
+  100% {
+    border-top-color: #ef4444;
+    box-shadow: 0 -4px 20px rgba(239, 68, 68, 0.7), inset 0 4px 18px rgba(220, 38, 38, 0.34);
+  }
+  50% {
+    border-top-color: #fca5a5;
+    box-shadow: 0 -6px 32px rgba(239, 68, 68, 0.98), inset 0 6px 26px rgba(239, 68, 68, 0.52);
+  }
+}
+
 .game-table {
   &__player-console {
     width: 100%;
@@ -19,16 +31,21 @@
       border-top: 2.5px solid #ef4444;
       box-shadow: 0 -4px 20px rgba(239, 68, 68, 0.45), inset 0 2px 12px rgba(239, 68, 68, 0.18);
     }
+
+    &--near-death {
+      border-top: 2.5px solid #ef4444;
+      animation: consoleNearDeathPulse 0.9s ease-in-out infinite;
+    }
   }
 
   &__console-equipments {
-    width: 170px;
-    height: clamp(164px, 12vw, 186px);
+    width: clamp(192px, 14.5vw, 220px);
+    height: clamp(182px, 13.5vw, 208px);
     flex-shrink: 0;
     display: grid;
     grid-template-columns: 1fr;
     grid-template-rows: repeat(6, minmax(0, 1fr));
-    gap: 3px;
+    gap: 4px;
     background: transparent;
     border: none;
     padding: 4px 2px;
@@ -50,13 +67,13 @@
     background-color: rgba(16, 11, 8, 0.55);
     border: 1px solid rgba(94, 67, 45, 0.42);
     border-radius: 4px;
-    padding: 2px 8px;
-    font-size: 11px;
+    padding: 3px 10px;
+    font-size: 12px;
     line-height: 1.2;
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: 7px;
+    gap: 8px;
     color: transparent;
     font-weight: 500;
     transition: all 0.2s ease;
@@ -79,6 +96,8 @@
   }
 
   &__equip-icon {
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
     display: block;
   }
@@ -276,7 +295,12 @@
 
   @media (max-width: 1366px) {
     &__console-equipments {
-      width: 155px;
+      width: 176px;
+    }
+
+    &__equip-icon {
+      width: 18px;
+      height: 18px;
     }
 
     &__console-green {
@@ -342,21 +366,21 @@
     }
 
     &__console-equipments {
-      width: 126px;
-      gap: 2px;
+      width: 144px;
+      gap: 3px;
       padding: 4px;
     }
 
     &__equip-slot {
-      min-height: 21px;
-      padding: 2px 4px;
-      gap: 5px;
-      font-size: 10px;
+      min-height: 23px;
+      padding: 2px 6px;
+      gap: 6px;
+      font-size: 11px;
     }
 
     &__equip-icon {
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
     }
   }
 

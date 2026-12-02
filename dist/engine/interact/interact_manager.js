@@ -167,7 +167,9 @@ class InteractManager {
         }
         if (card_registry_1.CardRegistry.isEquippableCard(card)) {
             if (def.slotKey === "weapon") {
-                return player.equipments.weapon?.name !== card.name;
+                return def.replacesExistingSlot
+                    ? true
+                    : player.equipments.weapon?.name !== card.name;
             }
             if (def.name === "JAIL") {
                 return others.some((t) => target_validator_1.TargetValidator.validate(state, card, player, t, { requiresRange: false }).valid);

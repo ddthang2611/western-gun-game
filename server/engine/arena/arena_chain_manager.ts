@@ -18,6 +18,8 @@ import { CardRegistry } from "../cards/card_registry";
 export const ARENA_FLIGHT_MS = 720;
 export const ARENA_BATCH_STAGGER_MS = 480;
 export const ARENA_STEP_BUFFER_MS = 120;
+export const ARENA_STEP_READ_PAUSE_MS = 220;
+export const ARENA_CHECK_READ_PAUSE_MS = 750;
 export const ARENA_HOLD_SIMPLE_MS = 1200;
 export const ARENA_HOLD_CHAIN_MS = 1700;
 export const ARENA_HOLD_NO_NEW_CARD_MS = 850;
@@ -202,11 +204,16 @@ export class ArenaChainManager {
 
     // Keep chain active for pending reactions or activeChain
     if ((state.pendingReactions.length > 0 || state.activeChain.length > 0) && !state.gameOver) {
+      const addedEntries = chain.entries.slice(entriesBeforeCount);
+      const hasCheckResult = addedEntries.some((e) => e.kind === "CHECK_RESULT");
+      const readPauseMs = hasCheckResult
+        ? ARENA_CHECK_READ_PAUSE_MS
+        : ARENA_STEP_READ_PAUSE_MS;
       chain.status = "ACTIVE_CHAIN";
       chain.settleUntil = 0;
       chain.stepLockUntil =
         enablePacing && addedCount > 0
-          ? now + Math.max(0, flightMs - 60)
+          ? now + flightMs + readPauseMs
           : 0;
       return;
     }
@@ -282,10 +289,10 @@ export class ArenaChainManager {
         state.arenaChain = this.createIdleChain();
         return { allowed: true, autoCleared: true };
       }
-      if (state.activeChain.length > 0 && command.type === "SELECT_STOLEN_CARD") {
-        return { allowed: true };
-      }
-      if (command.type === "RESOLVE_REACTION") {
+      if (
+        (state.activeChain.length > 0 && command.type === "SELECT_STOLEN_CARD") ||
+        command.type === "RESOLVE_REACTION"
+      ) {
         if (enablePacing && chain.stepLockUntil > 0 && now < chain.stepLockUntil) {
           return {
             allowed: false,

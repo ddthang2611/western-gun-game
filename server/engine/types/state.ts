@@ -155,6 +155,11 @@ export interface PendingPhase1Choice {
   ranchUsed?: boolean;
 }
 
+export interface PendingPhase0Continuation {
+  playerId: string;
+  outcome: "PROCEED_PHASE_1" | "SKIP_TURN_JAIL" | "PLAYER_DIED";
+}
+
 export interface SimulationState {
   roomId: string;
   stateSeq: number;
@@ -182,7 +187,9 @@ export interface SimulationState {
   vendettaExtraTurnUsed: boolean;
   pendingCharacterSelect: Map<string, PendingCharacterChoice>;
   pendingTurnStartChoice: PendingTurnStartChoice | null;
+  pendingPhase0Continuation?: PendingPhase0Continuation | null;
   pendingPhase1Choice: PendingPhase1Choice | null;
+  arenaPacingEnabled?: boolean;
   activeChain: PendingInteraction[];
   pendingReactions: any[];
   arenaChain: ArenaChainState;

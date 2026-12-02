@@ -8,7 +8,7 @@ export type BotCommandExecutor = (
 ) => boolean;
 
 export class BotRunner {
-  private static readonly DELAY_THINK_MS = 1350;
+  private static readonly DELAY_THINK_MS = 1400;
   private static readonly MAX_RETRIES_PER_SEQ = 3;
 
   private readonly bots = new Map<string, BotDecisionEngine>();
@@ -75,8 +75,8 @@ export class BotRunner {
 
     const now = Date.now();
     const chain = simState.arenaChain;
-    if (chain?.status === "SETTLING") {
-      const waitMs = Math.max(120, (chain.settleUntil || 0) - now + 150);
+    if (chain?.status === "SETTLING" || simState.pendingPhase0Continuation) {
+      const waitMs = Math.max(120, (chain?.settleUntil || 0) - now + 150);
       this.armTimer(waitMs, () => this.scheduleNextStep(engine, isPaused, executeCommand));
       return;
     }
@@ -116,6 +116,17 @@ export class BotRunner {
     const simState = engine.getState();
     if (simState.gameOver || simState.matchPhase === "FINISHED") return;
     if (isPaused()) return;
+
+    const now = Date.now();
+    const chain = simState.arenaChain;
+    if (
+      chain?.status === "SETTLING" ||
+      simState.pendingPhase0Continuation ||
+      (chain?.stepLockUntil || 0) > now
+    ) {
+      this.scheduleNextStep(engine, isPaused, executeCommand);
+      return;
+    }
 
     const bot = this.bots.get(botId);
     if (!bot) return;

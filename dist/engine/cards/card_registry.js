@@ -171,26 +171,31 @@ const CARD_DEFINITIONS = [
     def("VOLCANIC", "EQUIP_BLUE", {
         targeting: { scope: "SELF", distance: "NONE" },
         slotKey: "weapon",
+        replacesExistingSlot: true,
         weaponRange: 1,
     }),
     def("SCHOFIELD", "EQUIP_BLUE", {
         targeting: { scope: "SELF", distance: "NONE" },
         slotKey: "weapon",
+        replacesExistingSlot: true,
         weaponRange: 2,
     }),
     def("REMINGTON", "EQUIP_BLUE", {
         targeting: { scope: "SELF", distance: "NONE" },
         slotKey: "weapon",
+        replacesExistingSlot: true,
         weaponRange: 3,
     }),
     def("REV. CARABINE", "EQUIP_BLUE", {
         targeting: { scope: "SELF", distance: "NONE" },
         slotKey: "weapon",
+        replacesExistingSlot: true,
         weaponRange: 4,
     }),
     def("WINCHESTER", "EQUIP_BLUE", {
         targeting: { scope: "SELF", distance: "NONE" },
         slotKey: "weapon",
+        replacesExistingSlot: true,
         weaponRange: 5,
     }),
     // Blue passive equipment
@@ -383,6 +388,10 @@ class CardRegistry {
     // Check weapon card
     static isWeaponCard(cardOrName) {
         return this.get(cardOrName)?.slotKey === "weapon";
+    }
+    // Check if equip replaces slot
+    static replacesExistingSlot(cardOrName) {
+        return Boolean(this.get(cardOrName)?.replacesExistingSlot);
     }
     // Resolve equipment slot key
     static getSlotKey(cardOrName) {

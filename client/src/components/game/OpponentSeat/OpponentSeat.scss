@@ -1,9 +1,40 @@
 @use "../../../styles/variables" as *;
 @use "../../../styles/mixins" as *;
 
+@keyframes seatNearDeathPulse {
+  0%,
+  100% {
+    border-color: #ef4444;
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.78), inset 0 0 14px rgba(220, 38, 38, 0.32);
+  }
+  50% {
+    border-color: #fca5a5;
+    box-shadow: 0 0 28px rgba(239, 68, 68, 1), inset 0 0 22px rgba(239, 68, 68, 0.56);
+  }
+}
+
+@keyframes distanceDeltaFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.85);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -2px) scale(1.08);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -10px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -16px) scale(0.95);
+  }
+}
+
 .opponent-seat {
   width: 286px;
-  height: 264px;
+  height: 268px;
   background-color: rgba(36, 26, 20, 0.92);
   border: 1px solid $western-border-wood;
   border-radius: 4px;
@@ -21,6 +52,11 @@
   &--active-turn {
     border: 2.5px solid #ef4444;
     box-shadow: 0 0 18px rgba(239, 68, 68, 0.72), inset 0 0 12px rgba(239, 68, 68, 0.22);
+  }
+
+  &--near-death {
+    border: 2.5px solid #ef4444;
+    animation: seatNearDeathPulse 0.9s ease-in-out infinite;
   }
 
   &--targetable {
@@ -52,12 +88,19 @@
 
   &__judgements {
     position: absolute;
-    left: -10px;
-    top: 44px;
+    left: -13px;
+    top: 42px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
     z-index: 15;
+
+    .ui-badge--diamond {
+      width: 28px;
+      height: 28px;
+      font-size: 13px;
+      font-weight: 900;
+    }
   }
 
   &__header {
@@ -196,6 +239,13 @@
     outline-offset: 2px;
   }
 
+  &__distance-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
   &__distance {
     font-size: 10px;
     font-weight: 800;
@@ -215,6 +265,35 @@
     }
   }
 
+  &__distance-delta {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1.1;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 20;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+    animation: distanceDeltaFloat 1.5s ease-out forwards;
+
+    &--up {
+      background-color: rgba(153, 27, 27, 0.94);
+      border: 1px solid #f87171;
+      color: #fecaca;
+    }
+
+    &--down {
+      background-color: rgba(20, 83, 45, 0.94);
+      border: 1px solid #4ade80;
+      color: #bbf7d0;
+    }
+  }
+
   &__main-pane {
     position: relative;
     flex: 1;
@@ -228,8 +307,8 @@
   &__equip-rows {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, 18px);
-    gap: 2px;
+    grid-template-rows: repeat(3, 20px);
+    gap: 2.5px;
     margin-top: auto;
 
     .ui-popover {
@@ -237,6 +316,12 @@
       min-width: 0;
       height: 100%;
     }
+  }
+
+  &__equip-placeholder-icon {
+    opacity: 0.72;
+    flex-shrink: 0;
+    display: block;
   }
 
   &__green-pane {

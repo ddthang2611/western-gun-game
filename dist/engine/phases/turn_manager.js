@@ -264,15 +264,42 @@ class TurnManager {
             return;
         }
         state.currentPhase = 0;
+        const entriesBeforePhase0 = arena_chain_manager_1.ArenaChainManager.ensureChain(state).entries.length;
         const jRes = judgement_phase_1.JudgementPhase.executePhase0(state, player, events);
-        if (jRes.waitingForRescue || state.activeChain.length > 0) {
+        if (jRes.waitingForRescue || state.activeChain.length > 0 || state.pendingReactions.length > 0) {
             return;
         }
-        if (jRes.playerDied) {
+        if (state.arenaPacingEnabled &&
+            arena_chain_manager_1.ArenaChainManager.ensureChain(state).entries.length > entriesBeforePhase0) {
+            state.pendingPhase0Continuation = {
+                playerId: player.id,
+                outcome: jRes.playerDied
+                    ? "PLAYER_DIED"
+                    : jRes.turnSkipped
+                        ? "SKIP_TURN_JAIL"
+                        : "PROCEED_PHASE_1",
+            };
+            return;
+        }
+        this.completePhase0Continuation(state, {
+            playerId: player.id,
+            outcome: jRes.playerDied
+                ? "PLAYER_DIED"
+                : jRes.turnSkipped
+                    ? "SKIP_TURN_JAIL"
+                    : "PROCEED_PHASE_1",
+        }, events);
+    }
+    // Resume Phase 1 or turn skip once Phase 0 arena settles
+    static completePhase0Continuation(state, cont, events) {
+        const player = state.players.get(cont.playerId);
+        if (!player)
+            return;
+        if (cont.outcome === "PLAYER_DIED" || player.isDead) {
             this.advanceToNextTurn(state, player.id, events);
             return;
         }
-        if (jRes.turnSkipped) {
+        if (cont.outcome === "SKIP_TURN_JAIL") {
             events.push({
                 type: "TURN_SKIPPED",
                 payload: {

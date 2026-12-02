@@ -3,7 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.BotRunner = void 0;
 const index_1 = require("../engine/bot/index");
 class BotRunner {
-    static DELAY_THINK_MS = 1350;
+    static DELAY_THINK_MS = 1400;
     static MAX_RETRIES_PER_SEQ = 3;
     bots = new Map();
     timer = null;
@@ -60,8 +60,8 @@ class BotRunner {
             return;
         const now = Date.now();
         const chain = simState.arenaChain;
-        if (chain?.status === "SETTLING") {
-            const waitMs = Math.max(120, (chain.settleUntil || 0) - now + 150);
+        if (chain?.status === "SETTLING" || simState.pendingPhase0Continuation) {
+            const waitMs = Math.max(120, (chain?.settleUntil || 0) - now + 150);
             this.armTimer(waitMs, () => this.scheduleNextStep(engine, isPaused, executeCommand));
             return;
         }
@@ -95,6 +95,14 @@ class BotRunner {
             return;
         if (isPaused())
             return;
+        const now = Date.now();
+        const chain = simState.arenaChain;
+        if (chain?.status === "SETTLING" ||
+            simState.pendingPhase0Continuation ||
+            (chain?.stepLockUntil || 0) > now) {
+            this.scheduleNextStep(engine, isPaused, executeCommand);
+            return;
+        }
         const bot = this.bots.get(botId);
         if (!bot)
             return;
@@ -289,6 +297,9 @@ class BotRunner {
                 return { playerId: botId, type: "END_TURN", discardCardIds: discardIds };
             }
             if (snap.currentPhase === 2) {
+                const forcedCmd = (0, index_1.buildForcedCardFallback)(snap, botId);
+                if (forcedCmd)
+                    return forcedCmd;
                 return { playerId: botId, type: "END_TURN" };
             }
         }

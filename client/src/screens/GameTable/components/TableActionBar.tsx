@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import type { Card, Character, GreenCard } from "../../../types/game";
 import { useI18n } from "../../../i18n";
 import "./TableActionBar.scss";
@@ -24,6 +24,12 @@ export interface TableActionBarProps {
   isSkillMode?: boolean;
   canConfirmSkill?: boolean;
   canRicochetEquip?: boolean;
+  turnTimer?: {
+    remainingMs: number;
+    durationMs: number;
+    isPaused?: boolean;
+  } | null;
+  stateSeq?: number;
   onPlayCard: () => void;
   onRicochetEquip?: () => void;
   onConfirmSkill?: () => void;
@@ -53,6 +59,8 @@ export const TableActionBar: React.FC<TableActionBarProps> = ({
   isSkillMode = false,
   canConfirmSkill = false,
   canRicochetEquip = false,
+  turnTimer,
+  stateSeq,
   onPlayCard,
   onRicochetEquip,
   onConfirmSkill,
@@ -61,6 +69,45 @@ export const TableActionBar: React.FC<TableActionBarProps> = ({
   onTriggerSkill,
 }) => {
   const { t } = useI18n();
+  const [liveRemainingMs, setLiveRemainingMs] = useState<number | null>(
+    turnTimer ? turnTimer.remainingMs : null
+  );
+
+  useEffect(() => {
+    if (!turnTimer) {
+      const clearId = window.setTimeout(() => setLiveRemainingMs(null), 0);
+      return () => window.clearTimeout(clearId);
+    }
+
+    const syncedAt = Date.now();
+    const initialMs = turnTimer.remainingMs;
+    const syncId = window.setTimeout(() => setLiveRemainingMs(initialMs), 0);
+
+    if (turnTimer.isPaused || isLocked || isArenaLocked) {
+      return () => window.clearTimeout(syncId);
+    }
+
+    const intervalId = window.setInterval(() => {
+      const elapsed = Date.now() - syncedAt;
+      setLiveRemainingMs(Math.max(0, initialMs - elapsed));
+    }, 250);
+
+    return () => {
+      window.clearTimeout(syncId);
+      window.clearInterval(intervalId);
+    };
+  }, [turnTimer, stateSeq, isLocked, isArenaLocked]);
+
+  const timerMs = turnTimer ? liveRemainingMs ?? turnTimer.remainingMs : isMock ? 30_000 : null;
+  const timerSeconds = timerMs !== null ? Math.max(0, Math.ceil(timerMs / 1000)) : null;
+  const timerTone =
+    timerSeconds === null
+      ? ""
+      : timerSeconds <= 5
+      ? " game-table__turn-timer--urgent"
+      : timerSeconds <= 10
+      ? " game-table__turn-timer--warn"
+      : "";
   const isInteractionBlocked = isLocked || isArenaLocked;
   const isPhase3Discard = !isMock && isMyTurn && currentPhase === 3;
   const isActionPhase = isMock || currentPhase === 2 || isPhase3Discard;
@@ -88,17 +135,29 @@ export const TableActionBar: React.FC<TableActionBarProps> = ({
     <section
       className={`game-table__action-bar${isInteractionBlocked ? " game-table__action-bar--locked" : ""}`}
     >
-      <div className="game-table__action-left" data-flight-anchor="my-judgements">
-        {myJudgements.hasJail && (
-          <span className="game-table__judgement-tag game-table__judgement-tag--jail">
-            {t("table.jailTag")}
+      <div className="game-table__action-left">
+        {timerSeconds !== null && (
+          <span
+            className={`game-table__turn-timer${timerTone}${
+              turnTimer?.isPaused ? " game-table__turn-timer--paused" : ""
+            }`}
+            aria-label={`Turn timer ${timerSeconds}s`}
+          >
+            {timerSeconds}s
           </span>
         )}
-        {myJudgements.hasDynamite && (
-          <span className="game-table__judgement-tag game-table__judgement-tag--dynamite">
-            {t("table.dynamiteTag")}
-          </span>
-        )}
+        <div className="game-table__judgement-tags" data-flight-anchor="my-judgements">
+          {myJudgements.hasJail && (
+            <span className="game-table__judgement-tag game-table__judgement-tag--jail">
+              {t("table.jailTag")}
+            </span>
+          )}
+          {myJudgements.hasDynamite && (
+            <span className="game-table__judgement-tag game-table__judgement-tag--dynamite">
+              {t("table.dynamiteTag")}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="game-table__action-center">

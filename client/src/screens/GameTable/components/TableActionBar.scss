@@ -17,6 +17,45 @@
     left: 14px;
     display: flex;
     align-items: center;
+    gap: 8px;
+  }
+
+  &__turn-timer {
+    min-width: 42px;
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 5px;
+    border: 1px solid $western-border-gold;
+    background-color: rgba(24, 17, 13, 0.92);
+    color: $western-text-gold;
+    font-size: 13px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+
+    &--warn {
+      border-color: #f59e0b;
+      color: #fde68a;
+    }
+
+    &--urgent {
+      border-color: #ef4444;
+      background-color: rgba(127, 29, 29, 0.9);
+      color: #fecaca;
+    }
+
+    &--paused {
+      opacity: 0.65;
+    }
+  }
+
+  &__judgement-tags {
+    display: flex;
+    align-items: center;
     gap: 6px;
   }
 
