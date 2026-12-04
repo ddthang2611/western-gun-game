@@ -1,10 +1,17 @@
 import { useCallback, useState } from "react";
-import type { Card, Character, GreenCard } from "../../../types/game";
+import type {
+  Card,
+  CardRuleCatalog,
+  Character,
+  GreenCard,
+  PlayerCapabilitySummary,
+} from "../../../types/game";
 import { useI18n } from "../../../i18n";
 import {
-  DISCARD_COST_CARDS,
-  GREEN_DEFENSE_NAMES,
-  isBangCardForHeroes,
+  getPhase3HandLimit,
+  isBangCardForCapabilities,
+  isGreenDefenseCard,
+  requiresExtraHandDiscard,
 } from "../utils/cardRules";
 import type { SkillModeType } from "../utils/tableSelectors";
 
@@ -21,6 +28,8 @@ export interface UseTableSelectionParams {
   activeHp: number;
   activeMaxHp: number;
   effectiveSkillHeroes: Character[];
+  cardRulesCatalog?: CardRuleCatalog;
+  myCapabilities?: PlayerCapabilitySummary;
   isSniperActive: boolean;
   showError: (message: string) => void;
 }
@@ -39,6 +48,8 @@ export function useTableSelection({
   activeHp,
   activeMaxHp,
   effectiveSkillHeroes,
+  cardRulesCatalog,
+  myCapabilities,
   isSniperActive,
   showError,
 }: UseTableSelectionParams) {
@@ -52,17 +63,17 @@ export function useTableSelection({
   const [skillDiscardIds, setSkillDiscardIds] = useState<string[]>([]);
 
   const selectedCard = activeHand.find((c) => c.id === selectedHandCardId);
-  const handLimit = effectiveSkillHeroes.some((h) => h.name === "Sean Mallory")
-    ? 10
-    : activeHp;
+  const handLimit = getPhase3HandLimit(activeHp, myCapabilities, effectiveSkillHeroes);
   const excessCardsCount = Math.max(0, activeHand.length - handLimit);
   const requiresExtraDiscard = Boolean(
-    selectedCard && DISCARD_COST_CARDS.has(selectedCard.name) && currentPhase !== 3
+    selectedCard &&
+      requiresExtraHandDiscard(selectedCard.name, cardRulesCatalog) &&
+      currentPhase !== 3
   );
   const isSniperBangSelected = Boolean(
     isSniperActive &&
       selectedCard &&
-      isBangCardForHeroes(selectedCard, effectiveSkillHeroes) &&
+      isBangCardForCapabilities(selectedCard, myCapabilities, effectiveSkillHeroes) &&
       currentPhase !== 3
   );
 
@@ -156,7 +167,7 @@ export function useTableSelection({
         isSniperBangSelected &&
         selectedCard &&
         card.id !== selectedCard.id &&
-        isBangCardForHeroes(card, effectiveSkillHeroes)
+        isBangCardForCapabilities(card, myCapabilities, effectiveSkillHeroes)
       ) {
         setDiscardCostIds((prev) =>
           prev.includes(card.id) ? prev.filter((id) => id !== card.id) : [card.id]
@@ -184,6 +195,7 @@ export function useTableSelection({
       isSniperBangSelected,
       isTurnLocked,
       isArenaLocked,
+      myCapabilities,
       requiresExtraDiscard,
       selectedCard,
       selectedHandCardId,
@@ -212,7 +224,7 @@ export function useTableSelection({
         showError(t("table.errors.greenPending", { card: gCard.card.name }));
         return;
       }
-      if (GREEN_DEFENSE_NAMES.has(gCard.card.name)) {
+      if (isGreenDefenseCard(gCard.card.name, cardRulesCatalog)) {
         showError(t("table.errors.greenPending", { card: gCard.card.name }));
         return;
       }
@@ -224,7 +236,7 @@ export function useTableSelection({
       setSelectedTargetId(null);
       setSelectedGreenCardId((prev) => (prev === gCard.id ? null : gCard.id));
     },
-    [isActionLocked, isArenaLocked, isTurnLocked, isWsConnected, showError, t]
+    [cardRulesCatalog, isActionLocked, isArenaLocked, isTurnLocked, isWsConnected, showError, t]
   );
 
   const handleTriggerSkill = useCallback(

@@ -489,17 +489,7 @@ export class AtomicEffects {
   ): ReactionCreateResult {
     const events: DomainEvent[] = [];
 
-    if (SkillHooks.isImmuneToCard(target, sourceCard, attacker, state)) {
-      events.push({
-        type: "APACHE_KID_IMMUNITY",
-        payload: {
-          sourcePlayerId: attacker?.id,
-          targetPlayerId: target.id,
-          playerId: target.id,
-          card: sourceCard,
-        },
-        timestamp: Date.now(),
-      });
+    if (SkillHooks.checkAndEmitCardImmunity(target, sourceCard, attacker, state, events)) {
       return { events, isImmune: true };
     }
 

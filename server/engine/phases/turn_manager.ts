@@ -14,7 +14,7 @@ import { EventRuleRegistry } from "../events/event_rule_registry";
 import { SkillHooks } from "../interact/skill_hooks";
 import { WinConditionEvaluator } from "../elimination/win_condition";
 import { AtomicEffects } from "../interact/primitives/atomic_effects";
-import { InteractManager } from "../interact/interact_manager";
+import { PlayabilityChecker } from "../interact/playability_checker";
 import { ArenaChainManager } from "../arena/arena_chain_manager";
 import { getAllEquippedCards } from "../utils/inventory";
 import { CardRegistry } from "../cards/card_registry";
@@ -1470,7 +1470,7 @@ export class TurnManager {
 
     if (player.forcedPlayCardId) {
       const forcedCard = player.handCards.find((c) => c.id === player.forcedPlayCardId);
-      if (forcedCard && InteractManager.isCardPlayableInPhase2(state, player, forcedCard)) {
+      if (forcedCard && PlayabilityChecker.isCardPlayableInPhase2(state, player, forcedCard)) {
         return {
           success: false,
           message:

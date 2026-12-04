@@ -1,4 +1,4 @@
-import { getCatalogDatabase } from "./database";
+import { getCatalogDatabase, onCatalogUnlocked } from "./database";
 import {
   CardRow,
   CardTemplateRow,
@@ -257,3 +257,7 @@ export class CatalogRepository {
     return this.settings.get(key);
   }
 }
+
+onCatalogUnlocked(() => {
+  CatalogRepository.getInstance().initialize();
+});

@@ -16,12 +16,6 @@ export interface LobbyScreenProps {
   onKicked?: (reason: string) => void;
 }
 
-const EXPANSION_OPTIONS: ExpansionOptionInfo[] = [
-  { id: "dodge_city", label: "Dodge City", active: true },
-  { id: "high_noon", label: "High Noon", active: false },
-  { id: "fistful_of_cards", label: "Fistful of Cards", active: false },
-];
-
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   currentUser,
   autoJoinInGame = true,
@@ -37,6 +31,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [isDbLocked, setIsDbLocked] = useState(false);
   const [isSessionLocked, setIsSessionLocked] = useState(false);
   const [lobbyState, setLobbyState] = useState<LobbyState | null>(null);
+  const [statusExpansions, setStatusExpansions] = useState<ExpansionOptionInfo[]>([]);
   const [lanUrls, setLanUrls] = useState<string[]>([]);
   const [tunnelUrl, setTunnelUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
@@ -81,6 +76,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       if (Array.isArray(data.lanIps)) {
         const port = data.port || window.location.port || 2611;
         setLanUrls(data.lanIps.map((ip: string) => `http://${ip}:${port}`));
+      }
+      if (Array.isArray(data.expansionCatalog)) {
+        setStatusExpansions(data.expansionCatalog);
       }
       setTunnelUrl(typeof data.tunnelUrl === "string" && data.tunnelUrl ? data.tunnelUrl : null);
     } catch {
@@ -257,7 +255,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     sendMessage("UPDATE_SETTINGS", { [key]: value });
   };
 
-  const expansionOptions = lobbyState?.expansionCatalog || EXPANSION_OPTIONS;
+  const expansionOptions = lobbyState?.expansionCatalog || statusExpansions;
 
   const toggleExpansion = (expId: string, enabled: boolean) => {
     const option = expansionOptions.find((e) => e.id === expId);
@@ -421,7 +419,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
 
           <div className="lobby-screen__header-actions">
-            <LanguageSwitcher compact showBilingualToggle={false} />
             <a href="/dev-test" className="lobby-screen__dev-link">
               {t("lobby.devSandbox")}
             </a>
@@ -432,6 +429,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             >
               {t("lobby.logout")}
             </button>
+            <LanguageSwitcher compact showBilingualToggle={false} />
           </div>
         </header>
 

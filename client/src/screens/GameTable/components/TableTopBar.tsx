@@ -59,7 +59,7 @@ export const TableTopBar: React.FC<TableTopBarProps> = ({
         <span className="game-table__meta-tag">
           {t("table.roundLabel")} <strong>{roundNumber}</strong>
         </span>
-        <span className="game-table__meta-tag">
+        <span className="game-table__meta-tag game-table__meta-tag--phase">
           {t("table.stageLabel")} <strong>{phaseLabel}</strong>
         </span>
         {activeEvent && eventLoc && (
@@ -97,7 +97,6 @@ export const TableTopBar: React.FC<TableTopBarProps> = ({
       </div>
 
       <div className="game-table__header-actions">
-        <LanguageSwitcher compact />
         {isMock && (
           <button
             type="button"
@@ -123,6 +122,7 @@ export const TableTopBar: React.FC<TableTopBarProps> = ({
         >
           {isMock ? t("common.back") : t("table.lobby")}
         </button>
+        <LanguageSwitcher compact />
       </div>
     </header>
   );

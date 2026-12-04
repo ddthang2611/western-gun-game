@@ -23,8 +23,6 @@ import { SkillTriggerBus } from "./skill_trigger_bus";
 import { AtomicEffects } from "./primitives/atomic_effects";
 import { AoePipeline } from "./pipeline/aoe_pipeline";
 import { PendingReaction } from "./interact_types";
-import { SingleTargetActions } from "./handlers/single_target";
-import { AoeActions } from "./handlers/aoe_actions";
 import { getAllEquippedCards, hasEquippedCardByName } from "../utils/inventory";
 
 interface ExecutionPlan {
@@ -121,15 +119,13 @@ export class CardExecutionPipeline {
 
     // Step 5: Single-target immunity shortcut
     if (plan.isImmuneShortcut && plan.targetPlayer) {
-      events.push({
-        type: "APACHE_KID_IMMUNITY",
-        payload: {
-          sourcePlayerId: player.id,
-          targetPlayerId: plan.targetPlayer.id,
-          card: plan.card,
-        },
-        timestamp: Date.now(),
-      });
+      SkillHooks.checkAndEmitCardImmunity(
+        plan.targetPlayer,
+        plan.card,
+        player,
+        state,
+        events
+      );
       if (plan.originZone === "GREEN") {
         events.push({
           type: "GREEN_CARD_ACTIVATED",
@@ -321,7 +317,7 @@ export class CardExecutionPipeline {
         if (!validation.valid) {
           return { ok: false, message: validation.reason ?? "Invalid target." };
         }
-        resolvedRicochetCardId = SingleTargetActions.resolveRicochetTargetCardId(
+        resolvedRicochetCardId = this.resolveRicochetTargetCardId(
           targetPlayer,
           command.targetArea,
           command.targetCardId
@@ -343,8 +339,7 @@ export class CardExecutionPipeline {
           const isBangLike =
             candidate &&
             (candidate.name === "BANG!" ||
-              (candidate.name === "MISSED!" &&
-                SkillHooks.hasSkill(player, "Calamity Janet", state)));
+              SkillHooks.canSubstituteCard(player, candidate, "BANG", state));
           if (!isBangLike) {
             return {
               ok: false,
@@ -987,17 +982,7 @@ export class CardExecutionPipeline {
           "ALL_PLAYERS",
           (target) => {
             const stepEvents: DomainEvent[] = [];
-            if (SkillHooks.isImmuneToCard(target, card, player, state)) {
-              stepEvents.push({
-                type: "APACHE_KID_IMMUNITY",
-                payload: {
-                  sourcePlayerId: player.id,
-                  targetPlayerId: target.id,
-                  playerId: target.id,
-                  card,
-                },
-                timestamp: Date.now(),
-              });
+            if (SkillHooks.checkAndEmitCardImmunity(target, card, player, state, stepEvents)) {
               return stepEvents;
             }
             AtomicEffects.applyHeal(state, target, 1, card, stepEvents, deckManager);
@@ -1477,6 +1462,31 @@ export class CardExecutionPipeline {
     return { success: true, events };
   }
 
+  // Resolve Ricochet target card ID
+  private static resolveRicochetTargetCardId(
+    targetPlayer: EnginePlayer,
+    area: "EQUIPMENT" | "GREEN" | "JUDGEMENT",
+    requestedId?: string
+  ): string | undefined {
+    if (!requestedId) return undefined;
+
+    if (area === "EQUIPMENT") {
+      return getAllEquippedCards(targetPlayer).find((c) => c.id === requestedId)?.id;
+    }
+
+    if (area === "GREEN") {
+      const match = (targetPlayer.greenCards || []).find(
+        (g) => g.id === requestedId || g.card.id === requestedId
+      );
+      return match?.card.id;
+    }
+
+    const match = (targetPlayer.judgements || []).find(
+      (j) => j.id === requestedId || j.card.id === requestedId
+    );
+    return match?.card.id;
+  }
+
   // Resolve Brawl multi-target card destruction
   private static resolveBrawlEffect(
     state: SimulationState,
@@ -1485,6 +1495,6 @@ export class CardExecutionPipeline {
     command: PlayerCommand,
     deckManager?: DeckManager
   ): CommandResult {
-    return AoeActions.resolveBrawlTargets(state, player, card, command, deckManager);
+    return AoePipeline.executeBrawlAoe(state, player, card, command, deckManager);
   }
 }

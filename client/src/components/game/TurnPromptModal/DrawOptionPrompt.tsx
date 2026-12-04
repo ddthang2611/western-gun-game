@@ -7,7 +7,11 @@ import type {
 } from "../../../types/game";
 import { useI18n } from "../../../i18n";
 import { getAllEquipments } from "../../../utils/equipments";
-import { Modal } from "../../ui/Modal/Modal";
+import {
+  Modal,
+  ModalPlayerName,
+  renderWithPlayerHighlights,
+} from "../../ui/Modal/Modal";
 import { Panel } from "../../ui/Panel/Panel";
 import { Button } from "../../ui/Button/Button";
 import { CardView } from "../CardView/CardView";
@@ -210,7 +214,7 @@ export const DrawOptionPrompt: React.FC<DrawOptionPromptProps> = ({
                   }`}
                 >
                   <div className="turn-prompt__option-title">
-                    {opp.name} ({opp.handCount})
+                    <ModalPlayerName name={opp.name} /> ({opp.handCount})
                   </div>
                 </button>
               ))}
@@ -246,10 +250,18 @@ export const DrawOptionPrompt: React.FC<DrawOptionPromptProps> = ({
                           className="turn-prompt__option"
                         >
                           <div className="turn-prompt__option-title">
-                            {t("modals.prompt.cardsInPlayCount", {
-                              name: opp.name,
-                              count: inPlayCount,
-                            })}
+                            {renderWithPlayerHighlights(
+                              t("modals.prompt.cardsInPlayCount", {
+                                name: "__WG_PAT_TARGET__",
+                                count: inPlayCount,
+                              }),
+                              [
+                                {
+                                  marker: "__WG_PAT_TARGET__",
+                                  node: <ModalPlayerName name={opp.name} />,
+                                },
+                              ]
+                            )}
                           </div>
                         </button>
                       );
@@ -278,7 +290,9 @@ export const DrawOptionPrompt: React.FC<DrawOptionPromptProps> = ({
                         }`}
                       >
                         <div className="turn-prompt__option-title">
-                          {item.cardName} ({item.targetPlayerName} - {areaLabel})
+                          {item.cardName} (
+                          <ModalPlayerName name={item.targetPlayerName} /> -{" "}
+                          {areaLabel})
                         </div>
                       </button>
                     );

@@ -4,13 +4,21 @@ import fs from "fs";
 import path from "path";
 import { promisify } from "util";
 import { CONFIG } from "../config";
-import { CatalogRepository } from "./catalog_repository";
 
 const scryptAsync = promisify(crypto.scrypt);
 
 let catalogDbInstance: Database.Database | null = null;
 let runtimeDbInstance: Database.Database | null = null;
 let isCatalogUnlocked = false;
+const catalogUnlockListeners = new Set<() => void>();
+
+// Register post-unlock catalog hook
+export function onCatalogUnlocked(listener: () => void): void {
+  catalogUnlockListeners.add(listener);
+  if (isCatalogUnlocked) {
+    listener();
+  }
+}
 
 export function isDatabaseUnlocked(): boolean {
   return isCatalogUnlocked;
@@ -39,7 +47,9 @@ function openUnlockedCatalog(): void {
   if (!isCatalogUnlocked || !catalogDbInstance) {
     catalogDbInstance = new Database(CONFIG.DB_PATH, { readonly: true, fileMustExist: true });
     isCatalogUnlocked = true;
-    CatalogRepository.getInstance().initialize();
+    for (const listener of catalogUnlockListeners) {
+      listener();
+    }
   }
 }
 

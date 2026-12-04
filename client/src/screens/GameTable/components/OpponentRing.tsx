@@ -1,12 +1,19 @@
 import React, { useMemo } from "react";
-import type { Player, Card, EquipmentSlot, GreenCard } from "../../../types/game";
+import type {
+  Player,
+  Card,
+  CardRuleCatalog,
+  EquipmentSlot,
+  GreenCard,
+} from "../../../types/game";
 import { OpponentSeat } from "../../../components/game";
 import { getExtraEquipments, normalizeEquipmentName } from "../../../utils/equipments";
 import {
-  MANIPULATE_CARDS,
-  TARGETED_CARD_NAMES,
   countInPlayCards,
+  getCardTargetDistance,
   hasStealableCards,
+  isManipulationCard,
+  isTargetedCard,
 } from "../utils/cardRules";
 import "./OpponentRing.scss";
 
@@ -20,6 +27,7 @@ export interface OpponentRingProps {
   selectedTargetId: string | null;
   weaponRange: number;
   myEquipments?: EquipmentSlot;
+  cardRulesCatalog?: CardRuleCatalog;
   nearDeathPlayerIds?: string[];
   canTarget?: boolean;
   disabled?: boolean;
@@ -38,6 +46,7 @@ export const OpponentRing: React.FC<OpponentRingProps> = ({
   selectedTargetId,
   weaponRange,
   myEquipments,
+  cardRulesCatalog,
   nearDeathPlayerIds,
   canTarget = true,
   disabled = false,
@@ -63,7 +72,7 @@ export const OpponentRing: React.FC<OpponentRingProps> = ({
   const activeCardName =
     forcedTargetMode || selectedGreenCard?.card.name || handCardName;
   const isCardTargeted = Boolean(
-    targetingAllowed && activeCardName && TARGETED_CARD_NAMES.has(activeCardName)
+    targetingAllowed && activeCardName && isTargetedCard(activeCardName, cardRulesCatalog)
   );
 
   const isOpponentValidTarget = (opp: Player): boolean => {
@@ -72,16 +81,14 @@ export const OpponentRing: React.FC<OpponentRingProps> = ({
     if (activeCardName === "JAIL") {
       return !opp.isSheriff && !opp.hasJail;
     }
-    if (
-      activeCardName === "PANIC!" ||
-      activeCardName === "PUNCH" ||
-      activeCardName === "KNIFE" ||
-      activeCardName === "DERRINGER"
-    ) {
-      if (activeCardName === "PANIC!" && !hasStealableCards(opp)) return false;
+    const distanceRule = getCardTargetDistance(activeCardName, cardRulesCatalog);
+    if (distanceRule === "EXACT_1") {
+      if (isManipulationCard(activeCardName, cardRulesCatalog) && !hasStealableCards(opp)) {
+        return false;
+      }
       return (opp.distanceFromMe ?? 1) <= 1;
     }
-    if (activeCardName === "BANG!" || activeCardName === "PEPPERBOX") {
+    if (distanceRule === "WEAPON_RANGE") {
       if (
         activeCardName === "BANG!" &&
         ricochetActive &&
@@ -91,7 +98,7 @@ export const OpponentRing: React.FC<OpponentRingProps> = ({
       }
       return (opp.distanceFromMe ?? 1) <= weaponRange;
     }
-    if (MANIPULATE_CARDS.has(activeCardName)) {
+    if (isManipulationCard(activeCardName, cardRulesCatalog)) {
       return hasStealableCards(opp);
     }
     return true;

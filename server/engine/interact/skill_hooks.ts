@@ -1,6 +1,6 @@
 import { EnginePlayer, SimulationState } from "../types/state";
 import { EngineCard, Suit } from "../types/cards";
-import { CommandResult, DomainEvent, PlayerCommand } from "../types/actions";
+import { CommandResult, createDomainEvent, DomainEvent, PlayerCommand } from "../types/actions";
 import { DeckManager } from "../deck/deck_manager";
 import { EventRuleRegistry } from "../events/event_rule_registry";
 import { SkillRegistry } from "../cards/skill_registry";
@@ -100,6 +100,28 @@ export class SkillHooks {
     return SkillRegistry.getActiveDefinitions(defender, state).some(
       (d) => d.passive?.immuneToOtherPlayersSuit === suit
     );
+  }
+
+  // Unified card immunity check and event
+  public static checkAndEmitCardImmunity(
+    defender: EnginePlayer,
+    card: EngineCard,
+    attacker: EnginePlayer | undefined | null,
+    state: SimulationState,
+    events: DomainEvent[]
+  ): boolean {
+    if (!SkillHooks.isImmuneToCard(defender, card, attacker, state)) {
+      return false;
+    }
+    events.push(
+      createDomainEvent("APACHE_KID_IMMUNITY", {
+        sourcePlayerId: attacker?.id,
+        targetPlayerId: defender.id,
+        playerId: defender.id,
+        card,
+      })
+    );
+    return true;
   }
 
   // Calamity Janet and Elena Fuente

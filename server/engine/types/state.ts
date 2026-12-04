@@ -1,5 +1,5 @@
 import { EngineCard, EngineEventCard, ActiveJudgement, ActiveGreenCard } from "./cards";
-import type { PendingInteraction } from "../interact/interact_types";
+import type { PendingInteraction, PendingReaction } from "./interactions";
 
 export type RoleType = "sheriff" | "deputy" | "outlaw" | "renegade";
 export type TurnPhase = 0 | 1 | 2 | 3;
@@ -191,7 +191,7 @@ export interface SimulationState {
   pendingPhase1Choice: PendingPhase1Choice | null;
   arenaPacingEnabled?: boolean;
   activeChain: PendingInteraction[];
-  pendingReactions: any[];
+  pendingReactions: PendingReaction[];
   arenaChain: ArenaChainState;
   arenaChainCounter?: number;
   gameOver?: {

@@ -11,6 +11,7 @@ import { getRuntimeDatabase, isDatabaseUnlocked, unlockCatalogDatabase } from ".
 import { CatalogRepository } from "./db/catalog_repository";
 import { LobbyManager } from "./ws/lobby_handler";
 import { TunnelManager } from "./tunnel/tunnel_manager";
+import { EXPANSION_CONFIG } from "./engine/events/expansion_config";
 import { authRouter } from "./api/auth_routes";
 import { catalogRouter } from "./api/catalog_routes";
 import { parseCookies } from "./api/cookie_utils";
@@ -121,6 +122,7 @@ async function startServer() {
       timestamp: Date.now(),
       lanIps: getLocalLanIps(),
       tunnelUrl: TunnelManager.getInstance().getActiveUrl(),
+      expansionCatalog: EXPANSION_CONFIG,
     });
   });
 
@@ -132,6 +134,7 @@ async function startServer() {
       timestamp: Date.now(),
       lanIps: getLocalLanIps(),
       tunnelUrl: TunnelManager.getInstance().getActiveUrl(),
+      expansionCatalog: EXPANSION_CONFIG,
     });
   });
 

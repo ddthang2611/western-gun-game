@@ -59,6 +59,7 @@ export interface ActiveSkillSpec {
   drawCount?: number;
   healAmount?: number;
   firesSuitlessBang?: boolean;
+  allowOutOfTurn?: boolean;
 }
 
 export interface CharacterSkillDefinition {
@@ -163,6 +164,7 @@ const SKILL_DEFINITIONS: CharacterSkillDefinition[] = [
       handDiscardCost: 2,
       requiresInjured: true,
       healAmount: 1,
+      allowOutOfTurn: true,
     },
   },
   {

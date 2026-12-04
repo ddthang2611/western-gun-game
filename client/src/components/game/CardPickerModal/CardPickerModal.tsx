@@ -3,7 +3,11 @@ import type { Player, GreenCard } from "../../../types/game";
 import { useI18n } from "../../../i18n";
 import { getAllEquipments } from "../../../utils/equipments";
 import { CardView } from "../CardView/CardView";
-import { Modal } from "../../ui/Modal/Modal";
+import {
+  Modal,
+  ModalPlayerName,
+  renderWithPlayerHighlights,
+} from "../../ui/Modal/Modal";
 import { Button } from "../../ui/Button/Button";
 import { BlindHandCard } from "./BlindHandCard";
 import { JudgementTrapItem } from "./JudgementTrapItem";
@@ -42,10 +46,23 @@ export const CardPickerModal: React.FC<CardPickerModalProps> = ({
 
   const resolvedCardName = cardName || (action === "destroy" ? "CAT BALOU" : "PANIC!");
   const localizedCardName = tCard({ name: resolvedCardName }).primary.name;
-  const headerTitle =
+  const TARGET_MARKER = "__WG_TARGET_PLAYER__";
+  const headerTemplate =
     action === "destroy"
-      ? t("modals.picker.removeHeader", { card: localizedCardName, target: targetPlayer.name })
-      : t("modals.picker.stealHeader", { card: localizedCardName, target: targetPlayer.name });
+      ? t("modals.picker.removeHeader", {
+          card: localizedCardName,
+          target: TARGET_MARKER,
+        })
+      : t("modals.picker.stealHeader", {
+          card: localizedCardName,
+          target: TARGET_MARKER,
+        });
+  const headerTitle = renderWithPlayerHighlights(headerTemplate, [
+    {
+      marker: TARGET_MARKER,
+      node: <ModalPlayerName name={targetPlayer.name} />,
+    },
+  ]);
   const confirmButtonText =
     action === "destroy" ? t("modals.picker.confirmRemove") : t("modals.picker.confirmSteal");
 

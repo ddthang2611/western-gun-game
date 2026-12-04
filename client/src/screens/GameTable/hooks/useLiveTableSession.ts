@@ -33,6 +33,8 @@ type TableStateSnapshotPayload = Partial<TableState> & {
   myJudgements?: { hasJail: boolean; hasDynamite: boolean };
 };
 
+const EMPTY_HEROES: Character[] = [];
+
 // Synchronize live multiplayer WebSocket table state
 export function useLiveTableSession({
   enabled,
@@ -49,7 +51,7 @@ export function useLiveTableSession({
 
   const [state, setState] = useState<TableState>(EMPTY_LIVE_TABLE);
   const [myHand, setMyHand] = useState<Card[]>([]);
-  const [myHeroes] = useState<Character[]>([]);
+  const myHeroes = EMPTY_HEROES;
   const [myHp, setMyHp] = useState(4);
   const [myMaxHp, setMyMaxHp] = useState(4);
   const [myEquipments, setMyEquipments] = useState<EquipmentSlot>({});
