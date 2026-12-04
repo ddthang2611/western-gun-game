@@ -1,6 +1,14 @@
-import type { Card, Character, Player } from "../../../types/game";
+import type {
+  Card,
+  CardRuleCatalog,
+  CardRuleMeta,
+  Character,
+  Player,
+  PlayerCapabilitySummary,
+} from "../../../types/game";
 import { getAllEquipments } from "../../../utils/equipments";
 
+// Offline mock fallback sets only
 export const DISCARD_COST_CARDS = new Set([
   "SPRINGFIELD",
   "WHISKY",
@@ -63,17 +71,157 @@ export const TARGETED_CARD_NAMES = new Set([
   "BUFFALO RIFLE",
 ]);
 
+function lookupRule(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): CardRuleMeta | undefined {
+  if (!cardName || !catalog) return undefined;
+  return catalog[cardName.trim().toUpperCase()];
+}
+
+// Check extra hand discard requirement
+export function requiresExtraHandDiscard(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): boolean {
+  if (!cardName) return false;
+  const meta = lookupRule(cardName, catalog);
+  if (meta) return meta.extraHandDiscard > 0;
+  return DISCARD_COST_CARDS.has(cardName);
+}
+
+// Check steal or destroy card
+export function isManipulationCard(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): boolean {
+  if (!cardName) return false;
+  const meta = lookupRule(cardName, catalog);
+  if (meta) return Boolean(meta.manipulation);
+  return MANIPULATE_CARDS.has(cardName);
+}
+
+// Resolve manipulation action mode
+export function getManipulationAction(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): "destroy" | "steal" {
+  const meta = lookupRule(cardName, catalog);
+  if (meta?.manipulation) {
+    return meta.manipulation === "DESTROY" ? "destroy" : "steal";
+  }
+  return cardName === "CAT BALOU" || cardName === "CAN CAN" ? "destroy" : "steal";
+}
+
+// Check single-opponent targeted card
+export function isTargetedSingleCard(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): boolean {
+  if (!cardName) return false;
+  const meta = lookupRule(cardName, catalog);
+  if (meta) {
+    return meta.targetScope === "SINGLE_OTHER" && !meta.manipulation;
+  }
+  return TARGETED_SINGLE_CARDS.has(cardName);
+}
+
+// Check green card requiring target
+export function isTargetedGreenCard(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): boolean {
+  if (!cardName) return false;
+  const meta = lookupRule(cardName, catalog);
+  if (meta) {
+    return (
+      meta.zone === "EQUIP_GREEN" &&
+      (meta.targetScope === "SINGLE_OTHER" || meta.targetScope === "SINGLE_ANY")
+    );
+  }
+  return TARGETED_GREEN_CARDS.has(cardName);
+}
+
+// Check green defense card
+export function isGreenDefenseCard(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): boolean {
+  if (!cardName) return false;
+  const meta = lookupRule(cardName, catalog);
+  if (meta) return meta.greenKind === "DEFENSE";
+  return GREEN_DEFENSE_NAMES.has(cardName);
+}
+
+// Check any targeted card
+export function isTargetedCard(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): boolean {
+  if (!cardName) return false;
+  const meta = lookupRule(cardName, catalog);
+  if (meta) {
+    return meta.targetScope === "SINGLE_OTHER" || meta.targetScope === "SINGLE_ANY";
+  }
+  return TARGETED_CARD_NAMES.has(cardName);
+}
+
+// Resolve target distance rule
+export function getCardTargetDistance(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): "NONE" | "EXACT_1" | "WEAPON_RANGE" {
+  const meta = lookupRule(cardName, catalog);
+  if (meta) return meta.targetDistance;
+  if (
+    cardName === "PANIC!" ||
+    cardName === "PUNCH" ||
+    cardName === "KNIFE" ||
+    cardName === "DERRINGER"
+  ) {
+    return "EXACT_1";
+  }
+  if (cardName === "BANG!" || cardName === "PEPPERBOX") {
+    return "WEAPON_RANGE";
+  }
+  return "NONE";
+}
+
+// Check BANG eligibility using server capabilities
+export function isBangCardForCapabilities(
+  card: Card | undefined,
+  capabilities: PlayerCapabilitySummary | undefined,
+  heroesFallback: Character[]
+): boolean {
+  if (!card) return false;
+  if (card.name === "BANG!") return true;
+  if (capabilities) {
+    return card.name === "MISSED!" && capabilities.canPlayMissedAsBang;
+  }
+  return (
+    card.name === "MISSED!" &&
+    heroesFallback.some((h) => h.name === "Calamity Janet")
+  );
+}
+
 // Check BANG eligibility with Calamity Janet
 export function isBangCardForHeroes(
   card: Card | undefined,
   heroes: Character[]
 ): boolean {
-  if (!card) return false;
-  if (card.name === "BANG!") return true;
-  return (
-    card.name === "MISSED!" &&
-    heroes.some((h) => h.name === "Calamity Janet")
-  );
+  return isBangCardForCapabilities(card, undefined, heroes);
+}
+
+// Resolve Phase 3 hand limit
+export function getPhase3HandLimit(
+  activeHp: number,
+  capabilities: PlayerCapabilitySummary | undefined,
+  heroesFallback: Character[]
+): number {
+  if (capabilities) {
+    return capabilities.phase3HandLimit;
+  }
+  return heroesFallback.some((h) => h.name === "Sean Mallory") ? 10 : activeHp;
 }
 
 // Count equipments, greens, and judgements

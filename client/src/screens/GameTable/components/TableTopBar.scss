@@ -51,12 +51,20 @@
     color: $western-text-muted;
     white-space: nowrap;
     flex-shrink: 0;
+    min-width: 82px;
+    text-align: center;
+    box-sizing: border-box;
+
+    &--phase {
+      min-width: 128px;
+    }
 
     &--event {
       border-color: $western-border-gold;
       color: $western-text-gold;
       cursor: help;
-      max-width: 210px;
+      width: 196px;
+      max-width: 196px;
       overflow: hidden;
       text-overflow: ellipsis;
     }
@@ -78,6 +86,15 @@
     gap: 8px;
     flex-shrink: 0;
     white-space: nowrap;
+
+    .game-table__btn {
+      min-width: 96px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      box-sizing: border-box;
+    }
   }
 
   @media (max-height: 820px) and (min-width: 1025px) {

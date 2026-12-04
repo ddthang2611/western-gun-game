@@ -5,7 +5,7 @@ import type {
   Player,
 } from "../../../types/game";
 import { useI18n } from "../../../i18n";
-import { Modal } from "../../ui/Modal/Modal";
+import { Modal, ModalPlayerName } from "../../ui/Modal/Modal";
 import { Button } from "../../ui/Button/Button";
 
 export interface TurnStartPromptsProps {
@@ -44,7 +44,7 @@ export const TurnStartPrompts: React.FC<TurnStartPromptsProps> = ({
                   className={`turn-prompt__option ${picked ? "turn-prompt__option--selected" : ""}`}
                 >
                   <div className="turn-prompt__option-title">
-                    {charLoc.primary.name} ({entry.ownerName})
+                    {charLoc.primary.name} (<ModalPlayerName name={entry.ownerName} />)
                   </div>
                   <div className="turn-prompt__option-desc">{charLoc.primary.desc}</div>
                 </button>
@@ -89,7 +89,7 @@ export const TurnStartPrompts: React.FC<TurnStartPromptsProps> = ({
               }`}
             >
               <div className="turn-prompt__option-title">
-                {p.name} ({p.hp}/{p.maxHp} HP)
+                <ModalPlayerName name={p.name} /> ({p.hp}/{p.maxHp} HP)
               </div>
             </button>
           ))}

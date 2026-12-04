@@ -2,11 +2,12 @@ import { useCallback } from "react";
 import type { Card, GreenCard, TableState } from "../../../types/game";
 import { useI18n } from "../../../i18n";
 import {
-  MANIPULATE_CARDS,
-  TARGETED_SINGLE_CARDS,
   countInPlayCards,
   countInspectableCards,
-  isBangCardForHeroes,
+  getManipulationAction,
+  isBangCardForCapabilities,
+  isManipulationCard,
+  isTargetedSingleCard,
 } from "../utils/cardRules";
 import type {
   CardPickerConfig,
@@ -203,7 +204,7 @@ export function useTableActions({
         return;
       }
       const gName = vm.selectedGreenCard.card.name;
-      if (gName === "CAN CAN" || gName === "CONESTOGA") {
+      if (isManipulationCard(gName, state.cardRulesCatalog)) {
         if (!selectedTargetId) {
           showError(t("table.errors.selectTargetCard", { card: gName }));
           return;
@@ -220,13 +221,13 @@ export function useTableActions({
         setCardPickerConfig({
           isOpen: true,
           targetPlayer: target,
-          action: gName === "CAN CAN" ? "destroy" : "steal",
+          action: getManipulationAction(gName, state.cardRulesCatalog),
           cardName: gName,
           sourceGreenCardId: vm.selectedGreenCard.id,
         });
         return;
       }
-      if (TARGETED_SINGLE_CARDS.has(gName) && !selectedTargetId) {
+      if (isTargetedSingleCard(gName, state.cardRulesCatalog) && !selectedTargetId) {
         showError(t("table.errors.selectTargetCard", { card: gName }));
         return;
       }
@@ -283,7 +284,7 @@ export function useTableActions({
         }
         return;
       }
-      if (MANIPULATE_CARDS.has(vm.selectedCard.name)) {
+      if (isManipulationCard(vm.selectedCard.name, state.cardRulesCatalog)) {
         if (!selectedTargetId) {
           showError(t("table.errors.selectTargetCard", { card: vm.selectedCard.name }));
           return;
@@ -300,17 +301,18 @@ export function useTableActions({
         setCardPickerConfig({
           isOpen: true,
           targetPlayer: target,
-          action:
-            vm.selectedCard.name === "CAT BALOU" || vm.selectedCard.name === "CAN CAN"
-              ? "destroy"
-              : "steal",
+          action: getManipulationAction(vm.selectedCard.name, state.cardRulesCatalog),
           cardName: vm.selectedCard.name,
         });
         return;
       }
       if (
-        (TARGETED_SINGLE_CARDS.has(vm.selectedCard.name) ||
-          isBangCardForHeroes(vm.selectedCard, vm.effectiveSkillHeroes)) &&
+        (isTargetedSingleCard(vm.selectedCard.name, state.cardRulesCatalog) ||
+          isBangCardForCapabilities(
+            vm.selectedCard,
+            state.myCapabilities,
+            vm.effectiveSkillHeroes
+          )) &&
         !selectedTargetId
       ) {
         showError(t("table.errors.selectTargetCard", { card: vm.selectedCard.name }));
@@ -328,7 +330,7 @@ export function useTableActions({
       return;
     }
 
-    if (MANIPULATE_CARDS.has(vm.selectedCard.name)) {
+    if (isManipulationCard(vm.selectedCard.name, state.cardRulesCatalog)) {
       if (!selectedTargetId) {
         showError(t("table.errors.selectTargetCard", { card: vm.selectedCard.name }));
         return;
@@ -345,10 +347,7 @@ export function useTableActions({
       setCardPickerConfig({
         isOpen: true,
         targetPlayer: target,
-        action:
-          vm.selectedCard.name === "CAT BALOU" || vm.selectedCard.name === "CAN CAN"
-            ? "destroy"
-            : "steal",
+        action: getManipulationAction(vm.selectedCard.name, state.cardRulesCatalog),
         cardName: vm.selectedCard.name,
       });
       triggerVfx("bullet", target.id, false, state.myPlayerId);

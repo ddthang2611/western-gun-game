@@ -1,7 +1,19 @@
 import { EngineCard } from "../types/cards";
 import { EnginePlayer, EquipmentSlotKey, SimulationState } from "../types/state";
-import { ReactionType } from "../interact/interact_types";
+import { ReactionType } from "../types/interactions";
 import { normalizeEquipName } from "../utils/inventory";
+
+export interface ClientCardRuleMeta {
+  zone: CardZone;
+  extraHandDiscard: number;
+  targetScope: TargetScope;
+  targetDistance: TargetDistanceRule;
+  countsAsBang: boolean;
+  greenKind?: "ACTIVE" | "DEFENSE";
+  manipulation?: "STEAL" | "DESTROY";
+}
+
+export type ClientCardRuleCatalog = Record<string, ClientCardRuleMeta>;
 
 export type CardZone =
   | "HAND"
@@ -416,6 +428,21 @@ const REGISTRY_BY_NAME = new Map<string, CardDefinition>(
   CARD_DEFINITIONS.map((entry) => [entry.name, entry])
 );
 
+const CLIENT_RULES_CATALOG: ClientCardRuleCatalog = Object.fromEntries(
+  CARD_DEFINITIONS.map((entry) => [
+    entry.name,
+    {
+      zone: entry.zone,
+      extraHandDiscard: entry.extraHandDiscard,
+      targetScope: entry.targeting.scope,
+      targetDistance: entry.targeting.distance,
+      countsAsBang: entry.combat.countsAsBang,
+      ...(entry.greenKind ? { greenKind: entry.greenKind } : {}),
+      ...(entry.manipulation ? { manipulation: entry.manipulation } : {}),
+    },
+  ])
+);
+
 function resolveCardName(cardOrName: EngineCard | string): string {
   const raw = typeof cardOrName === "string" ? cardOrName : cardOrName?.name || "";
   return normalizeEquipName(raw.trim().toUpperCase());
@@ -487,6 +514,11 @@ export class CardRegistry {
   // Check self-targeting permission
   public static allowsSelfTarget(cardOrName: EngineCard | string): boolean {
     return Boolean(this.get(cardOrName)?.targeting.allowSelf);
+  }
+
+  // Export card rules metadata for clients
+  public static exportClientRulesCatalog(): ClientCardRuleCatalog {
+    return CLIENT_RULES_CATALOG;
   }
 
   // Check Phase 2 template playability

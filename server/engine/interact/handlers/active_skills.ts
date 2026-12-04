@@ -3,11 +3,23 @@ import { EngineCard } from "../../types/cards";
 import { CommandResult, DomainEvent, PlayerCommand } from "../../types/actions";
 import { DeckManager } from "../../deck/deck_manager";
 import { TargetValidator } from "../../combat/target_validator";
+import { SkillRegistry } from "../../cards/skill_registry";
 import { SkillHooks } from "../skill_hooks";
 import { AtomicEffects } from "../primitives/atomic_effects";
 import { ArenaChainManager } from "../../arena/arena_chain_manager";
 
 export class ActiveSkills {
+  // Check active skill ownership via registry
+  private static ownsActiveSkill(
+    player: EnginePlayer,
+    code: string,
+    state: SimulationState
+  ): boolean {
+    return SkillRegistry.getActiveDefinitions(player, state).some(
+      (def) => def.activeSkill?.code === code
+    );
+  }
+
   // Active character skills handler
   public static handleActiveSkill(
     state: SimulationState,
@@ -21,21 +33,27 @@ export class ActiveSkills {
 
     const skillType = String(
       command.payload?.skillType ?? command.payload?.skill ?? ""
-    );
+    )
+      .trim()
+      .toUpperCase();
+    const spec = SkillRegistry.getActiveSkillSpec(skillType);
+    if (!spec) {
+      return { success: false, message: `Unknown active skill: ${skillType}` };
+    }
 
-    if (skillType === "SID_KETCHUM_HEAL") {
+    if (spec.code === "SID_KETCHUM_HEAL") {
       return ActiveSkills.handleSidKetchumHeal(state, player, command, events, deckManager);
     }
 
-    if (skillType === "CHUCK_WENGAM_HP" || skillType === "CHUCK_WENGAM_SACRIFICE") {
+    if (spec.code === "CHUCK_WENGAM_HP") {
       return ActiveSkills.handleChuckWengamHp(state, player, skillType, events, deckManager);
     }
 
-    if (skillType === "JOSE_DELGADO_DRAW") {
+    if (spec.code === "JOSE_DELGADO_DRAW") {
       return ActiveSkills.handleJoseDelgadoDraw(state, player, command, events, deckManager);
     }
 
-    if (skillType === "DOC_HOLYDAY_BANG") {
+    if (spec.code === "DOC_HOLYDAY_BANG") {
       return ActiveSkills.handleDocHolydayBang(state, player, command, events, deckManager);
     }
 
@@ -49,13 +67,14 @@ export class ActiveSkills {
     events: DomainEvent[],
     deckManager?: DeckManager
   ): CommandResult {
+    const spec = SkillRegistry.getActiveSkillSpec("SID_KETCHUM_HEAL");
     if (player.isGhost) {
       return { success: false, message: "Ghosts have no life points." };
     }
-    if (!SkillHooks.hasSkill(player, "Sid Ketchum", state)) {
+    if (!ActiveSkills.ownsActiveSkill(player, "SID_KETCHUM_HEAL", state)) {
       return { success: false, message: "Player does not have Sid Ketchum ability." };
     }
-    if (player.hp >= player.maxHp) {
+    if (spec?.requiresInjured && player.hp >= player.maxHp) {
       return { success: false, message: "Player already at maximum HP." };
     }
 
@@ -116,7 +135,8 @@ export class ActiveSkills {
     events: DomainEvent[],
     deckManager?: DeckManager
   ): CommandResult {
-    if (!SkillHooks.hasSkill(player, "Chuck Wengam", state)) {
+    const spec = SkillRegistry.getActiveSkillSpec("CHUCK_WENGAM_HP");
+    if (!ActiveSkills.ownsActiveSkill(player, "CHUCK_WENGAM_HP", state)) {
       return { success: false, message: "Player does not have Chuck Wengam ability." };
     }
     if (state.turnPlayerId !== player.id || state.currentPhase !== 2) {
@@ -125,25 +145,28 @@ export class ActiveSkills {
         message: "Chuck Wengam ability requires Phase 2 of your turn.",
       };
     }
-    if (player.isGhost || player.hp <= 1) {
+    const minHp = spec?.minHpBeforeUse ?? 2;
+    const hpCost = spec?.hpSacrificeCost ?? 1;
+    const drawCount = spec?.drawCount ?? 2;
+    if (player.isGhost || player.hp < minHp) {
       return { success: false, message: "Cannot sacrifice last HP." };
     }
 
-    player.hp -= 1;
+    player.hp -= hpCost;
     events.push({
       type: "PLAYER_DAMAGED",
       payload: {
         victimId: player.id,
         victimName: player.name,
         currentHp: player.hp,
-        damage: 1,
+        damage: hpCost,
       },
       timestamp: Date.now(),
     });
 
     const { cards: drawn, events: drawEvents } = AtomicEffects.drawCards(
       state,
-      2,
+      drawCount,
       deckManager
     );
     events.push(...drawEvents);
@@ -190,7 +213,8 @@ export class ActiveSkills {
     events: DomainEvent[],
     deckManager?: DeckManager
   ): CommandResult {
-    if (!SkillHooks.hasSkill(player, "Jose Delgado", state)) {
+    const spec = SkillRegistry.getActiveSkillSpec("JOSE_DELGADO_DRAW");
+    if (!ActiveSkills.ownsActiveSkill(player, "JOSE_DELGADO_DRAW", state)) {
       return { success: false, message: "Player does not have Jose Delgado ability." };
     }
     if (state.turnPlayerId !== player.id || state.currentPhase !== 2) {
@@ -199,7 +223,8 @@ export class ActiveSkills {
         message: "Jose Delgado ability requires Phase 2 of your turn.",
       };
     }
-    if (state.joseDelgadoCountThisTurn >= 2) {
+    const maxUses = spec?.maxUsesPerTurn ?? 2;
+    if (state.joseDelgadoCountThisTurn >= maxUses) {
       return {
         success: false,
         message: "Jose Delgado can only be used twice per turn.",
@@ -289,7 +314,8 @@ export class ActiveSkills {
     events: DomainEvent[],
     deckManager?: DeckManager
   ): CommandResult {
-    if (!SkillHooks.hasSkill(player, "Doc Holyday", state)) {
+    const spec = SkillRegistry.getActiveSkillSpec("DOC_HOLYDAY_BANG");
+    if (!ActiveSkills.ownsActiveSkill(player, "DOC_HOLYDAY_BANG", state)) {
       return { success: false, message: "Player does not have Doc Holyday ability." };
     }
     if (state.turnPlayerId !== player.id || state.currentPhase !== 2) {
@@ -298,7 +324,8 @@ export class ActiveSkills {
         message: "Doc Holyday ability requires Phase 2 of your turn.",
       };
     }
-    if (state.docHolydayUsedThisTurn >= 1) {
+    const maxUses = spec?.maxUsesPerTurn ?? 1;
+    if (state.docHolydayUsedThisTurn >= maxUses) {
       return {
         success: false,
         message: "Doc Holyday ability can only be used once per turn.",

@@ -1,7 +1,11 @@
 import React, { useState } from "react";
 import type { GeneralStoreInfo, Player } from "../../../types/game";
 import { useI18n } from "../../../i18n";
-import { Modal } from "../../ui/Modal/Modal";
+import {
+  Modal,
+  ModalPlayerName,
+  renderWithPlayerHighlights,
+} from "../../ui/Modal/Modal";
 import { Panel } from "../../ui/Panel/Panel";
 import { Button } from "../../ui/Button/Button";
 import { CardView } from "../CardView/CardView";
@@ -36,26 +40,47 @@ export const GeneralStoreModal: React.FC<GeneralStoreModalProps> = ({
 
   const selectedCardId =
     selectionState.key === selectionKey ? selectionState.cardId : defaultCardId;
+  const originName = store.originPlayerName || t("common.player");
   const pickerPlayer = players.find((p) => p.id === store.currentPickerId);
-  const remainingOrderNames = store.draftOrder
-    .slice(store.currentPickerIndex)
-    .map((id) => players.find((p) => p.id === id)?.name || id)
-    .join(" -> ");
+  const currentPickerName =
+    store.currentPickerName || pickerPlayer?.name || t("common.unknown");
+  const remainingOrderIds = store.draftOrder.slice(store.currentPickerIndex);
+  const remainingOrderNodes = remainingOrderIds.map((id, idx) => {
+    const name = players.find((p) => p.id === id)?.name || id;
+    return (
+      <React.Fragment key={`${id}-${idx}`}>
+        {idx > 0 && " -> "}
+        <ModalPlayerName name={name} />
+      </React.Fragment>
+    );
+  });
+
+  const ORIGIN_MARKER = "__WG_ORIGIN_PLAYER__";
+  const PICKER_MARKER = "__WG_PICKER_PLAYER__";
+  const ORDER_MARKER = "__WG_DRAFT_ORDER__";
+  const headerTitle = renderWithPlayerHighlights(
+    t("modals.generalStore.title", { name: ORIGIN_MARKER }),
+    [{ marker: ORIGIN_MARKER, node: <ModalPlayerName name={originName} /> }]
+  );
   const pickerLabel = isMyPick
-    ? t("modals.generalStore.yourPick", { order: remainingOrderNames })
-    : t("modals.generalStore.picking", {
-        name: store.currentPickerName || pickerPlayer?.name || t("common.unknown"),
-        order: remainingOrderNames,
-      });
+    ? renderWithPlayerHighlights(
+        t("modals.generalStore.yourPick", { order: ORDER_MARKER }),
+        [{ marker: ORDER_MARKER, node: <>{remainingOrderNodes}</> }]
+      )
+    : renderWithPlayerHighlights(
+        t("modals.generalStore.picking", {
+          name: PICKER_MARKER,
+          order: ORDER_MARKER,
+        }),
+        [
+          { marker: PICKER_MARKER, node: <ModalPlayerName name={currentPickerName} /> },
+          { marker: ORDER_MARKER, node: <>{remainingOrderNodes}</> },
+        ]
+      );
 
   return (
     <Modal isOpen={true} size="medium">
-      <Modal.Header
-        title={t("modals.generalStore.title", {
-          name: store.originPlayerName || t("common.player"),
-        })}
-        subtitle={pickerLabel}
-      />
+      <Modal.Header title={headerTitle} subtitle={pickerLabel} />
 
       <Modal.Body>
         <Panel>

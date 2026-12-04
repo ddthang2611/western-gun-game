@@ -231,7 +231,14 @@ export const DefenseModal: React.FC<DefenseModalProps> = ({
   return (
     <Modal isOpen={true} size="medium">
       <Modal.Header
-        title={`${actionLabel} — ${reaction.sourcePlayerName || "Opponent"}`}
+        title={
+          <>
+            {actionLabel} —{" "}
+            <span className="ui-modal__player-name">
+              {reaction.sourcePlayerName || "Opponent"}
+            </span>
+          </>
+        }
         subtitle={headerSubtitle}
       />
 

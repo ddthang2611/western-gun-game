@@ -14,6 +14,8 @@
 }
 
 .wg-lang-switcher__btn {
+  min-width: 30px;
+  text-align: center;
   border: none;
   background: transparent;
   color: rgba(240, 224, 198, 0.72);
@@ -36,6 +38,8 @@
 }
 
 .wg-lang-switcher__bilingual {
+  min-width: 118px;
+  text-align: center;
   border: 1px solid rgba(212, 175, 55, 0.3);
   border-radius: 6px;
   background: rgba(20, 14, 10, 0.75);

@@ -40,6 +40,7 @@ export default defineConfig({
   plugins: [react(), copyPublicWithoutAssetsSymlink()],
   build: {
     copyPublicDir: false,
+    sourcemap: false,
   },
   resolve: {
     alias: {

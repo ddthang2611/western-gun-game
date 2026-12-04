@@ -17,8 +17,11 @@ import {
   TurnPromptModal,
   type SelectedTargetCard,
 } from "../../../components/game";
-import type { CardPickerConfig, TableViewModel } from "../utils/tableSelectors";
-import type { DevForcedModalType } from "../GameTableScreen";
+import type {
+  CardPickerConfig,
+  DevForcedModalType,
+  TableViewModel,
+} from "../utils/tableSelectors";
 import { Button, Modal } from "../../../components/ui";
 import { CombatLogModal } from "./CombatLogModal";
 

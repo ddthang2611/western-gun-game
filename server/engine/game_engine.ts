@@ -16,6 +16,7 @@ import { FogOfWarFilter, FilteredWorldSnapshot } from "./state/fog_of_war";
 import { WinConditionEvaluator } from "./elimination/win_condition";
 import { InteractManager } from "./interact/interact_manager";
 import { ArenaChainManager } from "./arena/arena_chain_manager";
+import { SkillRegistry } from "./cards/skill_registry";
 
 export interface GameEngineOptions {
   defaultEnableCharacterSelect?: boolean;
@@ -506,16 +507,18 @@ export class GameEngine {
       return { success: true, events };
     }
 
-    // Allow Sid Ketchum anytime heal
+    // Check active skill timing from registry
     if (command.type === "USE_ACTIVE_SKILL") {
       const rawSkill = String(
         command.payload?.skillType ?? command.payload?.skill ?? ""
       )
         .trim()
         .toUpperCase();
-      const isAnytimeSid = rawSkill === "SID_KETCHUM_HEAL";
+      const allowOutOfTurn = Boolean(
+        SkillRegistry.getActiveSkillSpec(rawSkill)?.allowOutOfTurn
+      );
 
-      if (!isAnytimeSid && (this.state.turnPlayerId !== player.id || this.state.currentPhase !== 2)) {
+      if (!allowOutOfTurn && (this.state.turnPlayerId !== player.id || this.state.currentPhase !== 2)) {
         return {
           success: false,
           message: "Can only use active skills during Phase 2 of your turn.",

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { ExpansionOptionInfo } from "../../../types/game";
 import { useI18n } from "../../../i18n";
 
@@ -28,9 +28,16 @@ export const CreateRoomCard: React.FC<CreateRoomCardProps> = ({
   const [selectedExpansions, setSelectedExpansions] = useState<string[]>(() =>
     expansionOptions.filter((e) => e.active).map((e) => e.id)
   );
+  const userToggledExpansionsRef = useRef(false);
   const [autoFillBots, setAutoFillBots] = useState<boolean>(true);
 
+  useEffect(() => {
+    if (userToggledExpansionsRef.current || expansionOptions.length === 0) return;
+    setSelectedExpansions(expansionOptions.filter((e) => e.active).map((e) => e.id));
+  }, [expansionOptions]);
+
   const handleToggleExpansion = (expId: string, checked: boolean) => {
+    userToggledExpansionsRef.current = true;
     setSelectedExpansions((prev) => {
       const next = new Set(prev);
       if (checked) {

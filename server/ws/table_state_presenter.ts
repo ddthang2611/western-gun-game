@@ -1,11 +1,54 @@
 import { EngineCard } from "../engine/types/cards";
+import { EnginePlayer } from "../engine/types/state";
 import { GameEngine } from "../engine/game_engine";
 import { FilteredWorldSnapshot } from "../engine/state/fog_of_war";
 import { DistanceCalculator } from "../engine/board/distance_calculator";
+import { CardRegistry } from "../engine/cards/card_registry";
+import { SkillRegistry } from "../engine/cards/skill_registry";
+import { SkillHooks } from "../engine/interact/skill_hooks";
 import type { StructuredLogEntry } from "./combat_log_formatter";
+import type { CardRuleCatalog, PlayerCapabilitySummary } from "./protocol";
+
+export interface ClientCardView extends EngineCard {
+  range?: number;
+}
+
+export interface ClientEquipmentView {
+  weapon?: ClientCardView;
+  horseDef?: ClientCardView;
+  horseOff?: ClientCardView;
+  barrel?: ClientCardView;
+  extra?: ClientCardView;
+  extras: ClientCardView[];
+}
+
+export interface TableStatePayload extends Record<string, unknown> {
+  roomId: string;
+  matchId?: string;
+  isHost: boolean;
+  stateSeq: number;
+  hostName?: string;
+  hostInfo: string;
+  matchPhase: FilteredWorldSnapshot["matchPhase"];
+  roundNumber: number;
+  myPlayerId: string;
+  activePlayerId: string;
+  sheriffId: string;
+  direction: 1 | -1;
+  currentPhase: 0 | 1 | 2 | 3;
+  deckCount: number;
+  discardCount: number;
+  topDiscard?: ClientCardView;
+  combatLog: string[];
+  structuredCombatLog: StructuredLogEntry[];
+  cardRulesCatalog: CardRuleCatalog;
+  myCapabilities: PlayerCapabilitySummary;
+  matchPaused: boolean;
+  turnTimer: { remainingMs: number; durationMs: number; isPaused?: boolean } | null;
+}
 
 // Convert EngineCard for client UI
-export function mapClientCard(card?: EngineCard): any {
+export function mapClientCard(card?: EngineCard): ClientCardView | undefined {
   if (!card) return undefined;
   return {
     ...card,
@@ -14,7 +57,9 @@ export function mapClientCard(card?: EngineCard): any {
 }
 
 // Convert equipment slots for UI
-export function mapClientEquipments(equipments?: any): any {
+export function mapClientEquipments(
+  equipments?: Partial<EnginePlayer["equipments"]>
+): ClientEquipmentView {
   const eq = equipments || {};
   return {
     weapon: mapClientCard(eq.weapon),
@@ -23,7 +68,9 @@ export function mapClientEquipments(equipments?: any): any {
     barrel: mapClientCard(eq.barrel),
     extra: mapClientCard(eq.extra),
     extras: Array.isArray(eq.extras)
-      ? eq.extras.map((c: EngineCard) => mapClientCard(c))
+      ? eq.extras
+          .map((c: EngineCard) => mapClientCard(c))
+          .filter((c: ClientCardView | undefined): c is ClientCardView => Boolean(c))
       : [],
   };
 }
@@ -41,7 +88,7 @@ export function buildTableState(
   structuredCombatLog: StructuredLogEntry[] = [],
   isPlayerBot?: (id: string) => boolean,
   turnTimer?: { remainingMs: number; durationMs: number; isPaused?: boolean } | null
-): any {
+): TableStatePayload {
   const simState = engine.getState();
   const myPlayer = snapshot.players.find((p) => p.id === playerId);
   const mySimPlayer = simState.players.get(playerId);
@@ -215,6 +262,23 @@ export function buildTableState(
     : null;
 
   const hostName = hostId ? nameById.get(hostId) : undefined;
+  const activeSkillDefs = mySimPlayer
+    ? SkillRegistry.getActiveDefinitions(mySimPlayer, simState)
+    : [];
+  const myCapabilities: PlayerCapabilitySummary = {
+    canPlayMissedAsBang: activeSkillDefs.some((d) =>
+      Boolean(d.substitution?.allowMissedAsBang)
+    ),
+    canPlayBangAsMissed: activeSkillDefs.some((d) =>
+      Boolean(d.substitution?.allowBangAsMissed)
+    ),
+    canPlayAnyHandAsMissed: activeSkillDefs.some((d) =>
+      Boolean(d.substitution?.allowAnyHandAsMissed)
+    ),
+    phase3HandLimit: mySimPlayer
+      ? SkillHooks.getPhase3HandLimit(mySimPlayer, simState)
+      : myPlayer?.hp ?? 0,
+  };
 
   return {
     roomId: snapshot.roomId,
@@ -275,5 +339,7 @@ export function buildTableState(
     gameOver: snapshot.gameOver || null,
     matchPaused,
     turnTimer: turnTimer ?? null,
+    cardRulesCatalog: CardRegistry.exportClientRulesCatalog(),
+    myCapabilities,
   };
 }

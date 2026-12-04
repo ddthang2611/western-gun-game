@@ -31,17 +31,11 @@ import {
 import {
   computeTableViewModel,
   deriveBaseTableContext,
+  type DevForcedModalType,
 } from "./utils/tableSelectors";
 import "./GameTableScreen.scss";
 
-export type DevForcedModalType =
-  | "char_select"
-  | "defense"
-  | "card_picker"
-  | "general_store"
-  | "game_over"
-  | "combat_log"
-  | null;
+export type { DevForcedModalType };
 
 export interface GameTableScreenProps {
   onBackToLobby?: () => void;
@@ -164,6 +158,8 @@ export const GameTableScreen: React.FC<GameTableScreenProps> = ({
     activeHp: baseCtx.activeHp,
     activeMaxHp: isMock ? session.myMaxHp : baseCtx.myPlayer?.maxHp ?? session.myMaxHp,
     effectiveSkillHeroes: baseCtx.effectiveSkillHeroes,
+    cardRulesCatalog: state.cardRulesCatalog,
+    myCapabilities: state.myCapabilities,
     isSniperActive: state.activeEvent?.effectCode === "EVENT_FOC_SNIPER",
     showError: ui.showError,
   });
@@ -371,6 +367,7 @@ export const GameTableScreen: React.FC<GameTableScreenProps> = ({
             selectedTargetId={selection.selectedTargetId}
             weaponRange={vm.activeEquipments.weapon?.range || 1}
             myEquipments={vm.activeEquipments}
+            cardRulesCatalog={state.cardRulesCatalog}
             nearDeathPlayerIds={(state.pendingReactions || [])
               .filter((r) => r.type === "NEAR_DEATH_RESCUE")
               .map((r) => r.targetPlayerId)}

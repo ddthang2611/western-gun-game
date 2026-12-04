@@ -361,6 +361,90 @@ export interface StructuredLogEntry {
   fallbackText: string;
 }
 
+export type ClientMessageType =
+  | "AUTH_JOIN"
+  | "RESTORE_SESSION"
+  | "CREATE_ROOM"
+  | "JOIN_ROOM"
+  | "LEAVE_ROOM"
+  | "SET_READY"
+  | "UPDATE_SETTINGS"
+  | "ADD_BOT"
+  | "REMOVE_BOT"
+  | "FILL_BOTS"
+  | "KICK_PLAYER"
+  | "START_GAME"
+  | "RESET_LOBBY"
+  | "RESET_ROOM"
+  | "RETURN_TO_LOBBY"
+  | "DELETE_MATCH"
+  | "ABORT_MATCH"
+  | "DELETE_ROOM"
+  | "CLOSE_ROOM"
+  | "SYNC_LOBBY"
+  | "PING"
+  | "GAME_COMMAND"
+  | "SELECT_CHARACTERS"
+  | "RESOLVE_TURN_START"
+  | "RESOLVE_PHASE_1"
+  | "PLAY_CARD"
+  | "ACTIVATE_GREEN_CARD"
+  | "DISCARD_CARD"
+  | "RESOLVE_REACTION"
+  | "END_TURN"
+  | "USE_ACTIVE_SKILL"
+  | "SELECT_STOLEN_CARD";
+
+export type ServerMessageType =
+  | "AUTH_SUCCESS"
+  | "AUTH_REQUIRED"
+  | "LOBBY_STATE"
+  | "PLAYER_KICKED"
+  | "ERROR"
+  | "PONG"
+  | "SYSTEM_ALERT"
+  | "GAME_STARTED"
+  | "WORLD_SNAPSHOT"
+  | "TABLE_STATE"
+  | "GAME_STATE"
+  | "GAME_EVENT"
+  | "COMBAT_LOG_UPDATE"
+  | "COMBAT_LOG"
+  | "GAME_ACTION_SUCCESS"
+  | "GAME_OVER"
+  | "DATABASE_UNLOCKED";
+
+export interface CardRuleMeta {
+  zone:
+    | "HAND"
+    | "GREEN_IN_PLAY"
+    | "EQUIP_BLUE"
+    | "EQUIP_GREEN"
+    | "JUDGEMENT"
+    | "REACTION_ONLY";
+  extraHandDiscard: number;
+  targetScope:
+    | "NONE"
+    | "SELF"
+    | "SINGLE_OTHER"
+    | "SINGLE_ANY"
+    | "ALL_OTHERS"
+    | "ALL_LIVING";
+  targetDistance: "NONE" | "EXACT_1" | "WEAPON_RANGE";
+  countsAsBang: boolean;
+  greenKind?: "ACTIVE" | "DEFENSE";
+  manipulation?: "STEAL" | "DESTROY";
+}
+
+export type CardRuleCatalog = Record<string, CardRuleMeta>;
+
+export interface PlayerCapabilitySummary {
+  canPlayMissedAsBang: boolean;
+  canPlayBangAsMissed: boolean;
+  canPlayAnyHandAsMissed: boolean;
+  phase3HandLimit: number;
+}
+
 export interface GameOverInfo {
   winner: string | null;
   message: string;
@@ -422,4 +506,6 @@ export interface TableState {
     durationMs: number;
     isPaused?: boolean;
   } | null;
+  cardRulesCatalog?: CardRuleCatalog;
+  myCapabilities?: PlayerCapabilitySummary;
 }

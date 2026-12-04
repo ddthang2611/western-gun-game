@@ -61,6 +61,7 @@
     font-size: 11px;
     color: $western-text-muted;
     margin-top: 4px;
+    min-height: 16px;
   }
 
   &__lan-badge {
@@ -89,6 +90,7 @@
     font-size: 11.5px;
     color: #fecaca;
     line-height: 1.4;
+    min-height: 18px;
   }
 
   &__form {
@@ -190,6 +192,8 @@
 
   &__toggle-btn {
     flex-shrink: 0;
+    min-width: 58px;
+    text-align: center;
     padding: 0 10px;
     border: 1px solid $western-border-wood;
     border-radius: 4px;

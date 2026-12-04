@@ -82,7 +82,26 @@ export interface GameActionPayload {
   checkSource?: "BARREL" | "JOURDONNAIS";
   commandId?: string;
   expectedStateSeq?: number;
-  payload?: any;
+  payload?: Omit<GameActionPayload, "payload">;
+}
+
+export interface CardRuleMeta {
+  zone: "HAND" | "GREEN_IN_PLAY" | "EQUIP_BLUE" | "EQUIP_GREEN" | "JUDGEMENT" | "REACTION_ONLY";
+  extraHandDiscard: number;
+  targetScope: "NONE" | "SELF" | "SINGLE_OTHER" | "SINGLE_ANY" | "ALL_OTHERS" | "ALL_LIVING";
+  targetDistance: "NONE" | "EXACT_1" | "WEAPON_RANGE";
+  countsAsBang: boolean;
+  greenKind?: "ACTIVE" | "DEFENSE";
+  manipulation?: "STEAL" | "DESTROY";
+}
+
+export type CardRuleCatalog = Record<string, CardRuleMeta>;
+
+export interface PlayerCapabilitySummary {
+  canPlayMissedAsBang: boolean;
+  canPlayBangAsMissed: boolean;
+  canPlayAnyHandAsMissed: boolean;
+  phase3HandLimit: number;
 }
 
 export interface LobbyPlayer {
@@ -114,12 +133,12 @@ export interface LobbyState {
   maxPlayers: number;
 }
 
-export interface ClientMessage {
+export interface ClientMessage<TPayload = Record<string, unknown>> {
   type: ClientMessageType;
-  payload: any;
+  payload: TPayload;
 }
 
-export interface ServerMessage {
+export interface ServerMessage<TPayload = unknown> {
   type: ServerMessageType;
-  payload: any;
+  payload: TPayload;
 }

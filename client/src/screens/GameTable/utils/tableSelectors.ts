@@ -1,5 +1,6 @@
 import type {
   Card,
+  CardRuleCatalog,
   Character,
   EquipmentSlot,
   GreenCard,
@@ -10,14 +11,24 @@ import type {
 import type { BlueCardInPlayItem, CardPickerAction } from "../../../components/game";
 import { getAllEquipments } from "../../../utils/equipments";
 import {
-  DISCARD_COST_CARDS,
-  GREEN_DEFENSE_NAMES,
-  MANIPULATE_CARDS,
-  TARGETED_GREEN_CARDS,
-  TARGETED_SINGLE_CARDS,
   countInPlayCards,
-  isBangCardForHeroes,
+  getPhase3HandLimit,
+  isBangCardForCapabilities,
+  isGreenDefenseCard,
+  isManipulationCard,
+  isTargetedGreenCard,
+  isTargetedSingleCard,
+  requiresExtraHandDiscard,
 } from "./cardRules";
+
+export type DevForcedModalType =
+  | "char_select"
+  | "defense"
+  | "card_picker"
+  | "general_store"
+  | "game_over"
+  | "combat_log"
+  | null;
 
 export type SkillModeType =
   | "SID_KETCHUM_HEAL"
@@ -77,6 +88,7 @@ export interface ComputeActionHintParams {
   discardCostIds: string[];
   isSniperBangSelected: boolean;
   canRicochetEquip: boolean;
+  cardRulesCatalog?: CardRuleCatalog;
   t?: (key: string, params?: Record<string, string | number>, fallback?: string) => string;
 }
 
@@ -93,6 +105,7 @@ export function computeActionHint({
   discardCostIds,
   isSniperBangSelected,
   canRicochetEquip,
+  cardRulesCatalog,
   t,
 }: ComputeActionHintParams): string | null {
   const tr = (key: string, params: Record<string, string | number>, fallback: string) =>
@@ -127,7 +140,7 @@ export function computeActionHint({
     );
   }
   if (selectedGreenCard) {
-    return TARGETED_GREEN_CARDS.has(selectedGreenCard.card.name) && !selectedTargetId
+    return isTargetedGreenCard(selectedGreenCard.card.name, cardRulesCatalog) && !selectedTargetId
       ? tr(
           "table.hints.greenNeedTarget",
           { card: selectedGreenCard.card.name },
@@ -140,7 +153,7 @@ export function computeActionHint({
         );
   }
   if (selectedCard && selectedCard.border === "green" && currentPhase !== 3) {
-    return GREEN_DEFENSE_NAMES.has(selectedCard.name)
+    return isGreenDefenseCard(selectedCard.name, cardRulesCatalog)
       ? tr(
           "table.hints.greenPlaceDefense",
           { card: selectedCard.name },
@@ -168,8 +181,8 @@ export function computeActionHint({
       );
     }
     if (
-      TARGETED_SINGLE_CARDS.has(selectedCard.name) ||
-      MANIPULATE_CARDS.has(selectedCard.name)
+      isTargetedSingleCard(selectedCard.name, cardRulesCatalog) ||
+      isManipulationCard(selectedCard.name, cardRulesCatalog)
     ) {
       return selectedTargetId
         ? tr(
@@ -454,21 +467,27 @@ export function computeTableViewModel({
   const activePlayerName = state.players.find(
     (p) => p.id === state.activePlayerId
   )?.name;
-  const handLimit = effectiveSkillHeroes.some((h) => h.name === "Sean Mallory")
-    ? 10
-    : activeHp;
+  const handLimit = getPhase3HandLimit(
+    activeHp,
+    state.myCapabilities,
+    effectiveSkillHeroes
+  );
   const excessCardsCount = Math.max(0, activeHand.length - handLimit);
 
   const selectedCard = activeHand.find((c) => c.id === selectedHandCardId);
   const selectedGreenCard = activeGreenCards.find((g) => g.id === selectedGreenCardId);
   const requiresExtraDiscard = Boolean(
     selectedCard &&
-      DISCARD_COST_CARDS.has(selectedCard.name) &&
+      requiresExtraHandDiscard(selectedCard.name, state.cardRulesCatalog) &&
       state.currentPhase !== 3
   );
   const isSniperActive = state.activeEvent?.effectCode === "EVENT_FOC_SNIPER";
   const isRicochetActive = state.activeEvent?.effectCode === "EVENT_FOC_RICOCHET";
-  const isBangSelected = isBangCardForHeroes(selectedCard, effectiveSkillHeroes);
+  const isBangSelected = isBangCardForCapabilities(
+    selectedCard,
+    state.myCapabilities,
+    effectiveSkillHeroes
+  );
   const isSniperBangSelected = Boolean(
     isSniperActive && selectedCard && isBangSelected && state.currentPhase !== 3
   );
@@ -512,6 +531,7 @@ export function computeTableViewModel({
     discardCostIds,
     isSniperBangSelected,
     canRicochetEquip,
+    cardRulesCatalog: state.cardRulesCatalog,
     t,
   });
 

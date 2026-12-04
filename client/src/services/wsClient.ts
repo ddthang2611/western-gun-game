@@ -1,5 +1,7 @@
+import type { ClientMessageType, ServerMessageType } from "../types/game";
+
 export interface WsMessage<T = Record<string, unknown>> {
-  type: string;
+  type: ServerMessageType | (string & {});
   payload?: T;
 }
 
@@ -117,7 +119,10 @@ class GameWsClient {
     this.setConnected(false);
   }
 
-  public sendMessage(type: string, payload: Record<string, unknown> = {}): boolean {
+  public sendMessage(
+    type: ClientMessageType | (string & {}),
+    payload: Record<string, unknown> = {}
+  ): boolean {
     const raw = JSON.stringify({ type, payload });
 
     if (this.socket?.readyState === WebSocket.OPEN) {
