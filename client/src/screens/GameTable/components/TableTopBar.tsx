@@ -50,13 +50,19 @@ export const TableTopBar: React.FC<TableTopBarProps> = ({
       <div className="game-table__brand-group">
         <img src="/favicon.svg" alt="Sheriff Star" className="game-table__brand-icon" width={22} height={22} />
         <span className="game-table__brand">WESTERN-GUN</span>
-        <span className="game-table__meta-tag">
+        <span
+          className="game-table__meta-tag game-table__meta-tag--room"
+          title={roomId}
+        >
           {t("table.roomLabel")} <strong>{roomId}</strong>
         </span>
-        <span className="game-table__meta-tag">
+        <span
+          className="game-table__meta-tag game-table__meta-tag--host"
+          title={hostDisplay}
+        >
           {t("table.hostLabel")} <strong>{hostDisplay}</strong>
         </span>
-        <span className="game-table__meta-tag">
+        <span className="game-table__meta-tag game-table__meta-tag--round">
           {t("table.roundLabel")} <strong>{roundNumber}</strong>
         </span>
         <span className="game-table__meta-tag game-table__meta-tag--phase">
@@ -81,7 +87,10 @@ export const TableTopBar: React.FC<TableTopBarProps> = ({
           </DebouncedPopover>
         )}
         {!isMock && (
-          <span className="game-table__meta-tag">
+          <span
+            className="game-table__meta-tag game-table__meta-tag--turn"
+            title={isMyTurn ? t("table.yourTurn") : activePlayerName || "..."}
+          >
             {t("table.turnLabel")}{" "}
             <strong
               className={

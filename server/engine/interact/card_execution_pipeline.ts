@@ -2,10 +2,9 @@ import {
   ArenaOriginZone,
   ArenaVfxType,
   EnginePlayer,
-  EquipmentSlotKey,
   SimulationState,
 } from "../types/state";
-import { ActiveGreenCard, ActiveJudgement, EngineCard } from "../types/cards";
+import { EngineCard } from "../types/cards";
 import {
   CommandResult,
   DomainEvent,
@@ -16,37 +15,21 @@ import { TargetArea, TargetValidator } from "../combat/target_validator";
 import { BangLimiter } from "../combat/bang_limiter";
 import { EventEngine } from "../events/event_engine";
 import { SeatManager } from "../board/seat_manager";
-import { CardDefinition, CardRegistry } from "../cards/card_registry";
+import { CardRegistry } from "../cards/card_registry";
 import { ArenaChainManager, ArenaEntryDraft } from "../arena/arena_chain_manager";
 import { SkillHooks } from "./skill_hooks";
 import { SkillTriggerBus } from "./skill_trigger_bus";
 import { AtomicEffects } from "./primitives/atomic_effects";
-import { AoePipeline } from "./pipeline/aoe_pipeline";
-import { PendingReaction } from "./interact_types";
 import { getAllEquippedCards, hasEquippedCardByName } from "../utils/inventory";
-
-interface ExecutionPlan {
-  card: EngineCard;
-  def?: CardDefinition;
-  originZone: ArenaOriginZone;
-  cardIndex: number;
-  greenIndex: number;
-  greenEntry?: ActiveGreenCard;
-  targetPlayer?: EnginePlayer;
-  targetArea?: TargetArea;
-  targetCardId?: string;
-  extraCostCard?: EngineCard;
-  sniperExtraCard?: EngineCard;
-  isBangSubstitute: boolean;
-  isRicochet: boolean;
-  isEquip: boolean;
-  isWeaponEquip: boolean;
-  isBlueEquip: boolean;
-  isGreenEquip: boolean;
-  equipSlotKey?: EquipmentSlotKey;
-  resolvedRicochetCardId?: string;
-  isImmuneShortcut: boolean;
-}
+import {
+  CardEffectContext,
+  EffectHandlerRegistry,
+  ExecutionPlan,
+} from "./effects/effect_types";
+import { resolveEquipPlacement } from "./effects/equip_effect_handler";
+import { resolveHealAndDrawEffect } from "./effects/heal_draw_effect_handler";
+import { resolveManipulationEffect } from "./effects/manipulation_effect_handler";
+import { resolveCombatEffect } from "./effects/combat_effect_handler";
 
 export class CardExecutionPipeline {
   // Execute phase 2 hand card play
@@ -886,580 +869,36 @@ export class CardExecutionPipeline {
     prevBangCount: number,
     deckManager?: DeckManager
   ): CommandResult {
-    const { card, def, targetPlayer } = plan;
-    const events: DomainEvent[] = [];
-
     if (plan.isEquip) {
-      return this.resolveEquipPlacement(state, player, plan);
+      return resolveEquipPlacement(state, player, plan);
     }
 
-    if (!def) {
-      return { success: false, message: `Unsupported card: ${card.name}` };
+    if (!plan.def) {
+      return { success: false, message: `Unsupported card: ${plan.card.name}` };
     }
 
-    // Draw-only cards: Stagecoach, Wells Fargo, Pony Express
-    if (def.drawOnPlay && !def.combat.reactionType) {
-      const { cards: drawn, events: drawEvents } = AtomicEffects.drawCards(
-        state,
-        def.drawOnPlay,
-        deckManager
-      );
-      player.handCards.push(...drawn);
-      events.push(...drawEvents);
-      if (plan.originZone === "HAND" || drawn.length > 0) {
-        events.push({
-          type: "CARDS_DRAWN",
-          visibleTo: [player.id],
-          payload: {
-            playerId: player.id,
-            playerName: player.name,
-            sourceCard: card,
-            count: drawn.length,
-            cards: drawn,
-          },
-          maskedPayload: {
-            playerId: player.id,
-            playerName: player.name,
-            sourceCard: card,
-            count: drawn.length,
-          },
-          timestamp: Date.now(),
-        });
-      }
-      if (plan.originZone === "GREEN") {
-        events.push({
-          type: "GREEN_CARD_ACTIVATED",
-          payload: {
-            playerId: player.id,
-            playerName: player.name,
-            card,
-            drawnCount: drawn.length,
-          },
-          timestamp: Date.now(),
-        });
-      }
-      return { success: true, events };
-    }
-
-    // Heals: Beer, Saloon, Whisky, Tequila, Canteen
-    if (def.healAmount) {
-      if (card.name === "BEER") {
-        const living = SeatManager.getLivingContenders(state);
-        if (living.length <= 2) {
-          events.push({
-            type: "BEER_NO_EFFECT_2P",
-            payload: {
-              playerId: player.id,
-              card,
-              message: "Beer has no effect when only 2 players remain.",
-            },
-            timestamp: Date.now(),
-          });
-          return { success: true, events };
-        }
-        const beerHeal = SkillHooks.getBeerHealAmount(player, state);
-        if (beerHeal > 1 && SkillHooks.hasSkill(player, "Tequila Joe", state)) {
-          events.push({
-            type: "ACTIVE_SKILL_USED",
-            payload: {
-              playerId: player.id,
-              playerName: player.name,
-              skill: "Tequila Joe",
-              detail: `healed +${beerHeal} HP from Beer`,
-            },
-            timestamp: Date.now(),
-          });
-        }
-        AtomicEffects.applyHeal(state, player, 1, card, events, deckManager);
-        return { success: true, events };
-      }
-
-      if (card.name === "SALOON") {
-        const res = AoePipeline.executeInstantAoe(
-          state,
-          player,
-          card,
-          "ALL_PLAYERS",
-          (target) => {
-            const stepEvents: DomainEvent[] = [];
-            if (SkillHooks.checkAndEmitCardImmunity(target, card, player, state, stepEvents)) {
-              return stepEvents;
-            }
-            AtomicEffects.applyHeal(state, target, 1, card, stepEvents, deckManager);
-            return stepEvents;
-          }
-        );
-        return {
-          success: res.success,
-          message: res.message,
-          events: [
-            ...(res.events || []),
-            {
-              type: "SALOON_HEALED",
-              payload: { sourcePlayerId: player.id, card },
-              timestamp: Date.now(),
-            },
-          ],
-        };
-      }
-
-      const healTarget = card.name === "TEQUILA" ? targetPlayer ?? player : player;
-      AtomicEffects.applyHeal(
-        state,
-        healTarget,
-        def.healAmount,
-        card,
-        events,
-        deckManager
-      );
-      if (plan.originZone === "GREEN") {
-        events.push({
-          type: "GREEN_CARD_ACTIVATED",
-          payload: {
-            playerId: player.id,
-            playerName: player.name,
-            card,
-            currentHp: player.hp,
-          },
-          timestamp: Date.now(),
-        });
-      }
-      return { success: true, events };
-    }
-
-    // General Store draft
-    if (card.name === "GENERAL STORE") {
-      return AoePipeline.executeDraftStoreAoe(state, player, card, deckManager);
-    }
-
-    // Brawl AOE destruction
-    if (card.name === "BRAWL") {
-      return this.resolveBrawlEffect(state, player, card, command, deckManager);
-    }
-
-    // Steal or destroy manipulation
-    if (def.manipulation && targetPlayer && plan.targetArea) {
-      const isSteal = def.manipulation === "STEAL";
-      const transferred = isSteal
-        ? AtomicEffects.stealCard(
-            state,
-            player,
-            targetPlayer,
-            plan.targetArea,
-            plan.targetCardId,
-            events,
-            deckManager
-          )
-        : AtomicEffects.destroyCard(
-            state,
-            player,
-            targetPlayer,
-            plan.targetArea,
-            plan.targetCardId,
-            events,
-            deckManager
-          );
-      if (!transferred) {
-        return { success: false, message: "Target card not found." };
-      }
-      if (plan.originZone === "GREEN") {
-        const hideTransferred = isSteal && plan.targetArea === "HAND";
-        events.push({
-          type: "GREEN_CARD_ACTIVATED",
-          payload: {
-            playerId: player.id,
-            playerName: player.name,
-            targetId: targetPlayer.id,
-            card,
-            ...(hideTransferred ? {} : { transferredCard: transferred }),
-          },
-          timestamp: Date.now(),
-        });
-      }
-      return { success: true, events };
-    }
-
-    // Duel reaction setup
-    if (card.name === "DUEL" && targetPlayer) {
-      const reactionRes = AtomicEffects.createReaction(
-        state,
-        targetPlayer,
-        player,
-        card,
-        {
-          type: "DUEL_RESPONSE",
-          requiredCard: "BANG",
-          requiredCount: 1,
-          allowBarrel: false,
-          allowJourdonnais: false,
-        },
-        { duelInitiatorId: player.id }
-      );
-      events.push(...reactionRes.events);
-      if (!reactionRes.isImmune && reactionRes.reaction) {
-        events.push({
-          type: "DUEL_STARTED",
-          payload: {
-            initiatorId: player.id,
-            initiatorName: player.name,
-            targetId: targetPlayer.id,
-            targetName: targetPlayer.name,
-            card,
-            nextResponderId: targetPlayer.id,
-          },
-          timestamp: Date.now(),
-        });
-      }
-      return { success: true, events };
-    }
-
-    // AOE reaction attacks: Indians!, Gatling, Howitzer
-    if (def.targeting.scope === "ALL_OTHERS" && def.combat.reactionType) {
-      const reactionType = def.combat.reactionType;
-      const requiredCard = reactionType === "INDIANS_DEFENSE" ? "BANG" : "MISSED";
-      const allowBarrel = Boolean(def.combat.allowBarrel);
-      const allowJourdonnais = Boolean(def.combat.allowJourdonnais);
-
-      const res = AoePipeline.executeReactionAoe(
-        state,
-        player,
-        card,
-        "ALL_OTHERS",
-        () => ({
-          type: reactionType,
-          requiredCard,
-          requiredCount: 1,
-          allowBarrel,
-          allowJourdonnais,
-        })
-      );
-      if (plan.originZone === "GREEN") {
-        return {
-          success: res.success,
-          message: res.message,
-          events: [
-            {
-              type: "GREEN_CARD_ACTIVATED",
-              payload: {
-                playerId: player.id,
-                playerName: player.name,
-                card,
-              },
-              timestamp: Date.now(),
-            },
-            ...(res.events || []),
-          ],
-        };
-      }
-      return res;
-    }
-
-    // Ricochet attack on in-play card
-    if (plan.isRicochet && targetPlayer && plan.targetArea && plan.resolvedRicochetCardId) {
-      const reactionRes = AtomicEffects.createReaction(
-        state,
-        targetPlayer,
-        player,
-        card,
-        {
-          type: "EVENT_RICOCHET_DEFENSE",
-          requiredCard: "MISSED",
-          requiredCount: 1,
-          allowBarrel: false,
-          allowJourdonnais: false,
-        },
-        {
-          ricochetTargetArea: plan.targetArea as "EQUIPMENT" | "GREEN" | "JUDGEMENT",
-          ricochetTargetCardId: plan.resolvedRicochetCardId,
-        }
-      );
-      events.push(...reactionRes.events);
-      if (!reactionRes.isImmune && reactionRes.reaction) {
-        events.push({
-          type: "RICOCHET_SHOT_LAUNCHED",
-          payload: {
-            attackerId: player.id,
-            attackerName: player.name,
-            targetId: targetPlayer.id,
-            targetName: targetPlayer.name,
-            targetArea: plan.targetArea,
-            targetCardId: plan.resolvedRicochetCardId,
-            card,
-          },
-          timestamp: Date.now(),
-        });
-      }
-      return { success: true, events };
-    }
-
-    // Single-target attack reactions
-    if (def.combat.reactionType && targetPlayer) {
-      if (plan.originZone === "GREEN" && def.drawOnPlay) {
-        const { cards: drawn, events: drawEvents } = AtomicEffects.drawCards(
-          state,
-          def.drawOnPlay,
-          deckManager
-        );
-        player.handCards.push(...drawn);
-        events.push(...drawEvents);
-        if (drawn.length > 0) {
-          events.push({
-            type: "CARDS_DRAWN",
-            visibleTo: [player.id],
-            payload: {
-              playerId: player.id,
-              playerName: player.name,
-              sourceCard: card,
-              count: drawn.length,
-              cards: drawn,
-            },
-            maskedPayload: {
-              playerId: player.id,
-              playerName: player.name,
-              sourceCard: card,
-              count: drawn.length,
-            },
-            timestamp: Date.now(),
-          });
-        }
-      }
-
-      const reactionRes = AtomicEffects.createReaction(state, targetPlayer, player, card, {
-        type: def.combat.reactionType,
-        requiredCard: "MISSED",
-        requiredCount: plan.sniperExtraCard
-          ? 2
-          : card.name === "BANG!" || plan.isBangSubstitute
-          ? undefined
-          : 1,
-        allowBarrel: Boolean(def.combat.allowBarrel),
-        allowJourdonnais: Boolean(def.combat.allowJourdonnais),
-      });
-      events.push(...reactionRes.events);
-
-      if (card.name === "BANG!" || plan.isBangSubstitute) {
-        if (plan.isBangSubstitute) {
-          events.push({
-            type: "ACTIVE_SKILL_USED",
-            payload: {
-              playerId: player.id,
-              playerName: player.name,
-              skill: "Calamity Janet",
-              detail: "played MISSED! as BANG!",
-            },
-            timestamp: Date.now(),
-          });
-        }
-        if (
-          prevBangCount >= 1 &&
-          player.equipments.weapon?.name !== "VOLCANIC" &&
-          SkillHooks.hasSkill(player, "Willy the Kid", state)
-        ) {
-          events.push({
-            type: "ACTIVE_SKILL_USED",
-            payload: {
-              playerId: player.id,
-              playerName: player.name,
-              skill: "Willy the Kid",
-              detail: "unlimited BANG! per turn",
-            },
-            timestamp: Date.now(),
-          });
-        }
-        if (
-          !reactionRes.isImmune &&
-          reactionRes.reaction &&
-          reactionRes.reaction.requiredCount >= 2 &&
-          !plan.sniperExtraCard &&
-          SkillHooks.hasSkill(player, "Slab the Killer", state)
-        ) {
-          events.push({
-            type: "ACTIVE_SKILL_USED",
-            payload: {
-              playerId: player.id,
-              playerName: player.name,
-              skill: "Slab the Killer",
-              detail: "requires 2 Missed! to evade",
-            },
-            timestamp: Date.now(),
-          });
-        }
-        if (!reactionRes.isImmune && reactionRes.reaction) {
-          events.push({
-            type: "BANG_ATTACK_LAUNCHED",
-            payload: {
-              attackerId: player.id,
-              attackerName: player.name,
-              targetId: targetPlayer.id,
-              targetName: targetPlayer.name,
-              card,
-              isSniper: Boolean(plan.sniperExtraCard),
-              requiredMissedCount: reactionRes.reaction.requiredCount,
-              canUseBarrel: reactionRes.reaction.canUseBarrel,
-              canUseJourdonnais: reactionRes.reaction.canUseJourdonnais,
-            },
-            timestamp: Date.now(),
-          });
-        }
-      } else if (card.name === "PUNCH") {
-        if (!reactionRes.isImmune && reactionRes.reaction) {
-          events.push({
-            type: "PUNCH_LAUNCHED",
-            payload: { attackerId: player.id, targetId: targetPlayer.id, card },
-            timestamp: Date.now(),
-          });
-        }
-      } else if (card.name === "SPRINGFIELD") {
-        if (!reactionRes.isImmune && reactionRes.reaction) {
-          events.push({
-            type: "SPRINGFIELD_LAUNCHED",
-            payload: {
-              attackerId: player.id,
-              targetId: targetPlayer.id,
-              card,
-              extraCard: plan.extraCostCard,
-            },
-            timestamp: Date.now(),
-          });
-        }
-      } else if (plan.originZone === "GREEN") {
-        events.push({
-          type: "GREEN_CARD_ACTIVATED",
-          payload: {
-            playerId: player.id,
-            playerName: player.name,
-            targetId: targetPlayer.id,
-            card,
-            evadedByImmunity: reactionRes.isImmune,
-          },
-          timestamp: Date.now(),
-        });
-      }
-
-      return { success: true, events };
-    }
-
-    return { success: false, message: `Unsupported card execution: ${card.name}` };
-  }
-
-  // Place equipment, judgement, or green card
-  private static resolveEquipPlacement(
-    state: SimulationState,
-    player: EnginePlayer,
-    plan: ExecutionPlan
-  ): CommandResult {
-    const { card, targetPlayer } = plan;
-    const events: DomainEvent[] = [];
-
-    if (plan.isWeaponEquip) {
-      player.equipments.weapon = card;
-      events.push({
-        type: "EQUIPMENT_EQUIPPED",
-        payload: {
-          playerId: player.id,
-          playerName: player.name,
-          slot: "weapon",
-          card,
-        },
-        timestamp: Date.now(),
-      });
-      return { success: true, events };
-    }
-
-    if (card.name === "JAIL" && targetPlayer) {
-      state.attachedSeqCounter += 1;
-      const newJail: ActiveJudgement = {
-        id: `jail_${Date.now()}_${card.id}`,
-        card,
-        type: "JAIL",
-        attachedSeq: state.attachedSeqCounter,
-        attachedTimestamp: Date.now(),
-      };
-      targetPlayer.judgements.push(newJail);
-      events.push({
-        type: "JAIL_ATTACHED",
-        payload: {
-          sourcePlayerId: player.id,
-          targetPlayerId: targetPlayer.id,
-          seq: state.attachedSeqCounter,
-          card,
-        },
-        timestamp: Date.now(),
-      });
-      return { success: true, events };
-    }
-
-    if (card.name === "DYNAMITE") {
-      state.attachedSeqCounter += 1;
-      const newDynamite: ActiveJudgement = {
-        id: `dynamite_${Date.now()}_${card.id}`,
-        card,
-        type: "DYNAMITE",
-        attachedSeq: state.attachedSeqCounter,
-        attachedTimestamp: Date.now(),
-      };
-      player.judgements.push(newDynamite);
-      events.push({
-        type: "DYNAMITE_ATTACHED",
-        payload: {
-          playerId: player.id,
-          seq: state.attachedSeqCounter,
-          card,
-        },
-        timestamp: Date.now(),
-      });
-      return { success: true, events };
-    }
-
-    if (plan.isBlueEquip) {
-      const slotKey = plan.equipSlotKey ?? ArenaChainManager.resolveEquipmentSlotKey(card);
-      if (slotKey === "horseDef") {
-        player.equipments.horseDef = card;
-      } else if (slotKey === "horseOff") {
-        player.equipments.horseOff = card;
-      } else if (slotKey === "barrel") {
-        player.equipments.barrel = card;
-      } else {
-        const extras = player.equipments.extras ? [...player.equipments.extras] : [];
-        if (
-          player.equipments.extra &&
-          !extras.some((e) => e.id === player.equipments.extra!.id)
-        ) {
-          extras.unshift(player.equipments.extra);
-        }
-        extras.push(card);
-        player.equipments.extras = extras;
-        player.equipments.extra = extras[0];
-      }
-      events.push({
-        type: "EQUIPMENT_EQUIPPED",
-        payload: {
-          playerId: player.id,
-          playerName: player.name,
-          card,
-        },
-        timestamp: Date.now(),
-      });
-      return { success: true, events };
-    }
-
-    const greenCard: ActiveGreenCard = {
-      id: `green_${Date.now()}_${card.id}`,
-      card,
-      isDelay: true,
-      attachedTurnRound: state.roundNumber,
+    const ctx: CardEffectContext = {
+      state,
+      player,
+      plan,
+      command,
+      prevBangCount,
+      deckManager,
     };
-    player.greenCards.push(greenCard);
-    events.push({
-      type: "GREEN_CARD_EQUIPPED",
-      payload: {
-        playerId: player.id,
-        playerName: player.name,
-        card,
-      },
-      timestamp: Date.now(),
-    });
-    return { success: true, events };
+
+    for (const custom of EffectHandlerRegistry.getCustomHandlers()) {
+      const res = custom(ctx);
+      if (res) return res;
+    }
+
+    return (
+      resolveHealAndDrawEffect(ctx) ||
+      resolveManipulationEffect(ctx) ||
+      resolveCombatEffect(ctx) || {
+        success: false,
+        message: `Unsupported card execution: ${plan.card.name}`,
+      }
+    );
   }
 
   // Resolve Ricochet target card ID
@@ -1485,16 +924,5 @@ export class CardExecutionPipeline {
       (j) => j.id === requestedId || j.card.id === requestedId
     );
     return match?.card.id;
-  }
-
-  // Resolve Brawl multi-target card destruction
-  private static resolveBrawlEffect(
-    state: SimulationState,
-    player: EnginePlayer,
-    card: EngineCard,
-    command: PlayerCommand,
-    deckManager?: DeckManager
-  ): CommandResult {
-    return AoePipeline.executeBrawlAoe(state, player, card, command, deckManager);
   }
 }

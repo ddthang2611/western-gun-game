@@ -19,7 +19,7 @@
     box-sizing: border-box;
     background-color: rgba(24, 17, 13, 0.94);
     backdrop-filter: blur(4px);
-    padding: 4px 12px;
+    padding: 4px max(12px, calc((100% - var(--table-stage-max-w, 100%)) / 2 + 12px));
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -39,8 +39,8 @@
   }
 
   &__console-equipments {
-    width: clamp(192px, 14.5vw, 220px);
-    height: clamp(182px, 13.5vw, 208px);
+    width: var(--equip-col-w, clamp(192px, 14.5vw, 220px));
+    height: var(--equip-col-h, clamp(182px, 13.5vw, 208px));
     flex-shrink: 0;
     display: grid;
     grid-template-columns: 1fr;
@@ -126,7 +126,7 @@
     padding: 12px 10px 12px;
 
     .game-card {
-      width: clamp(102px, 7.2vw, 118px);
+      width: var(--hand-card-w, clamp(102px, 7.2vw, 118px));
       height: auto;
       aspect-ratio: 250 / 389;
 
@@ -168,8 +168,8 @@
   }
 
   &__console-green {
-    width: clamp(230px, 18vw, 280px);
-    height: clamp(164px, 12vw, 186px);
+    width: var(--green-col-w, clamp(230px, 18vw, 280px));
+    height: var(--green-col-h, clamp(164px, 12vw, 186px));
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -293,18 +293,26 @@
     padding-left: 2px;
   }
 
-  @media (max-width: 1366px) {
-    &__console-equipments {
-      width: 176px;
+  @media (min-width: 2100px) and (min-height: 1100px) {
+    &__equip-slot {
+      font-size: 13.5px;
+      padding: 4px 12px;
     }
 
     &__equip-icon {
-      width: 18px;
-      height: 18px;
+      width: 24px;
+      height: 24px;
     }
 
-    &__console-green {
-      width: 185px;
+    &__green-slot {
+      font-size: 12px;
+    }
+  }
+
+  @media (max-width: 1366px) and (min-width: 1025px) {
+    &__equip-icon {
+      width: 18px;
+      height: 18px;
     }
   }
 
@@ -331,7 +339,7 @@
       padding: 8px 4px 2px;
 
       .game-card {
-        width: 78px;
+        width: var(--hand-card-w, 78px);
       }
     }
 
@@ -339,8 +347,8 @@
       flex: 1 1 140px;
       min-width: 120px;
       width: auto;
-      height: 126px;
-      max-height: 126px;
+      height: var(--green-col-h, 126px);
+      max-height: var(--green-col-h, 126px);
       padding: 4px;
     }
 
@@ -361,12 +369,13 @@
       padding: 2px 4px;
 
       .char-portrait--console {
-        width: 78px;
+        width: var(--hero-portrait-w, 78px);
       }
     }
 
     &__console-equipments {
-      width: 144px;
+      width: var(--equip-col-w, 144px);
+      height: auto;
       gap: 3px;
       padding: 4px;
     }

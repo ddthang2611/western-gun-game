@@ -1,0 +1,469 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ExpansionOptionInfo, LobbyState } from "../../../types/game";
+import {
+  isExpansionHostToggleable,
+  resolveExpansionCatalog,
+} from "../../../constants/expansions";
+import { useI18n } from "../../../i18n";
+import { useGameSocket } from "../../../hooks/useGameSocket";
+import type { CreateRoomPayload } from "../components/CreateRoomCard";
+
+export type HostConfirmAction = "delete_match" | "delete_room" | null;
+
+export interface UseLobbySessionParams {
+  currentUser?: { playerId: string; name: string };
+  autoJoinInGame: boolean;
+  onStartGame?: () => void;
+  onLogout?: () => void;
+  onKicked?: (reason: string) => void;
+}
+
+// Manage lobby state, status polling, and commands
+export function useLobbySession({
+  currentUser,
+  autoJoinInGame,
+  onStartGame,
+  onLogout,
+  onKicked,
+}: UseLobbySessionParams) {
+  const { t, tError } = useI18n();
+  const { isConnected, sendMessage, subscribe, disconnectSocket } = useGameSocket();
+
+  const [myPlayerId, setMyPlayerId] = useState(currentUser?.playerId || "");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isDbLocked, setIsDbLocked] = useState(false);
+  const [isSessionLocked, setIsSessionLocked] = useState(false);
+  const [lobbyState, setLobbyState] = useState<LobbyState | null>(null);
+  const [statusExpansions, setStatusExpansions] = useState<ExpansionOptionInfo[]>([]);
+  const [lanUrls, setLanUrls] = useState<string[]>([]);
+  const [tunnelUrl, setTunnelUrl] = useState<string | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<HostConfirmAction>(null);
+
+  const prevStatusRef = useRef<string | null>(null);
+  const hasAutoLaunchedRef = useRef(false);
+  const autoJoinInGameRef = useRef(autoJoinInGame);
+  const onStartGameRef = useRef(onStartGame);
+  const onLogoutRef = useRef(onLogout);
+  const onKickedRef = useRef(onKicked);
+  const initialPlayerIdRef = useRef(currentUser?.playerId || "");
+  const myPlayerIdRef = useRef(currentUser?.playerId || "");
+  const tErrorRef = useRef(tError);
+
+  useEffect(() => {
+    autoJoinInGameRef.current = autoJoinInGame;
+    onStartGameRef.current = onStartGame;
+    onLogoutRef.current = onLogout;
+    onKickedRef.current = onKicked;
+    tErrorRef.current = tError;
+  }, [autoJoinInGame, onStartGame, onLogout, onKicked, tError]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      disconnectSocket();
+      onLogoutRef.current?.();
+    }
+  }, [currentUser, disconnectSocket]);
+
+  const refreshStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/status");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data) return;
+
+      const locked = data.status === "locked" || data.requiresUnlock === true;
+      setIsDbLocked(locked);
+
+      if (Array.isArray(data.lanIps)) {
+        const port = data.port || window.location.port || 2611;
+        setLanUrls(data.lanIps.map((ip: string) => `http://${ip}:${port}`));
+      }
+      if (Array.isArray(data.expansionCatalog)) {
+        setStatusExpansions(data.expansionCatalog);
+      }
+      setTunnelUrl(
+        typeof data.tunnelUrl === "string" && data.tunnelUrl ? data.tunnelUrl : null
+      );
+    } catch {
+      // Ignore status fetch failure
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialTimer = window.setTimeout(() => {
+      void refreshStatus();
+    }, 0);
+    const pollTimer = window.setInterval(() => {
+      void refreshStatus();
+    }, 4000);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(pollTimer);
+    };
+  }, [refreshStatus]);
+
+  useEffect(() => {
+    if (isConnected && currentUser && !isSessionLocked) {
+      sendMessage("SYNC_LOBBY");
+    }
+  }, [isConnected, currentUser, isSessionLocked, sendMessage]);
+
+  useEffect(() => {
+    const unsubscribe = subscribe((msg) => {
+      switch (msg.type) {
+        case "AUTH_SUCCESS": {
+          const incomingId =
+            typeof msg.payload?.playerId === "string" ? msg.payload.playerId : "";
+          const incomingName =
+            typeof msg.payload?.name === "string"
+              ? msg.payload.name
+              : "another player";
+
+          if (
+            initialPlayerIdRef.current &&
+            incomingId &&
+            initialPlayerIdRef.current !== incomingId
+          ) {
+            const lockReason = `Browser session switched to ${incomingName}. This tab is locked; use an Incognito or separate browser window per player.`;
+            setIsSessionLocked(true);
+            setErrorMessage(lockReason);
+            disconnectSocket();
+            onKickedRef.current?.(lockReason);
+            return;
+          }
+
+          if (!initialPlayerIdRef.current && incomingId) {
+            initialPlayerIdRef.current = incomingId;
+            myPlayerIdRef.current = incomingId;
+            setMyPlayerId(incomingId);
+          }
+          break;
+        }
+
+        case "AUTH_REQUIRED": {
+          const reason =
+            typeof msg.payload?.reason === "string"
+              ? msg.payload.reason
+              : "Session expired. Please sign in again.";
+          disconnectSocket();
+          setLobbyState(null);
+          if (onKickedRef.current) {
+            onKickedRef.current(reason);
+          } else if (onLogoutRef.current) {
+            onLogoutRef.current();
+          } else {
+            setErrorMessage(reason);
+          }
+          break;
+        }
+
+        case "DATABASE_UNLOCKED": {
+          setIsDbLocked(false);
+          setErrorMessage("");
+          void refreshStatus();
+          sendMessage("SYNC_LOBBY");
+          break;
+        }
+
+        case "LOBBY_STATE": {
+          const nextState = msg.payload as unknown as LobbyState;
+          if (!nextState) break;
+          const prevStatus = prevStatusRef.current;
+          const newStatus = nextState.status;
+          prevStatusRef.current = newStatus;
+          setLobbyState(nextState);
+
+          if (!nextState.roomExists || newStatus === "waiting") {
+            hasAutoLaunchedRef.current = false;
+            setConfirmAction(null);
+          }
+
+          const activeId = myPlayerIdRef.current;
+          const isParticipant =
+            Boolean(activeId) &&
+            Array.isArray(nextState.players) &&
+            nextState.players.some((p) => p.id === activeId);
+          const shouldAutoTransition =
+            newStatus === "in_game" &&
+            isParticipant &&
+            (prevStatus === "waiting" || autoJoinInGameRef.current);
+
+          if (shouldAutoTransition && !hasAutoLaunchedRef.current) {
+            hasAutoLaunchedRef.current = true;
+            onStartGameRef.current?.();
+          }
+          break;
+        }
+
+        case "PLAYER_KICKED": {
+          const reason =
+            typeof msg.payload?.reason === "string"
+              ? msg.payload.reason
+              : "You were removed from the room by the Host.";
+          disconnectSocket();
+          fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+          if (onKickedRef.current) {
+            onKickedRef.current(reason);
+          } else {
+            setErrorMessage(reason);
+          }
+          break;
+        }
+
+        case "ERROR": {
+          const message = tErrorRef.current({
+            code: typeof msg.payload?.code === "string" ? msg.payload.code : undefined,
+            message:
+              typeof msg.payload?.message === "string" ? msg.payload.message : undefined,
+            params: (msg.payload?.params as Record<string, string | number>) || undefined,
+          });
+          setErrorMessage(message);
+          break;
+        }
+
+        default:
+          break;
+      }
+    });
+
+    return unsubscribe;
+  }, [subscribe, disconnectSocket, refreshStatus, sendMessage]);
+
+  const expansionOptions = useMemo(
+    () => resolveExpansionCatalog(lobbyState?.expansionCatalog || statusExpansions),
+    [lobbyState?.expansionCatalog, statusExpansions]
+  );
+
+  const handleLogoutClick = useCallback(async () => {
+    disconnectSocket();
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Ignore logout request errors
+    }
+    setLobbyState(null);
+    onLogout?.();
+  }, [disconnectSocket, onLogout]);
+
+  const toggleReady = useCallback(() => {
+    if (!lobbyState) {
+      setErrorMessage("Syncing room state. Please try again.");
+      sendMessage("SYNC_LOBBY");
+      return;
+    }
+    const player = lobbyState.players.find((p) => p.id === myPlayerId);
+    if (!player) {
+      setErrorMessage("Join the room first.");
+      return;
+    }
+    setErrorMessage("");
+    sendMessage("SET_READY", { isReady: !player.isReady });
+  }, [lobbyState, myPlayerId, sendMessage]);
+
+  const updateSetting = useCallback(
+    (key: string, value: unknown) => {
+      if (!lobbyState) return;
+      if (lobbyState.hostId !== myPlayerId) {
+        setErrorMessage(tError({ code: "HOST_ONLY_SETTINGS" }));
+        return;
+      }
+      if (lobbyState.status !== "waiting") {
+        setErrorMessage(tError({ code: "MATCH_IN_PROGRESS" }));
+        return;
+      }
+      setErrorMessage("");
+      sendMessage("UPDATE_SETTINGS", { [key]: value });
+    },
+    [lobbyState, myPlayerId, sendMessage, tError]
+  );
+
+  const toggleExpansion = useCallback(
+    (expId: string, enabled: boolean) => {
+      if (!lobbyState) return;
+      if (lobbyState.hostId !== myPlayerId) {
+        setErrorMessage(tError({ code: "HOST_ONLY_SETTINGS" }));
+        return;
+      }
+      if (lobbyState.status !== "waiting") {
+        setErrorMessage(tError({ code: "MATCH_IN_PROGRESS" }));
+        return;
+      }
+      const option = expansionOptions.find((e) => e.id === expId);
+      if (!option || !isExpansionHostToggleable(option)) {
+        setErrorMessage(tError({ code: "EXPANSION_LOCKED" }));
+        return;
+      }
+      const current = new Set(lobbyState.settings.expansions || ["base"]);
+      current.add("base");
+      if (enabled) {
+        current.add(expId);
+      } else {
+        current.delete(expId);
+      }
+      updateSetting("expansions", Array.from(current));
+    },
+    [expansionOptions, lobbyState, myPlayerId, tError, updateSetting]
+  );
+
+  const handleKickPlayer = useCallback(
+    (targetPlayerId: string) => {
+      if (!lobbyState || lobbyState.hostId !== myPlayerId) return;
+      setErrorMessage("");
+      sendMessage("KICK_PLAYER", { playerId: targetPlayerId });
+    },
+    [lobbyState, myPlayerId, sendMessage]
+  );
+
+  const handleAddBot = useCallback(() => {
+    if (!lobbyState || lobbyState.hostId !== myPlayerId) return;
+    setErrorMessage("");
+    sendMessage("ADD_BOT", {});
+  }, [lobbyState, myPlayerId, sendMessage]);
+
+  const handleRemoveBot = useCallback(
+    (botId: string) => {
+      if (!lobbyState || lobbyState.hostId !== myPlayerId) return;
+      setErrorMessage("");
+      sendMessage("REMOVE_BOT", { playerId: botId });
+    },
+    [lobbyState, myPlayerId, sendMessage]
+  );
+
+  const handleFillBots = useCallback(() => {
+    if (!lobbyState || lobbyState.hostId !== myPlayerId) return;
+    setErrorMessage("");
+    sendMessage("FILL_BOTS", {});
+  }, [lobbyState, myPlayerId, sendMessage]);
+
+  const handleCopyUrl = useCallback(async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedUrl(url);
+      window.setTimeout(
+        () => setCopiedUrl((curr) => (curr === url ? null : curr)),
+        2000
+      );
+    } catch {
+      setErrorMessage("Clipboard access unavailable. Copy the URL manually.");
+    }
+  }, []);
+
+  const handleCreateRoom = useCallback(
+    (payload: CreateRoomPayload) => {
+      setErrorMessage("");
+      sendMessage("CREATE_ROOM", {
+        roomName: payload.roomName,
+        targetPlayers: payload.targetPlayers,
+        expansions: payload.expansions,
+        autoFillBots: payload.autoFillBots,
+      });
+    },
+    [sendMessage]
+  );
+
+  const handleJoinRoom = useCallback(() => {
+    setErrorMessage("");
+    sendMessage("JOIN_ROOM", {});
+  }, [sendMessage]);
+
+  const handleLeaveRoom = useCallback(() => {
+    setErrorMessage("");
+    sendMessage("LEAVE_ROOM", {});
+  }, [sendMessage]);
+
+  const handleStartGame = useCallback(() => {
+    if (!lobbyState) return;
+    setErrorMessage("");
+    sendMessage("START_GAME", {});
+  }, [lobbyState, sendMessage]);
+
+  const handleConfirmHostAction = useCallback(() => {
+    if (!confirmAction) return;
+    setErrorMessage("");
+    if (confirmAction === "delete_match") {
+      sendMessage("DELETE_MATCH", {});
+    } else if (confirmAction === "delete_room") {
+      sendMessage("DELETE_ROOM", {});
+    }
+    setConfirmAction(null);
+  }, [confirmAction, sendMessage]);
+
+  const retrySync = useCallback(() => {
+    sendMessage("SYNC_LOBBY");
+  }, [sendMessage]);
+
+  const me = lobbyState?.players.find((p) => p.id === myPlayerId);
+  const isHost = lobbyState?.hostId === myPlayerId;
+  const targetPlayers = lobbyState?.settings?.targetPlayers ?? lobbyState?.maxPlayers ?? 5;
+  const autoFillBots = lobbyState?.settings?.autoFillBots ?? true;
+  const seatedPlayers = lobbyState?.players || [];
+  const botCount = seatedPlayers.filter((p) => p.isBot).length;
+  const humanPlayersList = seatedPlayers.filter((p) => !p.isBot);
+  const humanCount = humanPlayersList.length;
+  const onlineHumans = humanPlayersList.filter((p) => p.isOnline);
+  const onlineBots = seatedPlayers.filter((p) => p.isBot);
+  const activeCount = onlineHumans.length + onlineBots.length;
+  const minPlayers = lobbyState?.minPlayers ?? 3;
+  const allReady =
+    onlineHumans.length > 0 && onlineHumans.every((p) => p.isHost || p.isReady);
+  const unreadyNames = onlineHumans
+    .filter((p) => !p.isHost && !p.isReady)
+    .map((p) => p.name);
+  const projectedAutoBots = autoFillBots
+    ? Math.max(0, targetPlayers - seatedPlayers.length)
+    : 0;
+  const effectiveCount = activeCount + projectedAutoBots;
+  const showReplaceBotHint = Boolean(
+    lobbyState?.roomExists &&
+      lobbyState.status === "waiting" &&
+      humanCount < targetPlayers &&
+      seatedPlayers.length >= targetPlayers &&
+      botCount > 0
+  );
+
+  return {
+    t,
+    isConnected,
+    myPlayerId,
+    errorMessage,
+    isDbLocked,
+    isSessionLocked,
+    lobbyState,
+    expansionOptions,
+    lanUrls,
+    tunnelUrl,
+    copiedUrl,
+    confirmAction,
+    setConfirmAction,
+    me,
+    isHost,
+    targetPlayers,
+    autoFillBots,
+    seatedPlayers,
+    botCount,
+    humanCount,
+    activeCount,
+    minPlayers,
+    allReady,
+    unreadyNames,
+    projectedAutoBots,
+    effectiveCount,
+    showReplaceBotHint,
+    retrySync,
+    handleLogoutClick,
+    toggleReady,
+    updateSetting,
+    toggleExpansion,
+    handleKickPlayer,
+    handleAddBot,
+    handleRemoveBot,
+    handleFillBots,
+    handleCopyUrl,
+    handleCreateRoom,
+    handleJoinRoom,
+    handleLeaveRoom,
+    handleStartGame,
+    handleConfirmHostAction,
+  };
+}

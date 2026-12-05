@@ -2,11 +2,18 @@
 @use "../../../styles/mixins" as *;
 
 .general-store {
+  &__order-arrow {
+    display: inline-block;
+    margin: 0 4px;
+    color: $western-text-muted;
+    font-weight: 700;
+  }
+
   &__pool {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    padding: 16px 4px 6px;
+    gap: 14px;
+    padding: 18px 8px 8px;
     justify-content: flex-start;
     align-items: flex-start;
   }

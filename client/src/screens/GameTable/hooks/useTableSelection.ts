@@ -254,7 +254,22 @@ export function useTableSelection({
       const hero = effectiveSkillHeroes.find((h) => h.id === heroId);
       if (!hero) return;
 
-      if (hero.name === "Sid Ketchum") {
+      const skillCap = myCapabilities?.activeSkills.find(
+        (s) => s.heroId === hero.id || s.heroName === hero.name
+      );
+      const resolvedSkillId =
+        skillCap?.skillId ||
+        (hero.name === "Sid Ketchum"
+          ? "sid_ketchum"
+          : hero.name === "Chuck Wengam"
+          ? "chuck_wengam"
+          : hero.name === "Jose Delgado"
+          ? "jose_delgado"
+          : hero.name === "Doc Holyday"
+          ? "doc_holyday"
+          : "");
+
+      if (resolvedSkillId === "sid_ketchum") {
         if (skillMode === "SID_KETCHUM_HEAL") {
           clearSkillState();
           return;
@@ -266,7 +281,8 @@ export function useTableSelection({
           showError(t("table.errors.skillUnavailable", { hero: hero.name }));
           return;
         }
-        if (activeHand.length < 2) {
+        const neededCards = skillCap?.handDiscardCount ?? 2;
+        if (activeHand.length < neededCards) {
           showError(t("table.errors.select2Sid"));
           return;
         }
@@ -280,7 +296,7 @@ export function useTableSelection({
         return;
       }
 
-      if (hero.name === "Chuck Wengam") {
+      if (resolvedSkillId === "chuck_wengam") {
         if (skillMode === "CHUCK_WENGAM_SACRIFICE") {
           clearSkillState();
           return;
@@ -294,7 +310,7 @@ export function useTableSelection({
         return;
       }
 
-      if (hero.name === "Jose Delgado") {
+      if (resolvedSkillId === "jose_delgado") {
         if (skillMode === "JOSE_DELGADO_DRAW") {
           clearSkillState();
           return;
@@ -307,7 +323,7 @@ export function useTableSelection({
         return;
       }
 
-      if (hero.name === "Doc Holyday") {
+      if (resolvedSkillId === "doc_holyday") {
         if (skillMode === "DOC_HOLYDAY_BANG") {
           clearSkillState(true);
         } else {
@@ -332,6 +348,7 @@ export function useTableSelection({
       isMock,
       isTurnLocked,
       isWsConnected,
+      myCapabilities,
       selectedCard,
       showError,
       skillMode,

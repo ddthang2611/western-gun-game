@@ -1,30 +1,13 @@
 import crypto from "crypto";
 import { WebSocket } from "ws";
 import { GameEngine, SerializedEngineState } from "../engine/game_engine";
-import {
-  EngineCard,
-  EngineEventCard,
-  CardBorder,
-  CardCategory,
-  CardTacticalTag,
-  Rank,
-  Suit,
-} from "../engine/types/cards";
-import { EngineCharacter, HpRuleType } from "../engine/types/state";
+import { HpRuleType } from "../engine/types/state";
 import { PlayerCommand, DomainEvent } from "../engine/types/actions";
-import { InteractManager } from "../engine/interact/interact_manager";
-import { SkillHooks } from "../engine/interact/skill_hooks";
-import {
-  getAllEquippedCards,
-  pickFirstTargetCard,
-} from "../engine/utils/inventory";
-import { CatalogRepository } from "../db/catalog_repository";
 import { SessionRepository } from "../db/session_repository";
-import { MatchEventRow } from "../db/schema";
-import { getRuntimeDatabase, isDatabaseUnlocked } from "../db/database";
+import { isDatabaseUnlocked } from "../db/database";
 import { LobbyPlayer, GameSettings } from "./protocol";
-import { LobbyManager } from "./lobby_handler";
-import { filterActiveExpansions } from "../engine/events/expansion_config";
+import type { RoomTransport } from "./room_transport";
+import { ExpansionManifestRegistry } from "../engine/expansions/expansion_manifest";
 import {
   StoredLogEntry,
   formatEventToLog,
@@ -34,6 +17,9 @@ import {
 import { buildTableState } from "./table_state_presenter";
 import { SetupDealer } from "../engine/deck/setup_dealer";
 import { BotRunner } from "./bot_runner";
+import { InactivityTimeoutService } from "./inactivity_timeout_service";
+import { MatchPersistenceService } from "./match_persistence_service";
+import { sendSocketJson } from "./ws_utils";
 
 export class GameSessionManager {
   private static instance: GameSessionManager;
@@ -67,6 +53,11 @@ export class GameSessionManager {
     return this.engines.get(roomId);
   }
 
+  // Clear cached character shoe on expansion change
+  public clearRoomCharacterShoe(roomId: string): void {
+    this.roomCharacterShoes.delete(roomId);
+  }
+
   // Clear room inactivity timer
   private clearInactivityTimer(roomId: string): void {
     const existing = this.inactivityTimers.get(roomId);
@@ -77,7 +68,7 @@ export class GameSessionManager {
     this.inactivityDeadlines.delete(roomId);
   }
 
-  // Track dealt candidates symmetrically to avoid immediate repeats
+  // Track dealt character candidates per player
   private recordRecentPlayerCharacters(
     playerId: string,
     dealtIds: string[],
@@ -114,17 +105,17 @@ export class GameSessionManager {
   private syncBotRunner(
     roomId: string,
     engine: GameEngine,
-    lobbyManager?: LobbyManager,
+    transport?: RoomTransport,
     forceReschedule = true
   ): void {
     const runner = this.botRunners.get(roomId);
-    if (!runner || !runner.hasBots() || !lobbyManager) return;
+    if (!runner || !runner.hasBots() || !transport) return;
 
     const simState = engine.getState();
     if (
       simState.gameOver ||
       simState.matchPhase === "FINISHED" ||
-      this.isMatchPaused(engine, lobbyManager)
+      this.isMatchPaused(engine, transport)
     ) {
       runner.stop();
       return;
@@ -136,21 +127,21 @@ export class GameSessionManager {
 
     runner.scheduleNextStep(
       engine,
-      () => this.isMatchPaused(engine, lobbyManager),
-      (botId, cmd) => this.handleBotCommand(roomId, botId, cmd, lobbyManager)
+      () => this.isMatchPaused(engine, transport),
+      (botId, cmd) => this.handleBotCommand(roomId, botId, cmd, transport)
     );
   }
 
-  // Execute bot command through authoritative session pipeline
+  // Execute bot command through session pipeline
   private handleBotCommand(
     roomId: string,
     botId: string,
     command: PlayerCommand,
-    lobbyManager: LobbyManager
+    transport: RoomTransport
   ): boolean {
     const engine = this.engines.get(roomId);
     if (!engine) return false;
-    if (this.isMatchPaused(engine, lobbyManager)) return false;
+    if (this.isMatchPaused(engine, transport)) return false;
 
     const normalizedCommand: PlayerCommand = {
       ...command,
@@ -164,13 +155,13 @@ export class GameSessionManager {
     const events = result.events || [];
     this.persistEventsAndState(roomId, events, engine);
     if (events.length > 0) {
-      this.emitDomainEvents(roomId, events, engine, lobbyManager);
+      this.emitDomainEvents(roomId, events, engine, transport);
     }
-    this.broadcastGameSnapshot(roomId, engine, lobbyManager);
+    this.broadcastGameSnapshot(roomId, engine, transport);
     return true;
   }
 
-  // Clear room Card Arena settle timer
+  // Clear room arena settle timer
   private clearArenaTimer(roomId: string): void {
     const existing = this.arenaTimers.get(roomId);
     if (existing) {
@@ -179,14 +170,14 @@ export class GameSessionManager {
     }
   }
 
-  // Synchronize authoritative Card Arena settle timer
+  // Synchronize arena settle timer
   private syncArenaTimer(
     roomId: string,
     engine: GameEngine,
-    lobbyManager?: LobbyManager
+    transport?: RoomTransport
   ): void {
     this.clearArenaTimer(roomId);
-    if (!lobbyManager || !engine.isArenaPacingEnabled()) return;
+    if (!transport || !engine.isArenaPacingEnabled()) return;
 
     const simState = engine.getState();
     const chain = simState.arenaChain;
@@ -194,7 +185,7 @@ export class GameSessionManager {
       return;
     }
 
-    if (!simState.gameOver && this.isMatchPaused(engine, lobbyManager)) {
+    if (!simState.gameOver && this.isMatchPaused(engine, transport)) {
       return;
     }
 
@@ -203,7 +194,7 @@ export class GameSessionManager {
       this.arenaTimers.delete(roomId);
       if (this.engines.get(roomId) !== engine) return;
       const currentState = engine.getState();
-      if (!currentState.gameOver && this.isMatchPaused(engine, lobbyManager)) {
+      if (!currentState.gameOver && this.isMatchPaused(engine, transport)) {
         return;
       }
       const cleared = engine.completeArenaSettling();
@@ -211,9 +202,9 @@ export class GameSessionManager {
         const events = cleared.events || [];
         this.persistEventsAndState(roomId, events, engine);
         if (events.length > 0) {
-          this.emitDomainEvents(roomId, events, engine, lobbyManager);
+          this.emitDomainEvents(roomId, events, engine, transport);
         }
-        this.broadcastGameSnapshot(roomId, engine, lobbyManager);
+        this.broadcastGameSnapshot(roomId, engine, transport);
       }
     }, remainingMs);
     timer.unref?.();
@@ -224,10 +215,10 @@ export class GameSessionManager {
   private refreshInactivityTimer(
     roomId: string,
     engine: GameEngine,
-    lobbyManager?: LobbyManager
+    transport?: RoomTransport
   ): void {
     this.clearInactivityTimer(roomId);
-    if (!lobbyManager) return;
+    if (!transport) return;
 
     const simState = engine.getState();
     if (simState.gameOver || simState.matchPhase === "FINISHED") {
@@ -236,7 +227,7 @@ export class GameSessionManager {
     if (simState.arenaChain?.status === "SETTLING" || simState.pendingPhase0Continuation) {
       return;
     }
-    if (this.isMatchPaused(engine, lobbyManager)) {
+    if (this.isMatchPaused(engine, transport)) {
       return;
     }
 
@@ -258,23 +249,23 @@ export class GameSessionManager {
     });
 
     const timer = setTimeout(() => {
-      this.handleInactivityTimeout(roomId, engine, lobbyManager);
+      this.handleInactivityTimeout(roomId, engine, transport);
     }, totalWaitMs);
     timer.unref?.();
     this.inactivityTimers.set(roomId, timer);
   }
 
-  // Compute remaining turn timer for client display
+  // Compute remaining turn timer for client
   private getTurnTimerSnapshot(
     roomId: string,
     engine: GameEngine,
-    lobbyManager: LobbyManager
+    transport: RoomTransport
   ): { remainingMs: number; durationMs: number; isPaused?: boolean } | null {
     const simState = engine.getState();
     if (simState.gameOver || simState.matchPhase !== "PLAYING") {
       return null;
     }
-    const paused = this.isMatchPaused(engine, lobbyManager);
+    const paused = this.isMatchPaused(engine, transport);
     const entry = this.inactivityDeadlines.get(roomId);
     if (!entry) {
       return {
@@ -294,242 +285,30 @@ export class GameSessionManager {
     };
   }
 
-  // Auto-pass or auto-skip on inactivity
+  // Auto-resolve idle prompt on timeout
   private handleInactivityTimeout(
     roomId: string,
     engine: GameEngine,
-    lobbyManager: LobbyManager
+    transport: RoomTransport
   ): void {
     this.inactivityTimers.delete(roomId);
     if (this.engines.get(roomId) !== engine) return;
 
     const simState = engine.getState();
     if (simState.gameOver || simState.matchPhase === "FINISHED") return;
-    if (this.isMatchPaused(engine, lobbyManager)) return;
+    if (this.isMatchPaused(engine, transport)) return;
     if (simState.arenaChain?.status === "SETTLING") {
-      this.syncArenaTimer(roomId, engine, lobbyManager);
+      this.syncArenaTimer(roomId, engine, transport);
       return;
     }
 
-    const collectedEvents: DomainEvent[] = [];
-    let mutated = false;
-
-    if (simState.matchPhase === "CHARACTER_SELECT") {
-      const pendingEntries = Array.from(simState.pendingCharacterSelect.values());
-      for (const entry of pendingEntries) {
-        if (entry.selectedCharacterIds?.length) continue;
-        const autoIds = entry.candidates
-          .slice(0, entry.requiredCount)
-          .map((c) => c.id);
-        const res = engine.handleCommand({
-          playerId: entry.playerId,
-          type: "SELECT_CHARACTERS",
-          characterIds: autoIds,
-        });
-        if (res.success) {
-          mutated = true;
-          if (res.events?.length) collectedEvents.push(...res.events);
-        }
-      }
-    } else {
-      InteractManager.pruneStaleReactions(simState);
-
-      if (simState.activeChain.length > 0) {
-        const head = simState.activeChain[0];
-        if (head?.type === "BRAWL_CARD_PICK") {
-          const target = simState.players.get(head.currentTargetId);
-          const pick = target ? pickFirstTargetCard(target) : null;
-          if (target && pick) {
-            const res = engine.handleCommand({
-              playerId: head.actorPlayerId,
-              type: "SELECT_STOLEN_CARD",
-              targetPlayerId: target.id,
-              targetArea: pick.targetArea,
-              targetCardId: pick.targetCardId,
-            });
-            if (res.success) {
-              mutated = true;
-              if (res.events?.length) collectedEvents.push(...res.events);
-            }
-          }
-        } else if (head?.type === "LUCKY_DUKE_PICK") {
-          const preferred =
-            head.drawnCards.find((c) =>
-              SkillHooks.isDrawCheckSuccess(head.reason, c, simState)
-            ) || head.drawnCards[0];
-          if (preferred) {
-            const res = engine.handleCommand({
-              playerId: head.playerId,
-              type: "SELECT_STOLEN_CARD",
-              cardId: preferred.id,
-            });
-            if (res.success) {
-              mutated = true;
-              if (res.events?.length) collectedEvents.push(...res.events);
-            }
-          }
-        } else if (head?.type === "EL_GRINGO_PICK") {
-          const res = engine.handleCommand({
-            playerId: head.victimId,
-            type: "SELECT_STOLEN_CARD",
-            targetPlayerId: head.attackerId,
-            targetArea: "HAND",
-          });
-          if (res.success) {
-            mutated = true;
-            if (res.events?.length) collectedEvents.push(...res.events);
-          }
-        } else if (head && "storePool" in head) {
-          const pickerId = head.draftOrder?.[head.currentPickerIndex];
-          const cardId = head.storePool?.[0]?.id;
-          if (pickerId && cardId) {
-            const res = engine.handleCommand({
-              playerId: pickerId,
-              type: "SELECT_STOLEN_CARD",
-              cardId,
-            });
-            if (res.success) {
-              mutated = true;
-              if (res.events?.length) collectedEvents.push(...res.events);
-            }
-          }
-        }
-      } else if (simState.pendingReactions.length > 0) {
-        const head = simState.pendingReactions[0];
-        let cmd: PlayerCommand;
-        if (head.type === "EVENT_DALTONS_DISCARD") {
-          const target = simState.players.get(head.targetPlayerId);
-          const firstBlueId =
-            (target ? getAllEquippedCards(target)[0]?.id : undefined) ??
-            target?.judgements.find((j) => j.card.border === "blue")?.card.id;
-          cmd = {
-            playerId: head.targetPlayerId,
-            type: "RESOLVE_REACTION",
-            targetCardId: firstBlueId,
-            payload: { cardId: firstBlueId },
-          };
-        } else {
-          cmd = {
-            playerId: head.targetPlayerId,
-            type: "RESOLVE_REACTION",
-            payload: { action: "TAKE_DAMAGE" },
-          };
-        }
-        const res = engine.handleCommand(cmd);
-        if (res.success) {
-          mutated = true;
-          if (res.events?.length) collectedEvents.push(...res.events);
-        }
-      } else if (simState.pendingTurnStartChoice) {
-        const choice = simState.pendingTurnStartChoice;
-        if (choice.type === "VERA_CUSTER_COPY") {
-          const firstCharId = choice.availableCharacters?.[0]?.character.id;
-          if (firstCharId) {
-            const res = engine.handleCommand({
-              playerId: choice.playerId,
-              type: "RESOLVE_TURN_START",
-              characterIds: [firstCharId],
-            });
-            if (res.success) {
-              mutated = true;
-              if (res.events?.length) collectedEvents.push(...res.events);
-            }
-          }
-        } else {
-          const res = engine.handleCommand({
-            playerId: choice.playerId,
-            type: "RESOLVE_TURN_START",
-            payload: { skip: true },
-          });
-          if (res.success) {
-            mutated = true;
-            if (res.events?.length) collectedEvents.push(...res.events);
-          }
-        }
-      } else if (simState.pendingPhase1Choice) {
-        const p1 = simState.pendingPhase1Choice;
-        let cmd: PlayerCommand | null = null;
-        if (p1.mode === "KIT_CARLSON_PICK") {
-          const keepCount = Math.min(
-            Number(p1.neededCount || 2),
-            (p1.previewCards || []).length
-          );
-          const cardIds = (p1.previewCards || [])
-            .slice(0, keepCount)
-            .map((c) => c.id);
-          cmd = {
-            playerId: p1.playerId,
-            type: "RESOLVE_PHASE_1",
-            payload: { cardIds },
-          };
-        } else if (p1.mode === "CHOOSE_DRAW_OPTION") {
-          const preferred =
-            p1.options.find(
-              (o) =>
-                o === "NORMAL_DECK" ||
-                o === "NORMAL_DRAW" ||
-                o === "BILL_NOFACE" ||
-                o === "PIXIE_PETE" ||
-                o === "KIT_CARLSON" ||
-                o === "SKIP_DRAW_HEAL" ||
-                o === "PEDRO_DISCARD_AND_DECK"
-            ) || p1.options[0];
-          cmd = {
-            playerId: p1.playerId,
-            type: "RESOLVE_PHASE_1",
-            payload: { choice: preferred },
-          };
-        } else if (p1.mode === "PEYOTE_GUESS") {
-          cmd = {
-            playerId: p1.playerId,
-            type: "RESOLVE_PHASE_1",
-            payload: { choice: "RED" },
-          };
-        } else if (p1.mode === "RANCH_EXCHANGE") {
-          cmd = {
-            playerId: p1.playerId,
-            type: "RESOLVE_PHASE_1",
-            payload: { skip: true },
-          };
-        }
-        if (cmd) {
-          const res = engine.handleCommand(cmd);
-          if (res.success) {
-            mutated = true;
-            if (res.events?.length) collectedEvents.push(...res.events);
-          }
-        }
-      } else {
-        const turnPlayer = simState.players.get(simState.turnPlayerId);
-        if (turnPlayer && !turnPlayer.isDead) {
-          if (turnPlayer.forcedPlayCardId) {
-            turnPlayer.forcedPlayCardId = null;
-          }
-          const handLimit = SkillHooks.getPhase3HandLimit(turnPlayer, simState);
-          const excess = Math.max(0, turnPlayer.handCards.length - handLimit);
-          const discardIds =
-            !turnPlayer.isGhost && excess > 0
-              ? turnPlayer.handCards.slice(0, excess).map((c) => c.id)
-              : undefined;
-          const res = engine.handleCommand({
-            playerId: turnPlayer.id,
-            type: "END_TURN",
-            discardCardIds: discardIds,
-          });
-          if (res.success) {
-            mutated = true;
-            if (res.events?.length) collectedEvents.push(...res.events);
-          }
-        }
-      }
-    }
-
+    const { mutated, events } = InactivityTimeoutService.executeFallbackStep(engine);
     if (mutated) {
-      this.persistEventsAndState(roomId, collectedEvents, engine);
-      if (collectedEvents.length > 0) {
-        this.emitDomainEvents(roomId, collectedEvents, engine, lobbyManager);
+      this.persistEventsAndState(roomId, events, engine);
+      if (events.length > 0) {
+        this.emitDomainEvents(roomId, events, engine, transport);
       }
-      this.broadcastGameSnapshot(roomId, engine, lobbyManager);
+      this.broadcastGameSnapshot(roomId, engine, transport);
     }
   }
 
@@ -548,91 +327,18 @@ export class GameSessionManager {
     }
   }
 
-  // Load catalog definitions for engine
-  private loadCatalogData(): {
-    engineCards: EngineCard[];
-    allCharacters: (EngineCharacter & { pack?: string })[];
-    engineEvents: EngineEventCard[];
-  } | null {
-    if (!isDatabaseUnlocked()) return null;
-
-    const catalog = CatalogRepository.getInstance();
-    if (!catalog.isInitialized()) {
-      catalog.initialize();
-    }
-
-    const catalogCards = catalog.getAllCards();
-    if (catalogCards.length === 0) return null;
-
-    const engineCards: EngineCard[] = catalogCards.map((c) => ({
-      id: c.card_id,
-      seq: c.seq,
-      templateId: c.template_id,
-      pack: c.pack,
-      name: c.name_en,
-      border: c.border as CardBorder,
-      category: c.category as CardCategory,
-      tacticalTag: (c.tactical_tag as CardTacticalTag) || undefined,
-      weaponRange: c.weapon_range || undefined,
-      rank: c.rank as Rank,
-      suit: c.suit as Suit,
-      desc: c.desc_en,
-      image: this.toAssetUrl(c.image_path),
-      effectIcon: this.toAssetUrl(c.effect_icon_path),
-    }));
-
-    const allCharacters = catalog.getAllCharacters().map((c) => ({
-      id: c.character_id,
-      name: c.name,
-      baseHp: c.base_hp,
-      desc: c.desc_en,
-      image: this.toAssetUrl(c.image_path),
-      isActiveSkill: c.ability_trigger === "active_in_turn",
-      skillName: c.ability_code,
-      pack: c.pack,
-    })) as (EngineCharacter & { pack?: string })[];
-
-    const engineEvents: EngineEventCard[] = catalog.getAllEvents().map((ev) => ({
-      id: ev.event_id,
-      pack: ev.pack,
-      name: ev.name,
-      isFinalCard: Boolean(ev.is_final_card),
-      effectCode: ev.effect_code,
-      desc: ev.desc_en,
-      image: this.toAssetUrl(ev.image_path),
-    }));
-
-    return { engineCards, allCharacters, engineEvents };
-  }
-
-  // Load bounded recent match events descending
-  private loadRecentMatchEvents(roomId: string): MatchEventRow[] {
-    try {
-      const db = getRuntimeDatabase();
-      return db
-        .prepare(
-          "SELECT * FROM match_events WHERE match_id = ? ORDER BY seq DESC LIMIT ?"
-        )
-        .all(roomId, GameSessionManager.MAX_RESTORED_EVENTS) as MatchEventRow[];
-    } catch (err) {
-      console.error("[GameSessionManager] Failed bounded event restore query:", err);
-      const all = SessionRepository.getInstance().getMatchEvents(roomId);
-      return all.slice(-GameSessionManager.MAX_RESTORED_EVENTS).reverse();
-    }
-  }
-
   // Restore saved match from runtime DB
   public restoreSessionFromDb(
     roomId: string,
-    lobbyManager?: LobbyManager
+    transport?: RoomTransport
   ): GameEngine | null {
     if (!isDatabaseUnlocked()) return null;
     if (this.engines.has(roomId)) {
       const existing = this.engines.get(roomId) || null;
-      if (existing && lobbyManager) {
-        this.syncArenaTimer(roomId, existing, lobbyManager);
-        this.refreshInactivityTimer(roomId, existing, lobbyManager);
-        this.syncBotRunner(roomId, existing, lobbyManager, false);
+      if (existing && transport) {
+        this.syncArenaTimer(roomId, existing, transport);
+        this.refreshInactivityTimer(roomId, existing, transport);
+        this.syncBotRunner(roomId, existing, transport, false);
       }
       return existing;
     }
@@ -641,7 +347,7 @@ export class GameSessionManager {
     const saved = repo.getGameState(roomId) as SerializedEngineState | null;
     if (!saved || !saved.roomId) return null;
 
-    const catalogData = this.loadCatalogData();
+    const catalogData = MatchPersistenceService.loadCatalogData();
     if (!catalogData) return null;
 
     const engine = GameEngine.restoreState(
@@ -660,71 +366,24 @@ export class GameSessionManager {
     if (!this.matchIds.has(roomId)) {
       this.matchIds.set(roomId, crypto.randomUUID());
     }
-    const recentEvents = this.loadRecentMatchEvents(roomId);
-    const maxSeq = recentEvents.reduce((max, row) => Math.max(max, row.seq), 0);
-    this.matchEventSeqs.set(roomId, maxSeq);
 
-    const restoredLogs: StoredLogEntry[] = [];
-    const restoredEvents: DomainEvent[] = [];
-    for (const row of recentEvents) {
-      let payload: any = {};
-      try {
-        payload = JSON.parse(row.payload_json);
-      } catch (err) {
-        console.error("[GameSessionManager] Failed to parse match event JSON:", err);
-        payload = {};
-      }
-      const timestamp = Date.parse(row.created_at) || Date.now();
-      const entry = formatEventToLog(
-        {
-          type: row.event_type,
-          payload,
-          timestamp,
-        },
-        engine.getState().players
-      );
-      if (entry) restoredLogs.push(entry);
-
-      // Scope private restored events
-      let visibleTo: string[] | undefined;
-      let maskedPayload: any;
-      if (
-        (row.event_type === "CARDS_DRAWN" ||
-          (row.event_type === "PHASE_CHANGED" && Array.isArray(payload.drawnCards))) &&
-        typeof payload.playerId === "string"
-      ) {
-        visibleTo = [payload.playerId];
-        const { cards: _c, drawnCards: _d, ...rest } = payload;
-        maskedPayload = rest;
-      } else if (
-        row.event_type === "EL_GRINGO_STOLEN" &&
-        typeof payload.victimId === "string" &&
-        typeof payload.attackerId === "string"
-      ) {
-        visibleTo = [payload.victimId, payload.attackerId];
-        maskedPayload = {
-          ...payload,
-          card: { id: "SECRET", name: "Card from hand", suit: "UNKNOWN", rank: "UNKNOWN" },
-        };
-      }
-
-      restoredEvents.push({
-        type: row.event_type,
-        payload,
-        timestamp,
-        visibleTo,
-        maskedPayload,
-      });
-    }
-    restoredEvents.reverse();
-    this.combatLogs.set(
+    const recentEvents = MatchPersistenceService.loadRecentMatchEvents(
       roomId,
-      restoredLogs.slice(0, GameSessionManager.MAX_RESTORED_EVENTS)
+      GameSessionManager.MAX_RESTORED_EVENTS
     );
+    const { maxSeq, restoredLogs, restoredEvents } =
+      MatchPersistenceService.hydrateRestoredEvents(
+        recentEvents,
+        engine.getState().players,
+        GameSessionManager.MAX_RESTORED_EVENTS
+      );
 
-    if (lobbyManager) {
+    this.matchEventSeqs.set(roomId, maxSeq);
+    this.combatLogs.set(roomId, restoredLogs);
+
+    if (transport) {
       this.clearBotRunner(roomId);
-      const botIds = lobbyManager
+      const botIds = transport
         .getBotIds()
         .filter((id) => engine.getState().players.has(id));
       if (botIds.length > 0) {
@@ -732,17 +391,17 @@ export class GameSessionManager {
         this.botRunners.set(roomId, runner);
         runner.observeEvents(restoredEvents, engine);
       }
-      this.syncArenaTimer(roomId, engine, lobbyManager);
-      this.refreshInactivityTimer(roomId, engine, lobbyManager);
-      this.syncBotRunner(roomId, engine, lobbyManager);
+      this.syncArenaTimer(roomId, engine, transport);
+      this.refreshInactivityTimer(roomId, engine, transport);
+      this.syncBotRunner(roomId, engine, transport);
     }
 
     return engine;
   }
 
   // Check if any living player offline
-  public isMatchPaused(engine: GameEngine, lobbyManager?: LobbyManager): boolean {
-    if (!lobbyManager) return false;
+  public isMatchPaused(engine: GameEngine, transport?: RoomTransport): boolean {
+    if (!transport) return false;
     const simState = engine.getState();
     if (simState.gameOver || simState.matchPhase === "FINISHED") {
       return false;
@@ -750,7 +409,7 @@ export class GameSessionManager {
     for (const player of simState.players.values()) {
       if (
         (!player.isDead || player.isGhost) &&
-        !lobbyManager.isPlayerOnline(player.id)
+        !transport.isPlayerOnline(player.id)
       ) {
         return true;
       }
@@ -765,23 +424,13 @@ export class GameSessionManager {
     engine: GameEngine
   ): void {
     const startSeq = this.matchEventSeqs.get(roomId) || 0;
-    let seq = startSeq;
-    try {
-      const repo = SessionRepository.getInstance();
-      const db = getRuntimeDatabase();
-      const serialized = engine.serializeState();
-      db.transaction(() => {
-        for (const ev of events) {
-          seq += 1;
-          repo.logMatchEvent(roomId, seq, ev.type, ev.payload || {});
-        }
-        repo.saveGameState(roomId, serialized);
-      })();
-      this.matchEventSeqs.set(roomId, seq);
-    } catch (err) {
-      this.matchEventSeqs.set(roomId, startSeq);
-      console.error("[GameSessionManager] Failed to persist match state:", err);
-    }
+    const nextSeq = MatchPersistenceService.persistEventsAndState(
+      roomId,
+      startSeq,
+      events,
+      engine
+    );
+    this.matchEventSeqs.set(roomId, nextSeq);
   }
 
   // Initialize and start game session
@@ -789,9 +438,9 @@ export class GameSessionManager {
     roomId: string,
     players: LobbyPlayer[],
     settings: GameSettings,
-    lobbyManager: LobbyManager
+    transport: RoomTransport
   ): { success: boolean; message?: string } {
-    const catalogData = this.loadCatalogData();
+    const catalogData = MatchPersistenceService.loadCatalogData();
     if (!catalogData) {
       return {
         success: false,
@@ -802,12 +451,15 @@ export class GameSessionManager {
     }
 
     const { engineCards, allCharacters, engineEvents } = catalogData;
-    const expansions = filterActiveExpansions(settings.expansions);
+    const expansions = ExpansionManifestRegistry.sanitizeRoomExpansions(
+      settings.expansions
+    );
     const is3PVariant = players.length === 3;
     const playerList = players.map((p) => ({ id: p.id, name: p.name }));
     const filteredChars = SetupDealer.filterByExpansions(allCharacters, expansions);
+    const requiredPerPlayer = settings.dualCharacterEnabled ? 2 : 1;
     const activeChars =
-      filteredChars.length >= players.length * (settings.dualCharacterEnabled ? 2 : 1)
+      filteredChars.length >= players.length * requiredPerPlayer
         ? filteredChars
         : allCharacters;
     const activeCharIds = new Set(activeChars.map((c) => c.id));
@@ -835,7 +487,7 @@ export class GameSessionManager {
 
       const matchResult = engine.startMatch(
         playerList,
-        allCharacters,
+        activeChars,
         settings.dualCharacterEnabled,
         settings.dualCharacterHpRule as HpRuleType,
         {
@@ -871,20 +523,11 @@ export class GameSessionManager {
       this.clearBotRunner(roomId);
       const nextMatchId = crypto.randomUUID();
       const initialEvents = matchResult.events || [];
-      const repo = SessionRepository.getInstance();
-      const db = getRuntimeDatabase();
-      const serialized = engine.serializeState();
-      let seq = 0;
-
-      // Replace previous match data atomically
-      db.transaction(() => {
-        repo.deleteMatchData(roomId);
-        for (const ev of initialEvents) {
-          seq += 1;
-          repo.logMatchEvent(roomId, seq, ev.type, ev.payload || {});
-        }
-        repo.saveGameState(roomId, serialized);
-      })();
+      const seq = MatchPersistenceService.initializeMatchPersistence(
+        roomId,
+        initialEvents,
+        engine
+      );
 
       this.engines.set(roomId, engine);
       const botIds = players.filter((p) => p.isBot).map((p) => p.id);
@@ -901,15 +544,19 @@ export class GameSessionManager {
       ]);
 
       if (initialEvents.length > 0) {
-        this.emitDomainEvents(roomId, initialEvents, engine, lobbyManager);
+        this.emitDomainEvents(roomId, initialEvents, engine, transport);
       }
-      this.broadcastGameSnapshot(roomId, engine, lobbyManager);
+      this.broadcastGameSnapshot(roomId, engine, transport);
 
       return { success: true };
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to start match in GameEngine.";
       return {
         success: false,
-        message: err.message || "Failed to start match in GameEngine.",
+        message,
       };
     }
   }
@@ -920,35 +567,52 @@ export class GameSessionManager {
     command: PlayerCommand,
     roomId: string,
     ws: WebSocket,
-    lobbyManager: LobbyManager
+    transport: RoomTransport
   ): void {
     const engine = this.engines.get(roomId);
     if (!engine) {
-      this.sendSocket(ws, "ERROR", {
+      sendSocketJson(ws, "ERROR", {
         message: "No active game session found for this room.",
       });
       return;
     }
 
-    if (this.isMatchPaused(engine, lobbyManager)) {
-      this.sendSocket(ws, "ERROR", {
+    if (this.isMatchPaused(engine, transport)) {
+      sendSocketJson(ws, "ERROR", {
         message:
           "Match is paused while waiting for a disconnected player to reconnect.",
       });
       return;
     }
 
-    const rawCmd = (
-      command && typeof command === "object" ? command : {}
-    ) as PlayerCommand & Record<string, any>;
-    const nestedPayload =
+    const rawCmd: Partial<PlayerCommand> & Record<string, unknown> =
+      command && typeof command === "object"
+        ? (command as Partial<PlayerCommand> & Record<string, unknown>)
+        : {};
+    const nestedPayload: Record<string, unknown> =
       rawCmd.payload && typeof rawCmd.payload === "object"
-        ? rawCmd.payload
+        ? (rawCmd.payload as Record<string, unknown>)
         : rawCmd;
 
+    const resolvedCardId =
+      typeof rawCmd.cardId === "string"
+        ? rawCmd.cardId
+        : typeof nestedPayload.cardId === "string"
+        ? nestedPayload.cardId
+        : undefined;
+    const resolvedGreenCardId =
+      typeof rawCmd.greenCardId === "string"
+        ? rawCmd.greenCardId
+        : typeof nestedPayload.greenCardId === "string"
+        ? nestedPayload.greenCardId
+        : rawCmd.type === "ACTIVATE_GREEN_CARD"
+        ? resolvedCardId
+        : undefined;
+
     const normalizedCommand: PlayerCommand = {
-      ...nestedPayload,
-      ...rawCmd,
+      ...(nestedPayload as Partial<PlayerCommand>),
+      ...(rawCmd as Partial<PlayerCommand>),
+      type: (rawCmd.type ?? "PLAY_CARD") as PlayerCommand["type"],
       playerId,
       commandId:
         typeof rawCmd.commandId === "string"
@@ -962,55 +626,50 @@ export class GameSessionManager {
           : typeof nestedPayload.expectedStateSeq === "number"
           ? nestedPayload.expectedStateSeq
           : undefined,
-      greenCardId:
-        rawCmd.greenCardId ??
-        nestedPayload.greenCardId ??
-        (rawCmd.type === "ACTIVATE_GREEN_CARD"
-          ? rawCmd.cardId ?? nestedPayload.cardId
-          : undefined),
+      greenCardId: resolvedGreenCardId,
       payload: nestedPayload,
     };
 
     const result = engine.handleCommand(normalizedCommand);
 
     if (!result.success) {
-      this.sendSocket(ws, "ERROR", { message: result.message || "Action failed." });
+      sendSocketJson(ws, "ERROR", { message: result.message || "Action failed." });
       if (
         normalizedCommand.expectedStateSeq !== undefined &&
         normalizedCommand.expectedStateSeq !== engine.getState().stateSeq
       ) {
-        this.sendPlayerSnapshot(engine, playerId, roomId, lobbyManager);
+        this.sendPlayerSnapshot(engine, playerId, roomId, transport);
       }
       return;
     }
 
     this.clearInactivityTimer(roomId);
 
-    this.sendSocket(ws, "GAME_ACTION_SUCCESS", {
+    sendSocketJson(ws, "GAME_ACTION_SUCCESS", {
       action: normalizedCommand.type,
       stateSeq: engine.getState().stateSeq,
       ...(result.deduplicated ? { deduplicated: true } : {}),
     });
 
     if (result.deduplicated) {
-      this.sendPlayerSnapshot(engine, playerId, roomId, lobbyManager);
+      this.sendPlayerSnapshot(engine, playerId, roomId, transport);
       return;
     }
 
     const events = result.events || [];
     this.persistEventsAndState(roomId, events, engine);
     if (events.length > 0) {
-      this.emitDomainEvents(roomId, events, engine, lobbyManager);
+      this.emitDomainEvents(roomId, events, engine, transport);
     }
-    this.broadcastGameSnapshot(roomId, engine, lobbyManager);
+    this.broadcastGameSnapshot(roomId, engine, transport);
   }
 
-  // Emit TABLE_STATE only to participant
+  // Emit TABLE_STATE strictly to participant
   private emitPlayerSnapshot(
     engine: GameEngine,
     playerId: string,
     roomId: string,
-    lobbyManager: LobbyManager
+    transport: RoomTransport
   ): void {
     const botRunner = this.botRunners.get(roomId);
     if (botRunner?.isBot(playerId)) return;
@@ -1020,22 +679,22 @@ export class GameSessionManager {
     const roomLogs = this.combatLogs.get(roomId) || [];
     const logs = getLogsForPlayer(roomLogs, playerId, 100);
     const structuredLogs = getStructuredLogsForPlayer(roomLogs, playerId, 100);
-    const turnTimer = this.getTurnTimerSnapshot(roomId, engine, lobbyManager);
+    const turnTimer = this.getTurnTimerSnapshot(roomId, engine, transport);
     const tableState = buildTableState(
       snapshot,
       playerId,
       engine,
       logs,
-      this.isMatchPaused(engine, lobbyManager),
-      (pId) => lobbyManager.isPlayerOnline(pId),
+      this.isMatchPaused(engine, transport),
+      (pId) => transport.isPlayerOnline(pId),
       this.matchIds.get(roomId),
-      lobbyManager.getHostId(),
+      transport.getHostId(),
       structuredLogs,
       (pId) => botRunner?.isBot(pId) ?? false,
       turnTimer
     );
 
-    lobbyManager.sendToPlayer(playerId, "TABLE_STATE", tableState);
+    transport.sendToPlayer(playerId, "TABLE_STATE", tableState);
   }
 
   // Send private snapshot to player
@@ -1043,27 +702,27 @@ export class GameSessionManager {
     engine: GameEngine,
     playerId: string,
     roomId: string,
-    lobbyManager: LobbyManager
+    transport: RoomTransport
   ): void {
-    this.syncArenaTimer(roomId, engine, lobbyManager);
+    this.syncArenaTimer(roomId, engine, transport);
     if (!this.inactivityTimers.has(roomId)) {
-      this.refreshInactivityTimer(roomId, engine, lobbyManager);
+      this.refreshInactivityTimer(roomId, engine, transport);
     }
-    this.syncBotRunner(roomId, engine, lobbyManager, false);
-    this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
+    this.syncBotRunner(roomId, engine, transport, false);
+    this.emitPlayerSnapshot(engine, playerId, roomId, transport);
   }
 
   // Broadcast snapshots strictly to participants
   public broadcastGameSnapshot(
     roomId: string,
     engine: GameEngine,
-    lobbyManager: LobbyManager
+    transport: RoomTransport
   ): void {
-    this.syncArenaTimer(roomId, engine, lobbyManager);
-    this.refreshInactivityTimer(roomId, engine, lobbyManager);
-    this.syncBotRunner(roomId, engine, lobbyManager);
+    this.syncArenaTimer(roomId, engine, transport);
+    this.refreshInactivityTimer(roomId, engine, transport);
+    this.syncBotRunner(roomId, engine, transport);
     for (const playerId of engine.getState().players.keys()) {
-      this.emitPlayerSnapshot(engine, playerId, roomId, lobbyManager);
+      this.emitPlayerSnapshot(engine, playerId, roomId, transport);
     }
   }
 
@@ -1072,7 +731,7 @@ export class GameSessionManager {
     roomId: string,
     events: DomainEvent[],
     engine: GameEngine,
-    lobbyManager: LobbyManager
+    transport: RoomTransport
   ): void {
     const botRunner = this.botRunners.get(roomId);
     if (botRunner && events.length > 0) {
@@ -1091,18 +750,20 @@ export class GameSessionManager {
         logs.unshift(logEntry);
       }
 
-      for (const pId of humanParticipantIds) {
-        const outgoing =
-          ev.visibleTo && ev.visibleTo.length > 0
-            ? engine.filterEventForPlayer(ev, pId)
-            : ev;
-        lobbyManager.sendToPlayer(pId, "GAME_EVENT", outgoing);
+      if (ev.visibleTo && ev.visibleTo.length > 0) {
+        for (const pId of humanParticipantIds) {
+          transport.sendToPlayer(
+            pId,
+            "GAME_EVENT",
+            engine.filterEventForPlayer(ev, pId)
+          );
+        }
+      } else {
+        transport.sendToPlayers(humanParticipantIds, "GAME_EVENT", ev);
       }
 
       if (ev.type === "GAME_OVER") {
-        for (const pId of humanParticipantIds) {
-          lobbyManager.sendToPlayer(pId, "GAME_OVER", ev.payload);
-        }
+        transport.sendToPlayers(humanParticipantIds, "GAME_OVER", ev.payload);
       }
     }
 
@@ -1113,24 +774,11 @@ export class GameSessionManager {
 
     if (events.length > 0) {
       for (const pId of humanParticipantIds) {
-        lobbyManager.sendToPlayer(pId, "COMBAT_LOG_UPDATE", {
-          combatLog: getLogsForPlayer(logs, pId, 50),
-          structuredCombatLog: getStructuredLogsForPlayer(logs, pId, 50),
+        transport.sendToPlayer(pId, "COMBAT_LOG_UPDATE", {
+          combatLog: getLogsForPlayer(logs, pId, 100),
+          structuredCombatLog: getStructuredLogsForPlayer(logs, pId, 100),
         });
       }
-    }
-  }
-
-  // Normalize DB asset paths
-  private toAssetUrl(rawPath?: string | null): string | undefined {
-    if (!rawPath) return undefined;
-    if (rawPath.startsWith("/")) return rawPath;
-    return rawPath.startsWith("assets/") ? `/${rawPath}` : `/assets/${rawPath}`;
-  }
-
-  private sendSocket(ws: WebSocket, type: string, payload: any): void {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type, payload }));
     }
   }
 }

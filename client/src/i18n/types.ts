@@ -27,4 +27,9 @@ export interface StructuredLogEntry {
   fallbackText: string;
 }
 
+export interface LogTextSegment {
+  text: string;
+  isPlayer?: boolean;
+}
+
 export type TranslationParams = Record<string, string | number | boolean | null | undefined>;

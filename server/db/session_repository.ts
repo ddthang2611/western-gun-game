@@ -255,7 +255,12 @@ export class SessionRepository {
     return this.getStatements(db).selectById.get(playerId) as PlayerSessionRow | undefined;
   }
 
-  public saveRoomState(roomId: string, hostId: string, status: string, settings: any): void {
+  public saveRoomState(
+    roomId: string,
+    hostId: string,
+    status: string,
+    settings: Record<string, unknown>
+  ): void {
     const db = getRuntimeDatabase();
     const now = new Date().toISOString();
     db.prepare(`
@@ -281,7 +286,7 @@ export class SessionRepository {
     db.prepare("DELETE FROM active_rooms WHERE room_id = ?").run(roomId);
   }
 
-  public saveGameState(matchId: string, state: any): void {
+  public saveGameState(matchId: string, state: unknown): void {
     const db = getRuntimeDatabase();
     const now = new Date().toISOString();
     this.getStatements(db).upsertGameState.run(matchId, JSON.stringify(state), now);
@@ -290,8 +295,8 @@ export class SessionRepository {
   // Persist match state and tick events atomically
   public saveMatchTick(
     matchId: string,
-    state: any,
-    events: Array<{ seq: number; eventType: string; payload: any }>
+    state: unknown,
+    events: Array<{ seq: number; eventType: string; payload: Record<string, unknown> }>
   ): void {
     const db = getRuntimeDatabase();
     const stmts = this.getStatements(db);
@@ -313,7 +318,7 @@ export class SessionRepository {
     runTick();
   }
 
-  public getGameState(matchId: string): any | null {
+  public getGameState(matchId: string): unknown | null {
     const db = getRuntimeDatabase();
     const row = db.prepare("SELECT state_json FROM active_session WHERE match_id = ?").get(matchId) as
       | { state_json: string }
@@ -331,7 +336,12 @@ export class SessionRepository {
     db.prepare("DELETE FROM active_session WHERE match_id = ?").run(matchId);
   }
 
-  public logMatchEvent(matchId: string, seq: number, eventType: string, payload: any): void {
+  public logMatchEvent(
+    matchId: string,
+    seq: number,
+    eventType: string,
+    payload: Record<string, unknown>
+  ): void {
     const db = getRuntimeDatabase();
     const now = new Date().toISOString();
     this.getStatements(db).insertMatchEvent.run(

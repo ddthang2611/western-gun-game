@@ -2,10 +2,23 @@ import { WebSocket, RawData } from "ws";
 import { SessionRepository } from "../db/session_repository";
 import { RateLimiter } from "../api/rate_limiter";
 import { extractSessionToken } from "../api/cookie_utils";
-import { LobbyPlayer, LobbyState } from "./protocol";
+import { ClientMessage, LobbyState } from "./protocol";
 import { GameSessionManager } from "./game_handler";
-import { EXPANSION_CONFIG, filterActiveExpansions } from "../engine/events/expansion_config";
+import type { RoomTransport } from "./room_transport";
+import { SocketConnectionRegistry } from "./socket_registry";
+import { getExpansionCatalog } from "../engine/events/expansion_config";
+import { ExpansionManifestRegistry } from "../engine/expansions/expansion_manifest";
 import { isValidClientMessage, sendSocketJson, SocketRateLimiter } from "./ws_utils";
+import { PlayerCommand } from "../engine/types/actions";
+
+class LobbyCommandError extends Error {
+  public readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
 
 const BOT_ROSTER: Array<{ id: string; name: string }> = [
   { id: "bot_1", name: "Alexa Bot" },
@@ -17,37 +30,61 @@ const BOT_ROSTER: Array<{ id: string; name: string }> = [
   { id: "bot_7", name: "Butch Bot" },
 ];
 
+interface PersistedSeatRecord {
+  id?: unknown;
+  name?: unknown;
+  seatIndex?: unknown;
+  isHost?: unknown;
+  isBot?: unknown;
+}
+
 function clampTargetPlayers(raw: unknown, min = 3, max = 8): number {
   const num = Number(raw);
   if (!Number.isFinite(num)) return 5;
   return Math.max(min, Math.min(max, Math.trunc(num)));
 }
 
-export class LobbyManager {
+export class LobbyManager implements RoomTransport {
   private static instance: LobbyManager;
-  private connections: Map<string, WebSocket> = new Map();
-  private playerSockets: Map<string, Set<WebSocket>> = new Map();
-  private socketMeta: Map<WebSocket, { token: string | null; playerId: string | null }> = new Map();
-  private tokenToPlayerId: Map<string, string> = new Map();
+  private sockets = new SocketConnectionRegistry();
   private kickedPlayerIds: Set<string> = new Set();
-  private disconnectTimers: Map<string, NodeJS.Timeout> = new Map();
   private wsRateLimiter = new SocketRateLimiter(30, 2000, 20);
-
   private playerNames: Map<string, string> = new Map();
 
   private getDefaultSettings(): LobbyState["settings"] {
     return {
       dualCharacterEnabled: false,
       dualCharacterHpRule: "strict",
-      expansions: ["base", "dodge_city"],
+      expansions: ExpansionManifestRegistry.getDefaultRoomExpansions(),
       targetPlayers: 5,
       autoFillBots: true,
     };
   }
 
+  private state: LobbyState = {
+    roomExists: false,
+    roomId: "western_main_room",
+    roomName: "Saloon Table #1",
+    hostId: "",
+    status: "waiting",
+    players: [],
+    settings: this.getDefaultSettings(),
+    expansionCatalog: getExpansionCatalog(),
+    minPlayers: Number(process.env.MIN_PLAYERS || 3),
+    maxPlayers: 5,
+  };
+
+  public static getInstance(): LobbyManager {
+    if (!LobbyManager.instance) {
+      LobbyManager.instance = new LobbyManager();
+    }
+    return LobbyManager.instance;
+  }
+
   // Clear match and room state cleanly
   private resetRoomToEmptyState(): void {
     GameSessionManager.getInstance().endSession(this.state.roomId);
+    GameSessionManager.getInstance().clearRoomCharacterShoe(this.state.roomId);
     this.kickedPlayerIds.clear();
     this.state.roomExists = false;
     this.state.hostId = "";
@@ -55,6 +92,7 @@ export class LobbyManager {
     this.state.status = "waiting";
     this.state.players = [];
     this.state.settings = this.getDefaultSettings();
+    this.state.expansionCatalog = getExpansionCatalog();
     this.state.maxPlayers = this.state.settings.targetPlayers;
     this.persistLobbyState();
   }
@@ -125,143 +163,27 @@ export class LobbyManager {
     this.reindexSeats();
   }
 
-  private state: LobbyState = {
-    roomExists: false,
-    roomId: "western_main_room",
-    roomName: "Saloon Table #1",
-    hostId: "",
-    status: "waiting",
-    players: [],
-    settings: this.getDefaultSettings(),
-    expansionCatalog: EXPANSION_CONFIG,
-    minPlayers: Number(process.env.MIN_PLAYERS || 3),
-    maxPlayers: 5,
-  };
-
-  private clearDisconnectTimer(playerId: string): void {
-    const timer = this.disconnectTimers.get(playerId);
-    if (timer) {
-      clearTimeout(timer);
-      this.disconnectTimers.delete(playerId);
+  // Validate requested expansions against manifest permissions
+  private validateAndResolveExpansions(rawExpansions: unknown): string[] {
+    if (!Array.isArray(rawExpansions)) {
+      return ExpansionManifestRegistry.getDefaultRoomExpansions();
     }
+    const requested = rawExpansions.map((entry) => String(entry || "").trim());
+    const disallowed = ExpansionManifestRegistry.findDisallowedExpansions(requested);
+    if (disallowed.length > 0) {
+      throw new LobbyCommandError(
+        "EXPANSION_LOCKED",
+        `Expansion pack is locked or unavailable: ${disallowed.join(", ")}.`
+      );
+    }
+    return ExpansionManifestRegistry.sanitizeRoomExpansions(requested);
   }
 
-  private hasOpenSocket(playerId: string): boolean {
-    const set = this.playerSockets.get(playerId);
-    if (!set) return false;
-    for (const sock of set) {
-      if (sock.readyState === WebSocket.OPEN) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private releaseTokenMapping(ws: WebSocket, token: string): void {
-    if (this.connections.get(token) !== ws) return;
-    let replacement: WebSocket | null = null;
-    for (const [otherWs, otherMeta] of this.socketMeta.entries()) {
-      if (otherWs !== ws && otherMeta.token === token && otherWs.readyState === WebSocket.OPEN) {
-        replacement = otherWs;
-        break;
-      }
-    }
-    if (replacement) {
-      this.connections.set(token, replacement);
-    } else {
-      this.connections.delete(token);
-      this.tokenToPlayerId.delete(token);
-    }
-  }
-
-  private collectPlayerSockets(playerId: string): Set<WebSocket> {
-    const recipients = new Set<WebSocket>(this.playerSockets.get(playerId) || []);
-    for (const [token, pId] of this.tokenToPlayerId.entries()) {
-      if (pId === playerId) {
-        const sock = this.connections.get(token);
-        if (sock) {
-          recipients.add(sock);
-        }
-      }
-    }
-    for (const [sock, meta] of this.socketMeta.entries()) {
-      if (meta.playerId === playerId) {
-        recipients.add(sock);
-      }
-    }
-    return recipients;
-  }
-
-  // Bind socket to player session
-  private bindSocket(ws: WebSocket, token: string, playerId: string): void {
-    this.clearDisconnectTimer(playerId);
-    const prev = this.socketMeta.get(ws);
-    if (prev?.token && prev.token !== token) {
-      this.releaseTokenMapping(ws, prev.token);
-    }
-    if (prev?.playerId && prev.playerId !== playerId) {
-      const prevSet = this.playerSockets.get(prev.playerId);
-      if (prevSet) {
-        prevSet.delete(ws);
-        if (prevSet.size === 0) {
-          this.playerSockets.delete(prev.playerId);
-        }
-      }
-    }
-
-    this.socketMeta.set(ws, { token, playerId });
-    this.tokenToPlayerId.set(token, playerId);
-    this.connections.set(token, ws);
-
-    let set = this.playerSockets.get(playerId);
-    if (!set) {
-      set = new Set();
-      this.playerSockets.set(playerId, set);
-    }
-    set.add(ws);
-  }
-
-  // Detach socket from session maps
-  private unbindSocket(ws: WebSocket): { token: string | null; playerId: string | null } {
-    const meta = this.socketMeta.get(ws) || { token: null, playerId: null };
-    this.socketMeta.delete(ws);
-
-    if (meta.token) {
-      this.releaseTokenMapping(ws, meta.token);
-    }
-
-    if (meta.playerId) {
-      const set = this.playerSockets.get(meta.playerId);
-      if (set) {
-        set.delete(ws);
-        if (set.size === 0) {
-          this.playerSockets.delete(meta.playerId);
-        }
-      }
-    }
-
-    return meta;
-  }
-
-  private resolvePlayerId(ws: WebSocket, currentToken: string | null): string | undefined {
-    const boundId = this.socketMeta.get(ws)?.playerId;
-    if (boundId) return boundId;
-    if (currentToken) return this.tokenToPlayerId.get(currentToken);
-    return undefined;
-  }
-
-  public static getInstance(): LobbyManager {
-    if (!LobbyManager.instance) {
-      LobbyManager.instance = new LobbyManager();
-    }
-    return LobbyManager.instance;
-  }
-
-  public handleConnection(ws: WebSocket, ip: string, cookieToken?: string) {
+  public handleConnection(ws: WebSocket, ip: string, cookieToken?: string): void {
     let currentToken: string | null = null;
-    this.socketMeta.set(ws, { token: null, playerId: null });
+    this.sockets.registerRawSocket(ws);
 
-    // Automatic session recovery if valid HttpOnly cookie is present (SEC-01)
+    // Recover session from HttpOnly cookie
     if (cookieToken) {
       const existingPlayer = SessionRepository.getInstance().getPlayerByToken(cookieToken);
       if (existingPlayer) {
@@ -276,8 +198,11 @@ export class LobbyManager {
 
         currentToken = cookieToken;
         this.playerNames.set(existingPlayer.player_id, existingPlayer.player_name);
-        this.bindSocket(ws, currentToken, existingPlayer.player_id);
-        if (this.state.roomExists && this.state.players.some((p) => p.id === existingPlayer.player_id)) {
+        this.sockets.bindSocket(ws, currentToken, existingPlayer.player_id);
+        if (
+          this.state.roomExists &&
+          this.state.players.some((p) => p.id === existingPlayer.player_id)
+        ) {
           this.addOrRestorePlayer(existingPlayer.player_id, existingPlayer.player_name);
           this.persistLobbyState();
         }
@@ -290,8 +215,16 @@ export class LobbyManager {
         // Sync active match snapshot
         const gameManager = GameSessionManager.getInstance();
         const activeEngine = gameManager.getSession(this.state.roomId);
-        if (activeEngine && this.state.players.some((p) => p.id === existingPlayer.player_id)) {
-          gameManager.sendPlayerSnapshot(activeEngine, existingPlayer.player_id, this.state.roomId, this);
+        if (
+          activeEngine &&
+          this.state.players.some((p) => p.id === existingPlayer.player_id)
+        ) {
+          gameManager.sendPlayerSnapshot(
+            activeEngine,
+            existingPlayer.player_id,
+            this.state.roomId,
+            this
+          );
         }
       } else {
         this.send(ws, "AUTH_REQUIRED", {
@@ -310,24 +243,36 @@ export class LobbyManager {
           try {
             parsed = JSON.parse(data.toString());
           } catch {
-            this.send(ws, "ERROR", { code: "INVALID_MESSAGE_FORMAT", message: "Invalid message format" });
+            this.send(ws, "ERROR", {
+              code: "INVALID_MESSAGE_FORMAT",
+              message: "Invalid message format",
+            });
             return;
           }
 
           if (!isValidClientMessage(parsed)) {
-            this.send(ws, "ERROR", { code: "INVALID_MESSAGE_FORMAT", message: "Invalid message format" });
+            this.send(ws, "ERROR", {
+              code: "INVALID_MESSAGE_FORMAT",
+              message: "Invalid message format",
+            });
             return;
           }
 
           if (!this.wsRateLimiter.allow(ws, parsed.type)) {
-            this.send(ws, "ERROR", { code: "RATE_LIMIT_EXCEEDED", message: "Rate limit exceeded. Slow down." });
+            this.send(ws, "ERROR", {
+              code: "RATE_LIMIT_EXCEEDED",
+              message: "Rate limit exceeded. Slow down.",
+            });
             return;
           }
 
           currentToken = await this.handleMessage(ws, parsed, ip, currentToken, cookieToken);
         })
-        .catch((err: any) => {
-          this.send(ws, "ERROR", { message: err?.message || "Invalid message format" });
+        .catch((err: unknown) => {
+          const code = err instanceof LobbyCommandError ? err.code : undefined;
+          const message =
+            err instanceof Error && err.message ? err.message : "Invalid message format";
+          this.send(ws, "ERROR", code ? { code, message } : { message });
         });
     });
 
@@ -342,11 +287,16 @@ export class LobbyManager {
 
   private async handleMessage(
     ws: WebSocket,
-    msg: any,
+    msg: ClientMessage,
     ip: string,
     currentToken: string | null,
     cookieToken?: string
   ): Promise<string | null> {
+    const rawPayload: Record<string, unknown> =
+      msg.payload && typeof msg.payload === "object"
+        ? (msg.payload as Record<string, unknown>)
+        : {};
+
     switch (msg.type) {
       case "AUTH_JOIN": {
         const rateLimiter = RateLimiter.getInstance();
@@ -355,7 +305,7 @@ export class LobbyManager {
           throw new Error(`Too many failed PIN attempts. Locked for ${remaining} seconds.`);
         }
 
-        const { name, pin, sessionToken } = msg.payload || {};
+        const { name, pin, sessionToken } = rawPayload;
         if (typeof name !== "string" || typeof pin !== "string") {
           throw new Error("Player name and PIN are required.");
         }
@@ -385,7 +335,7 @@ export class LobbyManager {
         }
 
         if (ws.readyState !== WebSocket.OPEN) {
-          if (!this.hasOpenSocket(session.playerId)) {
+          if (!this.sockets.hasOpenSocket(session.playerId)) {
             try {
               SessionRepository.getInstance().setPlayerOffline(session.playerId);
             } catch {
@@ -398,9 +348,12 @@ export class LobbyManager {
         currentToken = session.sessionToken;
         this.kickedPlayerIds.delete(session.playerId);
         this.playerNames.set(session.playerId, session.name);
-        this.bindSocket(ws, currentToken, session.playerId);
+        this.sockets.bindSocket(ws, currentToken, session.playerId);
 
-        if (this.state.roomExists && this.state.players.some((p) => p.id === session.playerId)) {
+        if (
+          this.state.roomExists &&
+          this.state.players.some((p) => p.id === session.playerId)
+        ) {
           this.addOrRestorePlayer(session.playerId, session.name);
           this.persistLobbyState();
         }
@@ -418,7 +371,12 @@ export class LobbyManager {
           if (this.state.players.some((p) => p.id === session.playerId)) {
             gameManager.broadcastGameSnapshot(this.state.roomId, activeEngine, this);
           } else {
-            gameManager.sendPlayerSnapshot(activeEngine, session.playerId, this.state.roomId, this);
+            gameManager.sendPlayerSnapshot(
+              activeEngine,
+              session.playerId,
+              this.state.roomId,
+              this
+            );
           }
         }
 
@@ -426,7 +384,7 @@ export class LobbyManager {
       }
 
       case "RESTORE_SESSION": {
-        const payloadToken = extractSessionToken(msg.payload?.sessionToken);
+        const payloadToken = extractSessionToken(rawPayload.sessionToken);
         const token = payloadToken || cookieToken || currentToken;
         if (!token) {
           if (!currentToken) {
@@ -458,8 +416,11 @@ export class LobbyManager {
 
         currentToken = token;
         this.playerNames.set(player.player_id, player.player_name);
-        this.bindSocket(ws, token, player.player_id);
-        if (this.state.roomExists && this.state.players.some((p) => p.id === player.player_id)) {
+        this.sockets.bindSocket(ws, token, player.player_id);
+        if (
+          this.state.roomExists &&
+          this.state.players.some((p) => p.id === player.player_id)
+        ) {
           this.addOrRestorePlayer(player.player_id, player.player_name);
           this.persistLobbyState();
         }
@@ -472,38 +433,48 @@ export class LobbyManager {
         // Broadcast snapshot to all participants
         const gameManager = GameSessionManager.getInstance();
         const activeEngine = gameManager.getSession(this.state.roomId);
-        if (activeEngine && this.state.players.some((p) => p.id === player.player_id)) {
+        if (
+          activeEngine &&
+          this.state.players.some((p) => p.id === player.player_id)
+        ) {
           gameManager.broadcastGameSnapshot(this.state.roomId, activeEngine, this);
         }
         return currentToken;
       }
 
       case "CREATE_ROOM": {
-        const playerId = this.resolvePlayerId(ws, currentToken);
+        const playerId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!currentToken || !playerId) {
-          throw new Error("Authenticate before creating a room.");
+          throw new LobbyCommandError(
+            "UNAUTHENTICATED_SESSION",
+            "Authenticate before creating a room."
+          );
         }
         if (this.state.roomExists) {
-          throw new Error("A room already exists. Please join the active room.");
+          throw new LobbyCommandError(
+            "ROOM_ALREADY_EXISTS",
+            "A room already exists. Please join the active room."
+          );
         }
 
-        const rawName = typeof msg.payload?.roomName === "string" ? msg.payload.roomName.trim() : "";
+        const rawName =
+          typeof rawPayload.roomName === "string" ? rawPayload.roomName.trim() : "";
         const targetPlayers = clampTargetPlayers(
-          msg.payload?.targetPlayers,
+          rawPayload.targetPlayers,
           this.state.minPlayers,
           8
         );
         const autoFillBots =
-          typeof msg.payload?.autoFillBots === "boolean" ? msg.payload.autoFillBots : true;
-        const expansions = Array.isArray(msg.payload?.expansions)
-          ? filterActiveExpansions(msg.payload.expansions.map((e: unknown) => String(e)))
-          : ["base", "dodge_city"];
+          typeof rawPayload.autoFillBots === "boolean" ? rawPayload.autoFillBots : true;
+        const expansions = this.validateAndResolveExpansions(rawPayload.expansions);
         const playerName =
           this.playerNames.get(playerId) ||
           SessionRepository.getInstance().getPlayerByToken(currentToken)?.player_name ||
           "Host";
 
-        GameSessionManager.getInstance().endSession(this.state.roomId);
+        const gameManager = GameSessionManager.getInstance();
+        gameManager.endSession(this.state.roomId);
+        gameManager.clearRoomCharacterShoe(this.state.roomId);
         this.kickedPlayerIds.clear();
         this.state.roomExists = true;
         this.state.roomId = "western_main_room";
@@ -511,6 +482,7 @@ export class LobbyManager {
         this.state.hostId = playerId;
         this.state.status = "waiting";
         this.state.maxPlayers = targetPlayers;
+        this.state.expansionCatalog = getExpansionCatalog();
         this.state.settings = {
           ...this.getDefaultSettings(),
           expansions,
@@ -534,7 +506,7 @@ export class LobbyManager {
       }
 
       case "JOIN_ROOM": {
-        const playerId = this.resolvePlayerId(ws, currentToken);
+        const playerId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!currentToken || !playerId) {
           throw new Error("Authenticate before joining a room.");
         }
@@ -568,7 +540,7 @@ export class LobbyManager {
       }
 
       case "LEAVE_ROOM": {
-        const playerId = this.resolvePlayerId(ws, currentToken);
+        const playerId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!playerId || !this.state.roomExists) return currentToken;
         if (this.state.status !== "waiting") {
           throw new Error("Cannot leave room while a match is in progress.");
@@ -596,7 +568,7 @@ export class LobbyManager {
       }
 
       case "SET_READY": {
-        const playerId = this.resolvePlayerId(ws, currentToken);
+        const playerId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!playerId) {
           throw new Error("Session not authenticated. Please reconnect or sign in again.");
         }
@@ -605,57 +577,90 @@ export class LobbyManager {
           throw new Error("Join the room before toggling ready state.");
         }
         player.isOnline = true;
-        player.isReady = player.isHost ? true : Boolean(msg.payload?.isReady);
+        player.isReady = player.isHost ? true : Boolean(rawPayload.isReady);
         this.broadcastLobbyState();
         return currentToken;
       }
 
       case "UPDATE_SETTINGS": {
-        const playerId = this.resolvePlayerId(ws, currentToken);
-        if (!playerId) return currentToken;
-        if (
-          playerId === this.state.hostId &&
-          this.state.status === "waiting" &&
-          msg.payload &&
-          typeof msg.payload === "object"
-        ) {
-          const raw = msg.payload;
-          const sanitized: Partial<LobbyState["settings"]> = {};
+        const playerId = this.sockets.resolvePlayerId(ws, currentToken);
+        if (!playerId) {
+          throw new LobbyCommandError(
+            "UNAUTHENTICATED_SESSION",
+            "Session not authenticated."
+          );
+        }
+        if (!this.state.roomExists) {
+          throw new LobbyCommandError("NO_ACTIVE_ROOM", "No active room exists.");
+        }
+        if (playerId !== this.state.hostId) {
+          throw new LobbyCommandError(
+            "HOST_ONLY_SETTINGS",
+            "Only the room Host can modify room and expansion settings."
+          );
+        }
+        if (this.state.status !== "waiting") {
+          throw new LobbyCommandError(
+            "MATCH_IN_PROGRESS",
+            "Room and expansion settings cannot be changed during an active match."
+          );
+        }
 
-          if (typeof raw.dualCharacterEnabled === "boolean") {
-            sanitized.dualCharacterEnabled = raw.dualCharacterEnabled;
-          }
-          if (["strict", "balanced", "juggernaut"].includes(raw.dualCharacterHpRule)) {
-            sanitized.dualCharacterHpRule = raw.dualCharacterHpRule;
-          }
-          if (Array.isArray(raw.expansions)) {
-            sanitized.expansions = filterActiveExpansions(
-              raw.expansions.map((e: unknown) => String(e))
+        const sanitized: Partial<LobbyState["settings"]> = {};
+
+        if (typeof rawPayload.dualCharacterEnabled === "boolean") {
+          sanitized.dualCharacterEnabled = rawPayload.dualCharacterEnabled;
+        }
+        if (
+          rawPayload.dualCharacterHpRule === "strict" ||
+          rawPayload.dualCharacterHpRule === "balanced" ||
+          rawPayload.dualCharacterHpRule === "juggernaut"
+        ) {
+          sanitized.dualCharacterHpRule = rawPayload.dualCharacterHpRule;
+        }
+        if (rawPayload.expansions !== undefined) {
+          if (!Array.isArray(rawPayload.expansions)) {
+            throw new LobbyCommandError(
+              "INVALID_EXPANSIONS",
+              "Expansions list must be an array."
             );
           }
-          if (raw.targetPlayers !== undefined) {
-            const requested = clampTargetPlayers(raw.targetPlayers, this.state.minPlayers, 8);
-            const humanCount = this.state.players.filter((p) => !p.isBot).length;
-            if (requested < humanCount) {
-              throw new Error(`Cannot shrink table below ${humanCount} seated human players.`);
-            }
-            sanitized.targetPlayers = requested;
-            this.state.maxPlayers = requested;
-            this.trimBotsToTarget(requested);
+          const nextExpansions = this.validateAndResolveExpansions(rawPayload.expansions);
+          const prevKey = [...this.state.settings.expansions].sort().join(",");
+          const nextKey = [...nextExpansions].sort().join(",");
+          sanitized.expansions = nextExpansions;
+          if (prevKey !== nextKey) {
+            GameSessionManager.getInstance().clearRoomCharacterShoe(this.state.roomId);
           }
-          if (typeof raw.autoFillBots === "boolean") {
-            sanitized.autoFillBots = raw.autoFillBots;
-          }
-
-          this.state.settings = { ...this.state.settings, ...sanitized };
-          this.persistLobbyState();
-          this.broadcastLobbyState();
         }
+        if (rawPayload.targetPlayers !== undefined) {
+          const requested = clampTargetPlayers(
+            rawPayload.targetPlayers,
+            this.state.minPlayers,
+            8
+          );
+          const humanCount = this.state.players.filter((p) => !p.isBot).length;
+          if (requested < humanCount) {
+            throw new Error(
+              `Cannot shrink table below ${humanCount} seated human players.`
+            );
+          }
+          sanitized.targetPlayers = requested;
+          this.state.maxPlayers = requested;
+          this.trimBotsToTarget(requested);
+        }
+        if (typeof rawPayload.autoFillBots === "boolean") {
+          sanitized.autoFillBots = rawPayload.autoFillBots;
+        }
+
+        this.state.settings = { ...this.state.settings, ...sanitized };
+        this.persistLobbyState();
+        this.broadcastLobbyState();
         return currentToken;
       }
 
       case "ADD_BOT": {
-        const requesterId = this.resolvePlayerId(ws, currentToken);
+        const requesterId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!requesterId) throw new Error("Session not authenticated.");
         if (!this.state.roomExists) throw new Error("No active room exists.");
         if (requesterId !== this.state.hostId) throw new Error("Only the Host can add bots.");
@@ -671,17 +676,22 @@ export class LobbyManager {
       }
 
       case "REMOVE_BOT": {
-        const requesterId = this.resolvePlayerId(ws, currentToken);
+        const requesterId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!requesterId) throw new Error("Session not authenticated.");
         if (!this.state.roomExists) throw new Error("No active room exists.");
-        if (requesterId !== this.state.hostId) throw new Error("Only the Host can remove bots.");
+        if (requesterId !== this.state.hostId) {
+          throw new Error("Only the Host can remove bots.");
+        }
         if (this.state.status !== "waiting") {
           throw new Error("Cannot remove bots while a match is in progress.");
         }
-        const targetId = typeof msg.payload?.playerId === "string" ? msg.payload.playerId : "";
+        const targetId =
+          typeof rawPayload.playerId === "string" ? rawPayload.playerId : "";
         let removeIdx = -1;
         if (targetId) {
-          removeIdx = this.state.players.findIndex((p) => p.id === targetId && Boolean(p.isBot));
+          removeIdx = this.state.players.findIndex(
+            (p) => p.id === targetId && Boolean(p.isBot)
+          );
         } else {
           for (let i = this.state.players.length - 1; i >= 0; i--) {
             if (this.state.players[i].isBot) {
@@ -701,10 +711,12 @@ export class LobbyManager {
       }
 
       case "FILL_BOTS": {
-        const requesterId = this.resolvePlayerId(ws, currentToken);
+        const requesterId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!requesterId) throw new Error("Session not authenticated.");
         if (!this.state.roomExists) throw new Error("No active room exists.");
-        if (requesterId !== this.state.hostId) throw new Error("Only the Host can fill bots.");
+        if (requesterId !== this.state.hostId) {
+          throw new Error("Only the Host can fill bots.");
+        }
         if (this.state.status !== "waiting") {
           throw new Error("Cannot add bots while a match is in progress.");
         }
@@ -715,7 +727,7 @@ export class LobbyManager {
       }
 
       case "KICK_PLAYER": {
-        const requesterId = this.resolvePlayerId(ws, currentToken);
+        const requesterId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!requesterId) {
           throw new Error("Session not authenticated.");
         }
@@ -726,7 +738,7 @@ export class LobbyManager {
           throw new Error("Cannot kick players during an active match.");
         }
 
-        const targetPlayerId = msg.payload?.playerId;
+        const targetPlayerId = rawPayload.playerId;
         if (!targetPlayerId || typeof targetPlayerId !== "string") {
           throw new Error("Target player ID is required.");
         }
@@ -751,7 +763,7 @@ export class LobbyManager {
             // Ignore DB error on kick
           }
 
-          this.removePlayerSockets(
+          this.sockets.removePlayerSockets(
             targetPlayerId,
             4003,
             "You were removed from the room by the Host.",
@@ -765,7 +777,7 @@ export class LobbyManager {
       }
 
       case "START_GAME": {
-        const playerId = this.resolvePlayerId(ws, currentToken);
+        const playerId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!playerId) {
           throw new Error("Session not authenticated. Please sign in again.");
         }
@@ -788,11 +800,17 @@ export class LobbyManager {
           throw new Error("All players must be Ready.");
         }
 
+        this.state.settings.expansions = ExpansionManifestRegistry.sanitizeRoomExpansions(
+          this.state.settings.expansions
+        );
+
         if (this.state.settings.autoFillBots) {
           this.fillBotsToTarget();
         }
 
-        const onlinePlayers = this.state.players.filter((p) => Boolean(p.isBot) || p.isOnline);
+        const onlinePlayers = this.state.players.filter(
+          (p) => Boolean(p.isBot) || p.isOnline
+        );
         if (onlinePlayers.length < this.state.minPlayers) {
           throw new Error(`Minimum ${this.state.minPlayers} players required to start.`);
         }
@@ -818,16 +836,18 @@ export class LobbyManager {
       case "RESET_LOBBY":
       case "RESET_ROOM":
       case "RETURN_TO_LOBBY": {
-        const requesterId = this.resolvePlayerId(ws, currentToken);
+        const requesterId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!requesterId) {
           throw new Error("Session not authenticated.");
         }
         if (!this.state.roomExists) {
+          this.state.expansionCatalog = getExpansionCatalog();
           this.send(ws, "LOBBY_STATE", this.state);
           return currentToken;
         }
         const activeEngine = GameSessionManager.getInstance().getSession(this.state.roomId);
         if (this.state.status === "waiting" && !activeEngine) {
+          this.state.expansionCatalog = getExpansionCatalog();
           this.send(ws, "LOBBY_STATE", this.state);
           return currentToken;
         }
@@ -851,7 +871,7 @@ export class LobbyManager {
 
       case "DELETE_MATCH":
       case "ABORT_MATCH": {
-        const requesterId = this.resolvePlayerId(ws, currentToken);
+        const requesterId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!requesterId) {
           throw new Error("Session not authenticated.");
         }
@@ -875,11 +895,12 @@ export class LobbyManager {
 
       case "DELETE_ROOM":
       case "CLOSE_ROOM": {
-        const requesterId = this.resolvePlayerId(ws, currentToken);
+        const requesterId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!requesterId) {
           throw new Error("Session not authenticated.");
         }
         if (!this.state.roomExists) {
+          this.state.expansionCatalog = getExpansionCatalog();
           this.send(ws, "LOBBY_STATE", this.state);
           return currentToken;
         }
@@ -892,7 +913,7 @@ export class LobbyManager {
         return currentToken;
       }
 
-      // In-game Action Commands
+      // In-game action commands
       case "GAME_COMMAND":
       case "SELECT_CHARACTERS":
       case "RESOLVE_TURN_START":
@@ -904,22 +925,27 @@ export class LobbyManager {
       case "END_TURN":
       case "USE_ACTIVE_SKILL":
       case "SELECT_STOLEN_CARD": {
-        const playerId = this.resolvePlayerId(ws, currentToken);
+        const playerId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!playerId) {
-          this.send(ws, "ERROR", { code: "UNAUTHENTICATED_SESSION", message: "Unauthenticated session." });
+          this.send(ws, "ERROR", {
+            code: "UNAUTHENTICATED_SESSION",
+            message: "Unauthenticated session.",
+          });
           return currentToken;
         }
 
-        const rawPayload =
-          msg.payload && typeof msg.payload === "object" ? msg.payload : {};
-        const command =
+        const command: PlayerCommand =
           msg.type === "GAME_COMMAND"
-            ? { ...rawPayload, playerId }
-            : {
-                ...rawPayload,
+            ? ({
+                ...(rawPayload as Partial<PlayerCommand>),
+                playerId,
+                type: (rawPayload.type ?? "PLAY_CARD") as PlayerCommand["type"],
+              } as PlayerCommand)
+            : ({
+                ...(rawPayload as Partial<PlayerCommand>),
                 playerId,
                 type: msg.type,
-              };
+              } as PlayerCommand);
 
         GameSessionManager.getInstance().handlePlayerCommand(
           playerId,
@@ -932,12 +958,13 @@ export class LobbyManager {
       }
 
       case "SYNC_LOBBY": {
-        if (!this.resolvePlayerId(ws, currentToken)) {
+        if (!this.sockets.resolvePlayerId(ws, currentToken)) {
           this.send(ws, "AUTH_REQUIRED", {
             reason: "Session expired or invalid. Please sign in again.",
           });
           return currentToken;
         }
+        this.state.expansionCatalog = getExpansionCatalog();
         this.send(ws, "LOBBY_STATE", this.state);
         return currentToken;
       }
@@ -952,44 +979,14 @@ export class LobbyManager {
     }
   }
 
-  private removePlayerSockets(
-    playerId: string,
-    closeCode: number,
-    reason: string,
-    notifyKicked: boolean
-  ): void {
-    this.clearDisconnectTimer(playerId);
-    const socketsToClose = this.collectPlayerSockets(playerId);
-
-    for (const [tok, pId] of Array.from(this.tokenToPlayerId.entries())) {
-      if (pId === playerId) {
-        this.connections.delete(tok);
-        this.tokenToPlayerId.delete(tok);
-      }
-    }
-
-    for (const targetWs of socketsToClose) {
-      if (notifyKicked) {
-        this.send(targetWs, "PLAYER_KICKED", {
-          playerId,
-          reason,
-        });
-      }
-      this.unbindSocket(targetWs);
-      if (targetWs.readyState === WebSocket.OPEN || targetWs.readyState === WebSocket.CONNECTING) {
-        try {
-          targetWs.close(closeCode, reason);
-        } catch {
-          targetWs.terminate();
-        }
-      }
-    }
-    this.playerSockets.delete(playerId);
-  }
-
   // Revoke and close all active player sockets
   public disconnectPlayerSockets(playerId: string, reason?: string): void {
-    this.removePlayerSockets(playerId, 4001, reason || "Session ended.", false);
+    this.sockets.removePlayerSockets(
+      playerId,
+      4001,
+      reason || "Session ended.",
+      false
+    );
 
     const player = this.state.players.find((p) => p.id === playerId);
     if (player) {
@@ -1011,62 +1008,55 @@ export class LobbyManager {
     }
   }
 
-  private addOrRestorePlayer(playerId: string, name: string) {
-    let player = this.state.players.find((p) => p.id === playerId);
-    if (player) {
-      player.isOnline = true;
-      player.name = name;
+  private addOrRestorePlayer(playerId: string, name: string): void {
+    const existing = this.state.players.find((p) => p.id === playerId);
+    if (existing) {
+      existing.isOnline = true;
+      existing.name = name;
       if (playerId === this.state.hostId) {
-        player.isHost = true;
-        player.isReady = true;
+        existing.isHost = true;
+        existing.isReady = true;
       }
-    } else {
-      const limit = this.getTargetPlayers();
-      this.state.maxPlayers = limit;
-      if (this.state.players.length >= limit) {
-        let replaceBotIdx = -1;
-        for (let i = this.state.players.length - 1; i >= 0; i--) {
-          if (this.state.players[i].isBot) {
-            replaceBotIdx = i;
-            break;
-          }
-        }
-        if (replaceBotIdx === -1) {
-          throw new Error(`Room is full (max ${limit} players).`);
-        }
-        this.state.players.splice(replaceBotIdx, 1);
-      }
-
-      const isHost = playerId === this.state.hostId;
-      player = {
-        id: playerId,
-        name,
-        seatIndex: this.state.players.length,
-        isHost,
-        isReady: isHost,
-        isOnline: true,
-      };
-      this.state.players.push(player);
-      this.reindexSeats();
-    }
-  }
-
-  private handleDisconnect(ws: WebSocket) {
-    const { playerId } = this.unbindSocket(ws);
-    if (!playerId) return;
-
-    // Keep player online while another active socket exists
-    if (this.hasOpenSocket(playerId)) {
       return;
     }
 
-    this.clearDisconnectTimer(playerId);
-    const timer = setTimeout(() => {
-      this.disconnectTimers.delete(playerId);
-      if (this.hasOpenSocket(playerId)) {
-        return;
+    const limit = this.getTargetPlayers();
+    this.state.maxPlayers = limit;
+    if (this.state.players.length >= limit) {
+      let replaceBotIdx = -1;
+      for (let i = this.state.players.length - 1; i >= 0; i--) {
+        if (this.state.players[i].isBot) {
+          replaceBotIdx = i;
+          break;
+        }
       }
+      if (replaceBotIdx === -1) {
+        throw new Error(`Room is full (max ${limit} players).`);
+      }
+      this.state.players.splice(replaceBotIdx, 1);
+    }
 
+    const isHost = playerId === this.state.hostId;
+    this.state.players.push({
+      id: playerId,
+      name,
+      seatIndex: this.state.players.length,
+      isHost,
+      isReady: isHost,
+      isOnline: true,
+    });
+    this.reindexSeats();
+  }
+
+  private handleDisconnect(ws: WebSocket): void {
+    const { playerId } = this.sockets.unbindSocket(ws);
+    if (!playerId) return;
+
+    if (this.sockets.hasOpenSocket(playerId)) {
+      return;
+    }
+
+    this.sockets.scheduleDisconnectTimer(playerId, 1000, () => {
       try {
         SessionRepository.getInstance().setPlayerOffline(playerId);
       } catch {
@@ -1078,7 +1068,6 @@ export class LobbyManager {
         player.isOnline = false;
         player.isReady = player.isHost;
 
-        // Preserve original host across disconnects
         try {
           this.persistLobbyState();
         } catch {
@@ -1086,16 +1075,13 @@ export class LobbyManager {
         }
         this.broadcastLobbyState();
 
-        // Sync active table state for disconnect indicator
         const gameManager = GameSessionManager.getInstance();
         const activeEngine = gameManager.getSession(this.state.roomId);
         if (activeEngine) {
           gameManager.broadcastGameSnapshot(this.state.roomId, activeEngine, this);
         }
       }
-    }, 1000);
-    timer.unref?.();
-    this.disconnectTimers.set(playerId, timer);
+    });
   }
 
   public isPlayerOnline(playerId: string): boolean {
@@ -1133,40 +1119,54 @@ export class LobbyManager {
       const row = repo.getRoomState(this.state.roomId);
       if (!row) return;
 
-      const parsed = JSON.parse(row.settings_json || "{}");
-      const meta = parsed._roomMeta;
-      const savedPlayers = Array.isArray(meta?.players) ? meta.players : [];
+      const parsed = JSON.parse(row.settings_json || "{}") as Record<string, unknown>;
+      const meta =
+        parsed._roomMeta && typeof parsed._roomMeta === "object"
+          ? (parsed._roomMeta as { roomName?: unknown; players?: unknown })
+          : undefined;
+      const savedPlayers = Array.isArray(meta?.players)
+        ? (meta.players as PersistedSeatRecord[])
+        : [];
       if (savedPlayers.length === 0 || !row.host_id) {
         repo.deleteRoomState(this.state.roomId);
         return;
       }
 
-      const targetPlayers = clampTargetPlayers(parsed.targetPlayers, this.state.minPlayers, 8);
+      const targetPlayers = clampTargetPlayers(
+        parsed.targetPlayers,
+        this.state.minPlayers,
+        8
+      );
       const autoFillBots =
         typeof parsed.autoFillBots === "boolean" ? parsed.autoFillBots : true;
+      const dualCharacterHpRule =
+        parsed.dualCharacterHpRule === "strict" ||
+        parsed.dualCharacterHpRule === "balanced" ||
+        parsed.dualCharacterHpRule === "juggernaut"
+          ? parsed.dualCharacterHpRule
+          : "strict";
 
       this.state.roomExists = true;
       this.state.hostId = row.host_id;
       this.state.maxPlayers = targetPlayers;
+      this.state.expansionCatalog = getExpansionCatalog();
       this.state.roomName =
         typeof meta?.roomName === "string" && meta.roomName.trim()
           ? meta.roomName.trim().slice(0, 32)
           : "Saloon Table #1";
       this.state.settings = {
         dualCharacterEnabled: Boolean(parsed.dualCharacterEnabled),
-        dualCharacterHpRule: ["strict", "balanced", "juggernaut"].includes(
-          parsed.dualCharacterHpRule
-        )
-          ? parsed.dualCharacterHpRule
-          : "strict",
+        dualCharacterHpRule,
         expansions: Array.isArray(parsed.expansions)
-          ? filterActiveExpansions(parsed.expansions.map((e: unknown) => String(e)))
-          : ["base", "dodge_city"],
+          ? ExpansionManifestRegistry.sanitizeRoomExpansions(
+              parsed.expansions.map((e: unknown) => String(e))
+            )
+          : ExpansionManifestRegistry.getDefaultRoomExpansions(),
         targetPlayers,
         autoFillBots,
       };
-      this.state.players = savedPlayers.map((p: any, idx: number) => {
-        const playerId = String(p.id);
+      this.state.players = savedPlayers.map((p, idx) => {
+        const playerId = String(p.id || "");
         const isBot = Boolean(p.isBot);
         const isHost = !isBot && (playerId === row.host_id || Boolean(p.isHost));
         const name = typeof p.name === "string" ? p.name : `Player_${idx + 1}`;
@@ -1178,7 +1178,7 @@ export class LobbyManager {
           isHost,
           ...(isBot ? { isBot: true } : {}),
           isReady: isBot ? true : isHost,
-          isOnline: isBot ? true : this.hasOpenSocket(playerId),
+          isOnline: isBot ? true : this.sockets.hasOpenSocket(playerId),
         };
       });
 
@@ -1203,62 +1203,36 @@ export class LobbyManager {
     }
   }
 
-  public broadcastLobbyState() {
-    this.broadcastMessage("LOBBY_STATE", this.state);
+  public broadcastLobbyState(): void {
+    this.state.expansionCatalog = getExpansionCatalog();
+    this.sockets.broadcastMessage("LOBBY_STATE", this.state);
   }
 
-  private sendSerialized(recipients: Iterable<WebSocket>, str: string): void {
-    for (const ws of recipients) {
-      if (ws.readyState === WebSocket.OPEN) {
-        try {
-          ws.send(str);
-        } catch {
-          // Ignore send failure on closing socket
-        }
-      }
-    }
+  public broadcastMessage(type: string, payload: unknown): void {
+    this.sockets.broadcastMessage(type, payload);
   }
 
-  public broadcastMessage(type: string, payload: any) {
-    const str = JSON.stringify({ type, payload });
-    const recipients = new Set<WebSocket>();
-    for (const set of this.playerSockets.values()) {
-      for (const ws of set) {
-        recipients.add(ws);
-      }
-    }
-    for (const ws of this.connections.values()) {
-      recipients.add(ws);
-    }
-    this.sendSerialized(recipients, str);
+  public sendToPlayer(playerId: string, type: string, payload: unknown): void {
+    this.sockets.sendToPlayer(playerId, type, payload);
   }
 
-  public sendToPlayer(playerId: string, type: string, payload: any): void {
-    const str = JSON.stringify({ type, payload });
-    this.sendSerialized(this.collectPlayerSockets(playerId), str);
-  }
-
-  // Send one serialized message to multiple players
-  public sendToPlayers(playerIds: Iterable<string>, type: string, payload: unknown): void {
-    const str = JSON.stringify({ type, payload });
-    const recipients = new Set<WebSocket>();
-    for (const playerId of playerIds) {
-      for (const ws of this.collectPlayerSockets(playerId)) {
-        recipients.add(ws);
-      }
-    }
-    this.sendSerialized(recipients, str);
+  public sendToPlayers(
+    playerIds: Iterable<string>,
+    type: string,
+    payload: unknown
+  ): void {
+    this.sockets.sendToPlayers(playerIds, type, payload);
   }
 
   public getConnectedPlayerIds(): string[] {
-    return Array.from(new Set(this.tokenToPlayerId.values()));
+    return this.sockets.getConnectedPlayerIds();
   }
 
   public getPlayerIdByToken(token: string): string | undefined {
-    return this.tokenToPlayerId.get(token);
+    return this.sockets.getPlayerIdByToken(token);
   }
 
-  private send(ws: WebSocket, type: any, payload: any) {
-    sendSocketJson(ws, String(type), payload);
+  private send(ws: WebSocket, type: string, payload: unknown): void {
+    sendSocketJson(ws, type, payload);
   }
 }

@@ -229,7 +229,7 @@ export function useLiveTableSession({
             const text = p.text;
             setState((prev) => ({
               ...prev,
-              combatLog: [text, ...prev.combatLog],
+              combatLog: [text, ...prev.combatLog].slice(0, 100),
             }));
           }
           return;

@@ -1,7 +1,17 @@
 import React from "react";
-import type { CardTacticalTag } from "../../types/game";
+import type { CardTacticalTag, EquipmentSlotKey } from "../../types/game";
+import { EquipmentSlotIcon } from "../../components/ui/icons/Icons";
 import { useI18n } from "../useI18n";
 import "./CardTooltipContent.scss";
+
+const TACTICAL_SLOT_MAP: Partial<Record<CardTacticalTag, EquipmentSlotKey>> = {
+  slot_1: "weapon",
+  slot_2: "barrel",
+  slot_3: "horseDef",
+  slot_4: "horseOff",
+  slot_5: "hideout",
+  slot_6: "binocular",
+};
 
 interface CardTooltipContentProps {
   tacticalTag?: CardTacticalTag;
@@ -29,14 +39,24 @@ export const CardTooltipContent: React.FC<CardTooltipContentProps> = ({
   const { bilingualCards, locale, t, tSuitSymbol, tSuitName } = useI18n();
   const suitSym = tSuitSymbol(suit);
   const suitName = tSuitName(suit);
+  const equipSlotKey = tacticalTag ? TACTICAL_SLOT_MAP[tacticalTag] : undefined;
 
   return (
     <div className="wg-card-tooltip">
       {(tacticalTag || typeLabel || range !== undefined || (rank && suitSym)) && (
         <div className="wg-card-tooltip__badges">
           {tacticalTag && (
-            <span className={`wg-card-tooltip__tag wg-card-tooltip__tag--${tacticalTag}`}>
-              {t(`popover.tag.${tacticalTag}`)}
+            <span
+              className={`wg-card-tooltip__tag wg-card-tooltip__tag--${tacticalTag}${
+                equipSlotKey ? " wg-card-tooltip__tag--icon" : ""
+              }`}
+              aria-label={equipSlotKey ? t(`popover.tag.${tacticalTag}`) : undefined}
+            >
+              {equipSlotKey ? (
+                <EquipmentSlotIcon slotKey={equipSlotKey} active={true} size={14} />
+              ) : (
+                t(`popover.tag.${tacticalTag}`)
+              )}
             </span>
           )}
           {typeLabel && <span className="wg-card-tooltip__badge">{typeLabel}</span>}

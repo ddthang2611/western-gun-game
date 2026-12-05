@@ -607,9 +607,7 @@ export class EventEngine {
       for (const player of ordered) {
         if (hasBlueCardInPlay(player)) {
           state.pendingReactions.push({
-            id: `react_daltons_${player.id}_${Date.now()}_${Math.random()
-              .toString(36)
-              .slice(2, 8)}`,
+            id: `react_daltons_${player.id}_${crypto.randomUUID()}`,
             type: "EVENT_DALTONS_DISCARD",
             sourcePlayerId: state.sheriffId || "SYSTEM",
             targetPlayerId: player.id,

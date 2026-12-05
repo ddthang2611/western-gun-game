@@ -1,5 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ExpansionOptionInfo } from "../../../types/game";
+import {
+  BASE_EXPANSION_INFO,
+  getDefaultSelectedExpansions,
+  isExpansionHostToggleable,
+  resolveExpansionCatalog,
+} from "../../../constants/expansions";
 import { useI18n } from "../../../i18n";
 
 export interface CreateRoomPayload {
@@ -23,27 +29,32 @@ export const CreateRoomCard: React.FC<CreateRoomCardProps> = ({
   onCreateRoom,
 }) => {
   const { t } = useI18n();
+  const catalog = useMemo(
+    () => resolveExpansionCatalog(expansionOptions),
+    [expansionOptions]
+  );
   const [roomName, setRoomName] = useState("Saloon Table #1");
   const [targetPlayers, setTargetPlayers] = useState<number>(5);
   const [selectedExpansions, setSelectedExpansions] = useState<string[]>(() =>
-    expansionOptions.filter((e) => e.active).map((e) => e.id)
+    getDefaultSelectedExpansions(expansionOptions)
   );
   const userToggledExpansionsRef = useRef(false);
   const [autoFillBots, setAutoFillBots] = useState<boolean>(true);
 
   useEffect(() => {
-    if (userToggledExpansionsRef.current || expansionOptions.length === 0) return;
-    setSelectedExpansions(expansionOptions.filter((e) => e.active).map((e) => e.id));
+    if (userToggledExpansionsRef.current) return;
+    setSelectedExpansions(getDefaultSelectedExpansions(expansionOptions));
   }, [expansionOptions]);
 
-  const handleToggleExpansion = (expId: string, checked: boolean) => {
+  const handleToggleExpansion = (exp: ExpansionOptionInfo, checked: boolean) => {
+    if (!isExpansionHostToggleable(exp)) return;
     userToggledExpansionsRef.current = true;
     setSelectedExpansions((prev) => {
       const next = new Set(prev);
       if (checked) {
-        next.add(expId);
+        next.add(exp.id);
       } else {
-        next.delete(expId);
+        next.delete(exp.id);
       }
       return Array.from(next);
     });
@@ -51,7 +62,11 @@ export const CreateRoomCard: React.FC<CreateRoomCardProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanExpansions = Array.from(new Set(["base", ...selectedExpansions]));
+    const allowedIds = new Set(
+      catalog.filter((exp) => isExpansionHostToggleable(exp)).map((exp) => exp.id)
+    );
+    const enabledToggleables = selectedExpansions.filter((id) => allowedIds.has(id));
+    const cleanExpansions = Array.from(new Set(["base", ...enabledToggleables]));
     onCreateRoom({
       roomName: roomName.trim() || "Saloon Table #1",
       targetPlayers,
@@ -99,24 +114,58 @@ export const CreateRoomCard: React.FC<CreateRoomCardProps> = ({
         </div>
 
         <div className="lobby-screen__form-group">
-          <span className="lobby-screen__label">{t("lobby.expansions")}</span>
+          <div className="lobby-screen__label-row">
+            <span className="lobby-screen__label">{t("lobby.expansions")}</span>
+            <span className="lobby-screen__permission-note">
+              {t("lobby.expansionHostControl")}
+            </span>
+          </div>
           <div className="lobby-screen__expansions-list">
-            {expansionOptions.map((exp) => {
-              const isChecked = exp.active && selectedExpansions.includes(exp.id);
+            <label className="lobby-screen__expansion-row lobby-screen__checkbox-row lobby-screen__checkbox-row--disabled">
+              <span className="lobby-screen__expansion-left">
+                <input type="checkbox" checked={true} disabled={true} readOnly />
+                <span>{BASE_EXPANSION_INFO.label}</span>
+              </span>
+              <span className="lobby-screen__expansion-badge lobby-screen__expansion-badge--core">
+                {t("lobby.expansionCoreBadge")}
+              </span>
+            </label>
+
+            {catalog.map((exp) => {
+              const canToggle = isExpansionHostToggleable(exp);
+              const isChecked = canToggle && selectedExpansions.includes(exp.id);
+              const badgeKey = !exp.active
+                ? "lobby.expansionLockedBadge"
+                : isChecked
+                ? "lobby.expansionEnabledBadge"
+                : "lobby.expansionOffBadge";
+              const badgeModifier = !exp.active
+                ? "locked"
+                : isChecked
+                ? "active"
+                : "off";
+
               return (
                 <label
                   key={exp.id}
-                  className={`lobby-screen__checkbox-row${
-                    !exp.active ? " lobby-screen__checkbox-row--disabled" : ""
+                  className={`lobby-screen__expansion-row lobby-screen__checkbox-row${
+                    !canToggle ? " lobby-screen__checkbox-row--disabled" : ""
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    disabled={!exp.active}
-                    onChange={(e) => handleToggleExpansion(exp.id, e.target.checked)}
-                  />
-                  <span>{exp.label}</span>
+                  <span className="lobby-screen__expansion-left">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      disabled={!canToggle}
+                      onChange={(e) => handleToggleExpansion(exp, e.target.checked)}
+                    />
+                    <span>{exp.label}</span>
+                  </span>
+                  <span
+                    className={`lobby-screen__expansion-badge lobby-screen__expansion-badge--${badgeModifier}`}
+                  >
+                    {t(badgeKey)}
+                  </span>
                 </label>
               );
             })}

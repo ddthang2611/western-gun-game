@@ -1,4 +1,5 @@
-import { EngineCard, Suit } from "../types/cards";
+import { EngineCard, EngineEventCard, Suit } from "../types/cards";
+import { DomainEvent } from "../types/actions";
 import { EnginePlayer, SimulationState } from "../types/state";
 import { CardRegistry } from "../cards/card_registry";
 
@@ -16,6 +17,7 @@ export interface DrawContext {
 }
 
 export interface EventRuleHandler {
+  pack?: string;
   suppressesSkills?: boolean;
   negatesEquipment?: boolean;
   disablesBeerRescue?: boolean;
@@ -23,6 +25,13 @@ export interface EventRuleHandler {
   canPlayCard?(state: SimulationState, player: EnginePlayer, card: EngineCard): string | null;
   modifyBangLimit?(state: SimulationState, player: EnginePlayer, baseLimit: number): number;
   modifySuit?(state: SimulationState, card: EngineCard): Suit | null;
+  onRevealEntry?(state: SimulationState, eventCard: EngineEventCard, events: DomainEvent[]): void;
+  onTurnEnd?(state: SimulationState, player: EnginePlayer, events: DomainEvent[]): void;
+}
+
+export interface ExpansionEventPackDefinition {
+  packId: string;
+  rules: Record<string, EventRuleHandler>;
 }
 
 const EVENT_RULES: Record<string, EventRuleHandler> = {
@@ -113,6 +122,18 @@ const EVENT_RULES: Record<string, EventRuleHandler> = {
 };
 
 export class EventRuleRegistry {
+  // Register single event rule handler
+  public static registerRule(effectCode: string, handler: EventRuleHandler): void {
+    EVENT_RULES[effectCode] = handler;
+  }
+
+  // Register expansion event pack handlers
+  public static registerPack(pack: ExpansionEventPackDefinition): void {
+    for (const [code, handler] of Object.entries(pack.rules)) {
+      EVENT_RULES[code] = { ...handler, pack: pack.packId };
+    }
+  }
+
   // Lookup handler by effect code
   public static getRule(effectCode?: string | null): EventRuleHandler | undefined {
     return effectCode ? EVENT_RULES[effectCode] : undefined;

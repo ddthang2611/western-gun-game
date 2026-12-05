@@ -18,6 +18,15 @@
   &__card {
     width: 100%;
     max-width: 460px;
+
+    @media (min-width: 2100px) {
+      max-width: 520px;
+    }
+
+    @media (max-width: 640px) {
+      padding: 20px 16px;
+      gap: 14px;
+    }
     background-color: rgba(34, 24, 18, 0.91);
     backdrop-filter: blur(8px);
     border: 2px solid $western-border-gold;
@@ -191,10 +200,11 @@
   }
 
   &__toggle-btn {
-    flex-shrink: 0;
-    min-width: 58px;
+    width: 76px;
+    flex: 0 0 76px;
     text-align: center;
-    padding: 0 10px;
+    box-sizing: border-box;
+    padding: 0 8px;
     border: 1px solid $western-border-wood;
     border-radius: 4px;
     background-color: $western-bg-panel;

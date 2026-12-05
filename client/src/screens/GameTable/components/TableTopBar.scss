@@ -46,27 +46,47 @@
     background-color: $western-bg-table;
     border: 1px solid $western-border-subtle;
     border-radius: 4px;
-    padding: 3px 10px;
+    padding: 4px 10px;
     font-size: 12.5px;
     color: $western-text-muted;
     white-space: nowrap;
     flex-shrink: 0;
-    min-width: 82px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     text-align: center;
     box-sizing: border-box;
 
+    &--room {
+      width: 148px;
+      flex: 0 0 148px;
+    }
+
+    &--host {
+      width: 136px;
+      flex: 0 0 136px;
+    }
+
+    &--round {
+      width: 96px;
+      flex: 0 0 96px;
+    }
+
     &--phase {
-      min-width: 128px;
+      width: 150px;
+      flex: 0 0 150px;
     }
 
     &--event {
       border-color: $western-border-gold;
       color: $western-text-gold;
       cursor: help;
-      width: 196px;
-      max-width: 196px;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      width: 210px;
+      flex: 0 0 210px;
+    }
+
+    &--turn {
+      width: 170px;
+      flex: 0 0 170px;
     }
   }
 
@@ -88,18 +108,91 @@
     white-space: nowrap;
 
     .game-table__btn {
-      min-width: 96px;
+      width: 124px;
+      flex: 0 0 124px;
+      height: 34px;
+      padding: 0 10px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       text-align: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       box-sizing: border-box;
     }
   }
 
-  @media (max-height: 820px) and (min-width: 1025px) {
+  @media (min-width: 2100px) and (min-height: 1100px) {
     &__header {
-      padding: 5px 16px;
+      padding: 10px 24px;
+    }
+
+    &__brand {
+      font-size: 20px;
+    }
+
+    &__meta-tag {
+      font-size: 13.5px;
+      padding: 4px 12px;
+    }
+  }
+
+  @media (max-height: 860px) and (min-width: 1025px) {
+    &__header {
+      padding: 5px 14px;
+    }
+
+    &__brand {
+      font-size: 15px;
+    }
+
+    &__meta-tag {
+      padding: 2px 8px;
+      font-size: 11.5px;
+    }
+  }
+
+  @media (max-width: 1024px) {
+    &__header {
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+    }
+
+    &__brand-group {
+      flex: 1 1 auto;
+      gap: 6px;
+    }
+
+    &__brand {
+      font-size: 15px;
+      letter-spacing: 1.2px;
+    }
+
+    &__meta-tag {
+      min-width: 0;
+      padding: 2px 7px;
+      font-size: 11.5px;
+
+      &--phase {
+        min-width: 0;
+      }
+
+      &--event {
+        width: auto;
+        max-width: 150px;
+      }
+    }
+
+    &__header-actions {
+      gap: 6px;
+
+      .game-table__btn {
+        min-width: 72px;
+        padding: 4px 8px;
+        font-size: 11.5px;
+      }
     }
   }
 }

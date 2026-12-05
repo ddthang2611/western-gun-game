@@ -1,5 +1,10 @@
-import React from "react";
+import React, { useMemo } from "react";
 import type { ExpansionOptionInfo, GameSettings } from "../../../types/game";
+import {
+  BASE_EXPANSION_INFO,
+  isExpansionHostToggleable,
+  resolveExpansionCatalog,
+} from "../../../constants/expansions";
 import { useI18n } from "../../../i18n";
 import { LobbyInviteLinks } from "./LobbyInviteLinks";
 
@@ -35,9 +40,19 @@ export const LobbySettingsPanel: React.FC<LobbySettingsPanelProps> = ({
   onCopyUrl,
 }) => {
   const { t } = useI18n();
+  const catalog = useMemo(
+    () => resolveExpansionCatalog(expansionOptions),
+    [expansionOptions]
+  );
   const targetPlayers = settings.targetPlayers || 5;
   const autoFillBots = settings.autoFillBots ?? true;
   const canEditSettings = isHost && status === "waiting";
+  const permissionLabel =
+    status === "in_game"
+      ? t("lobby.expansionLockedInMatch")
+      : isHost
+      ? t("lobby.expansionHostControl")
+      : t("lobby.expansionHostOnly");
 
   return (
     <div className="lobby-screen__panel">
@@ -84,25 +99,62 @@ export const LobbySettingsPanel: React.FC<LobbySettingsPanelProps> = ({
         </div>
 
         <div className="lobby-screen__form-group">
-          <span className="lobby-screen__label">{t("lobby.expansions")}</span>
+          <div className="lobby-screen__label-row">
+            <span className="lobby-screen__label">{t("lobby.expansions")}</span>
+            <span className="lobby-screen__permission-note">{permissionLabel}</span>
+          </div>
           <div className="lobby-screen__expansions-list">
-            {expansionOptions.map((exp) => {
-              const isChecked = exp.active && (settings.expansions || []).includes(exp.id);
-              const isDisabled = !canEditSettings || !exp.active;
+            <label className="lobby-screen__expansion-row lobby-screen__checkbox-row lobby-screen__checkbox-row--disabled">
+              <span className="lobby-screen__expansion-left">
+                <input type="checkbox" checked={true} disabled={true} readOnly />
+                <span>{BASE_EXPANSION_INFO.label}</span>
+              </span>
+              <span className="lobby-screen__expansion-badge lobby-screen__expansion-badge--core">
+                {t("lobby.expansionCoreBadge")}
+              </span>
+            </label>
+
+            {catalog.map((exp) => {
+              const hostCanTogglePack = isExpansionHostToggleable(exp);
+              const isChecked =
+                exp.active && (settings.expansions || []).includes(exp.id);
+              const isDisabled = !canEditSettings || !hostCanTogglePack;
+              const badgeKey = !exp.active
+                ? "lobby.expansionLockedBadge"
+                : isChecked
+                ? "lobby.expansionEnabledBadge"
+                : "lobby.expansionOffBadge";
+              const badgeModifier = !exp.active
+                ? "locked"
+                : isChecked
+                ? "active"
+                : "off";
+
               return (
                 <label
                   key={exp.id}
-                  className={`lobby-screen__checkbox-row${
+                  className={`lobby-screen__expansion-row lobby-screen__checkbox-row${
                     isDisabled ? " lobby-screen__checkbox-row--disabled" : ""
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    disabled={isDisabled}
-                    onChange={(e) => onToggleExpansion(exp.id, e.target.checked)}
-                  />
-                  <span>{exp.label}</span>
+                  <span className="lobby-screen__expansion-left">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      disabled={isDisabled}
+                      onChange={(e) => {
+                        if (!isDisabled) {
+                          onToggleExpansion(exp.id, e.target.checked);
+                        }
+                      }}
+                    />
+                    <span>{exp.label}</span>
+                  </span>
+                  <span
+                    className={`lobby-screen__expansion-badge lobby-screen__expansion-badge--${badgeModifier}`}
+                  >
+                    {t(badgeKey)}
+                  </span>
                 </label>
               );
             })}

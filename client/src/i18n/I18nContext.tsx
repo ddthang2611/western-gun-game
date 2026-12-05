@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { I18nContext, type I18nContextValue } from "./context";
-import { formatStructuredLog } from "./logFormatter";
+import {
+  formatStructuredLog,
+  formatStructuredLogSegments,
+} from "./logFormatter";
 import {
   translateCard,
   translateCharacter,
@@ -101,6 +104,8 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tOutcome: (outcome) => translateOutcome(locale, outcome),
       tError: (err) => translateErrorMessage(locale, err),
       tLog: (entry) => formatStructuredLog(entry, locale),
+      tLogSegments: (entry, playerNames) =>
+        formatStructuredLogSegments(entry, locale, playerNames),
     }),
     [locale, setLocale, toggleLocale, bilingualCards, setBilingualCards]
   );

@@ -27,22 +27,22 @@ export interface UseTableActionsParams {
   phase3DiscardIds: string[];
   skillMode: SkillModeType;
   skillDiscardIds: string[];
-  sendLiveCommand: (type: string, payload?: Record<string, unknown>) => boolean;
-  confirmMockSkill: (
+  sendLiveCommand?: (type: string, payload?: Record<string, unknown>) => boolean;
+  confirmMockSkill?: (
     skillMode: SkillModeType,
     skillDiscardIds: string[],
     selectedTargetId: string | null
   ) => boolean;
-  playMockGreenCard: (
+  playMockGreenCard?: (
     selectedGreenCard: GreenCard,
     selectedTargetId: string | null
   ) => void;
-  playMockHandCard: (
+  playMockHandCard?: (
     selectedCard: Card,
     discardCostIds: string[],
     selectedTargetId: string | null
   ) => boolean;
-  endMockTurn: () => void;
+  endMockTurn?: () => void;
   handleCancelSelection: () => void;
   clearSkillState: (clearTarget?: boolean, clearHandCard?: boolean) => void;
   setCardPickerConfig: (cfg: CardPickerConfig) => void;
@@ -54,6 +54,9 @@ export interface UseTableActionsParams {
   ) => void;
   showError: (message: string) => void;
 }
+
+const NOOP_FALSE = () => false;
+const NOOP_VOID = () => undefined;
 
 // Coordinate play, skill, and turn commands
 export function useTableActions({
@@ -67,11 +70,11 @@ export function useTableActions({
   phase3DiscardIds,
   skillMode,
   skillDiscardIds,
-  sendLiveCommand,
-  confirmMockSkill,
-  playMockGreenCard,
-  playMockHandCard,
-  endMockTurn,
+  sendLiveCommand = NOOP_FALSE,
+  confirmMockSkill = NOOP_FALSE,
+  playMockGreenCard = NOOP_VOID,
+  playMockHandCard = NOOP_FALSE,
+  endMockTurn = NOOP_VOID,
   handleCancelSelection,
   clearSkillState,
   setCardPickerConfig,

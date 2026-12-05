@@ -4,7 +4,12 @@ import type {
   translateCharacter,
   translateEvent,
 } from "./resolvers";
-import type { Locale, StructuredLogEntry, TranslationParams } from "./types";
+import type {
+  Locale,
+  LogTextSegment,
+  StructuredLogEntry,
+  TranslationParams,
+} from "./types";
 
 export interface I18nContextValue {
   locale: Locale;
@@ -35,6 +40,7 @@ export interface I18nContextValue {
   tOutcome: (outcome?: string) => string;
   tError: (error?: { code?: string; message?: string; params?: TranslationParams } | string) => string;
   tLog: (entry: StructuredLogEntry) => string;
+  tLogSegments: (entry: StructuredLogEntry, playerNames?: string[]) => LogTextSegment[];
 }
 
 export const I18nContext = createContext<I18nContextValue | null>(null);
