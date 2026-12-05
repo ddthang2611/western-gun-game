@@ -13,40 +13,111 @@ export interface FlyingCardItem {
   endScale?: number;
   fadeOutAtEnd?: boolean;
   targetOffsetX?: number;
+  arenaQueueIndex?: number;
+  arenaQueueTotal?: number;
 }
 
 interface FlightNodeProps {
   item: FlyingCardItem;
 }
 
-const getElementCenter = (selector: string): { x: number; y: number } | null => {
+const resolveArenaTailCenter = (
+  item?: FlyingCardItem
+): { x: number; y: number } | null => {
+  const chainEl = document.querySelector<HTMLElement>(".inflight-chain");
+  if (!chainEl) return null;
+  const chainRect = chainEl.getBoundingClientRect();
+  if (chainRect.width === 0 && chainRect.height === 0) return null;
+
+  const slots = document.querySelectorAll<HTMLElement>(
+    ".inflight-chain__fan .inflight-chain__card-slot"
+  );
+  const firstRect = slots[0]?.getBoundingClientRect();
+  const sampleCardW =
+    firstRect && firstRect.width > 0
+      ? firstRect.width
+      : window.innerWidth <= 640
+      ? 88
+      : window.innerWidth >= 2100 && window.innerHeight >= 1100
+      ? 136
+      : Math.min(128, Math.max(106, window.innerWidth * 0.076));
+  const lastSlotRect =
+    slots.length > 0 ? slots[slots.length - 1].getBoundingClientRect() : undefined;
+  const centerY =
+    lastSlotRect && lastSlotRect.height > 0
+      ? lastSlotRect.top + lastSlotRect.height / 2
+      : firstRect && firstRect.height > 0
+      ? firstRect.top + firstRect.height / 2
+      : chainRect.top + chainRect.height / 2;
+
+  const total =
+    item?.arenaQueueTotal !== undefined && item.arenaQueueTotal > 0
+      ? Math.max(1, item.arenaQueueTotal)
+      : Math.max(1, slots.length + 1);
+  const idx =
+    item?.arenaQueueIndex !== undefined
+      ? Math.min(total - 1, Math.max(0, item.arenaQueueIndex))
+      : slots.length;
+
+  const maxOverlap = total > 8 ? 84 : 62;
+  const overlap =
+    total > 1
+      ? Math.min(
+          maxOverlap,
+          Math.floor((maxOverlap * (total - 1)) / Math.max(total, 2))
+        )
+      : 0;
+  const formulaStepX = Math.max(36, sampleCardW - overlap);
+
+  const prevSlotRect =
+    slots.length >= 2 ? slots[slots.length - 2].getBoundingClientRect() : undefined;
+  const domStepX =
+    lastSlotRect &&
+    prevSlotRect &&
+    lastSlotRect.width > 0 &&
+    prevSlotRect.width > 0
+      ? lastSlotRect.left + lastSlotRect.width / 2 - (prevSlotRect.left + prevSlotRect.width / 2)
+      : 0;
+  const stepX = domStepX > 0 ? domStepX : formulaStepX;
+
+  let rawX: number;
+  if (slots.length > 0 && lastSlotRect && lastSlotRect.width > 0) {
+    if (idx < slots.length) {
+      const targetRect = slots[idx].getBoundingClientRect();
+      if (targetRect.width > 0 && targetRect.height > 0) {
+        return {
+          x: targetRect.left + targetRect.width / 2,
+          y: targetRect.top + targetRect.height / 2,
+        };
+      }
+    }
+    const lastCenterX = lastSlotRect.left + lastSlotRect.width / 2;
+    const offsetSlots = Math.max(1, idx - (slots.length - 1));
+    rawX = lastCenterX + offsetSlots * stepX;
+  } else {
+    const arenaCenterX = chainRect.left + chainRect.width / 2;
+    rawX = arenaCenterX + (idx - (total - 1) / 2) * formulaStepX;
+  }
+
+  const clampedX = Math.max(
+    chainRect.left + sampleCardW * 0.48,
+    Math.min(rawX, chainRect.right - sampleCardW * 0.48)
+  );
+  return { x: clampedX, y: centerY };
+};
+
+const getElementCenter = (
+  selector: string,
+  item?: FlyingCardItem
+): { x: number; y: number } | null => {
   const candidates = selector
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   for (const sel of candidates) {
     if (sel.includes("card-arena-tail")) {
-      const slots = document.querySelectorAll<HTMLElement>(
-        ".inflight-chain__fan .inflight-chain__card-slot"
-      );
-      if (slots.length > 0) {
-        const lastSlot = slots[slots.length - 1];
-        const lastRect = lastSlot.getBoundingClientRect();
-        if (lastRect.width > 0 && lastRect.height > 0) {
-          const stepX = Math.max(34, lastRect.width * 0.42);
-          const chainBox = document
-            .querySelector<HTMLElement>(".inflight-chain")
-            ?.getBoundingClientRect();
-          const rawX = lastRect.left + lastRect.width / 2 + stepX;
-          const clampedX = chainBox
-            ? Math.min(rawX, chainBox.right - lastRect.width * 0.5)
-            : rawX;
-          return {
-            x: clampedX,
-            y: lastRect.top + lastRect.height / 2,
-          };
-        }
-      }
+      const tailPt = resolveArenaTailCenter(item);
+      if (tailPt) return tailPt;
       continue;
     }
 
@@ -70,7 +141,7 @@ const FlightNode: React.FC<FlightNodeProps> = ({ item }) => {
     if (!el) return;
 
     const from = getElementCenter(item.fromSelector);
-    const to = getElementCenter(item.toSelector);
+    const to = getElementCenter(item.toSelector, item);
     if (!from || !to) {
       el.style.opacity = "0";
       return;

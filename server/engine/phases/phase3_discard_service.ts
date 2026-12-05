@@ -186,11 +186,16 @@ export class Phase3DiscardService {
       }
     }
 
+    const payloadDiscardIds =
+      "payload" in commandOrPlayer &&
+      Array.isArray(commandOrPlayer.payload?.discardCardIds)
+        ? commandOrPlayer.payload.discardCardIds
+        : undefined;
     const batchDiscardIds =
       "discardCardIds" in commandOrPlayer &&
       Array.isArray(commandOrPlayer.discardCardIds)
         ? commandOrPlayer.discardCardIds
-        : undefined;
+        : payloadDiscardIds;
 
     if (!player.isGhost) {
       const handLimit = SkillHooks.getPhase3HandLimit(player, state);

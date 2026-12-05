@@ -125,17 +125,17 @@ export function buildTableState(
       handCount: p.handCount,
       handCards: p.handCards?.map((c) => mapClientCard(c)),
       equipments: mapClientEquipments(p.equipments),
-      greenCards: (p.greenCards || []).map((g: any) => ({
+      greenCards: (p.greenCards || []).map((g) => ({
         ...g,
         card: mapClientCard(g.card),
       })),
-      judgements: (p.judgements || []).map((j: any) => ({
+      judgements: (p.judgements || []).map((j) => ({
         id: j.id,
         type: j.type,
         card: j.card ? mapClientCard(j.card) : undefined,
       })),
-      hasJail: (p.judgements || []).some((j: any) => j.type === "JAIL"),
-      hasDynamite: (p.judgements || []).some((j: any) => j.type === "DYNAMITE"),
+      hasJail: (p.judgements || []).some((j) => j.type === "JAIL"),
+      hasDynamite: (p.judgements || []).some((j) => j.type === "DYNAMITE"),
       distanceFromMe: dist === Infinity ? 99 : dist,
       isInRange,
     };
@@ -349,15 +349,13 @@ export function buildTableState(
     myForcedPlayCardId: myPlayer?.forcedPlayCardId ?? null,
     myHand: (snapshot.myState?.handCards || []).map((c) => mapClientCard(c)),
     myEquipments: mapClientEquipments(myPlayer?.equipments),
-    myGreenCards: (myPlayer?.greenCards || []).map((g: any) => ({
+    myGreenCards: (myPlayer?.greenCards || []).map((g) => ({
       ...g,
       card: mapClientCard(g.card),
     })),
     myJudgements: {
-      hasJail: (myPlayer?.judgements || []).some((j: any) => j.type === "JAIL"),
-      hasDynamite: (myPlayer?.judgements || []).some(
-        (j: any) => j.type === "DYNAMITE"
-      ),
+      hasJail: (myPlayer?.judgements || []).some((j) => j.type === "JAIL"),
+      hasDynamite: (myPlayer?.judgements || []).some((j) => j.type === "DYNAMITE"),
     },
     myPendingReaction: mappedMyPending,
     pendingReactions: mappedPendingReactions,

@@ -103,6 +103,8 @@ export function useTableAnimations(
         endScale: options?.endScale,
         fadeOutAtEnd: options?.fadeOutAtEnd,
         targetOffsetX: options?.targetOffsetX,
+        arenaQueueIndex: options?.arenaQueueIndex,
+        arenaQueueTotal: options?.arenaQueueTotal,
       };
       setFlyingCards((prev) => [...prev, flight]);
       scheduleTimeout(() => {
@@ -342,6 +344,8 @@ export function useTableAnimations(
           entry.originZone === "EQUIPMENT" ||
           entry.originZone === "GREEN" ||
           entry.originZone === "JUDGEMENT";
+        const arenaQueueIndex = nextEntries.findIndex((e) => e.id === entry.id);
+        const arenaQueueTotal = nextEntries.length;
 
         scheduleTimeout(() => {
           enqueueFlight(fromAnchor, ARENA_END_ANCHOR, {
@@ -352,7 +356,8 @@ export function useTableAnimations(
             startScale: isSmallOrigin ? 0.55 : 0.9,
             endScale: 1,
             fadeOutAtEnd: false,
-            targetOffsetX: idx * 34,
+            arenaQueueIndex: arenaQueueIndex >= 0 ? arenaQueueIndex : idx,
+            arenaQueueTotal,
           });
         }, launchDelay);
 
