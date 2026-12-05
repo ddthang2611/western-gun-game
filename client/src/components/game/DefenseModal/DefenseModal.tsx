@@ -1,5 +1,12 @@
 import React, { useState } from "react";
-import type { Card, Character, GreenCard, PendingReactionInfo } from "../../../types/game";
+import type {
+  Card,
+  CardRuleCatalog,
+  Character,
+  GreenCard,
+  PendingReactionInfo,
+  PlayerCapabilitySummary,
+} from "../../../types/game";
 import { useI18n } from "../../../i18n";
 import { Modal } from "../../ui/Modal/Modal";
 import { Panel } from "../../ui/Panel/Panel";
@@ -21,6 +28,8 @@ export interface DefenseModalProps {
   myGreenCards?: GreenCard[];
   myBlueCardsInPlay?: BlueCardInPlayItem[];
   myHp?: number;
+  cardRulesCatalog?: CardRuleCatalog;
+  myCapabilities?: PlayerCapabilitySummary;
   disabled?: boolean;
   onDrawCheck?: (source: "BARREL" | "JOURDONNAIS") => void;
   onBarrelCheck?: () => void;
@@ -34,25 +43,41 @@ export interface DefenseModalProps {
 
 const GREEN_MISSED_NAMES = new Set(["SOMBRERO", "IRON PLATE", "TEN GALLON HAT", "BIBLE"]);
 
+function isGreenMissedCard(cardName: string, catalog?: CardRuleCatalog): boolean {
+  const meta = catalog?.[cardName.trim().toUpperCase()];
+  if (meta) {
+    return meta.zone === "EQUIP_GREEN" && meta.greenKind === "DEFENSE";
+  }
+  return GREEN_MISSED_NAMES.has(cardName);
+}
+
 function isCardEligible(
   card: Card,
   requiredCard: PendingReactionInfo["requiredCard"],
-  heroes: Character[]
+  heroes: Character[],
+  myCapabilities?: PlayerCapabilitySummary
 ): boolean {
-  const hasElena = heroes.some((h) => h.name === "Elena Fuente");
-  const hasCalamity = heroes.some((h) => h.name === "Calamity Janet");
+  const canAnyAsMissed = myCapabilities
+    ? myCapabilities.canPlayAnyHandAsMissed
+    : heroes.some((h) => h.name === "Elena Fuente");
+  const canBangAsMissed = myCapabilities
+    ? myCapabilities.canPlayBangAsMissed
+    : heroes.some((h) => h.name === "Calamity Janet");
+  const canMissedAsBang = myCapabilities
+    ? myCapabilities.canPlayMissedAsBang
+    : heroes.some((h) => h.name === "Calamity Janet");
 
   if (requiredCard === "ANY_HAND") return true;
   if (requiredCard === "MISSED") {
     return (
       card.name === "MISSED!" ||
       card.name === "DODGE" ||
-      hasElena ||
-      (hasCalamity && card.name === "BANG!")
+      canAnyAsMissed ||
+      (canBangAsMissed && card.name === "BANG!")
     );
   }
   if (requiredCard === "BANG") {
-    return card.name === "BANG!" || (hasCalamity && card.name === "MISSED!");
+    return card.name === "BANG!" || (canMissedAsBang && card.name === "MISSED!");
   }
   return false;
 }
@@ -84,6 +109,8 @@ export const DefenseModal: React.FC<DefenseModalProps> = ({
   myGreenCards = [],
   myBlueCardsInPlay = [],
   myHp,
+  cardRulesCatalog,
+  myCapabilities,
   disabled = false,
   onDrawCheck,
   onBarrelCheck,
@@ -116,6 +143,8 @@ export const DefenseModal: React.FC<DefenseModalProps> = ({
     isNearDeathRescue &&
     (reaction.canUseSidKetchum !== undefined
       ? reaction.canUseSidKetchum
+      : myCapabilities?.canSidKetchumRescue !== undefined
+      ? myCapabilities.canSidKetchumRescue
       : heroes.some((h) => h.name === "Sid Ketchum"));
   const isDaltonsDiscard =
     reaction.requiredCard === "BLUE_EQUIP" || reaction.type === "EVENT_DALTONS_DISCARD";
@@ -129,7 +158,9 @@ export const DefenseModal: React.FC<DefenseModalProps> = ({
 
   const readyGreenDefenses =
     reaction.requiredCard === "MISSED" && !isRussianRoulette && onUseGreenDefense
-      ? myGreenCards.filter((g) => !g.isDelay && GREEN_MISSED_NAMES.has(g.card.name))
+      ? myGreenCards.filter(
+          (g) => !g.isDelay && isGreenMissedCard(g.card.name, cardRulesCatalog)
+        )
       : [];
 
   const deficit =
@@ -207,7 +238,7 @@ export const DefenseModal: React.FC<DefenseModalProps> = ({
     card,
     eligible: isNearDeathRescue
       ? canSidRescue || (canBeerRescue && card.name === "BEER")
-      : isCardEligible(card, reaction.requiredCard, heroes),
+      : isCardEligible(card, reaction.requiredCard, heroes, myCapabilities),
   }));
 
   const singleSelectedBeer = canBeerRescue

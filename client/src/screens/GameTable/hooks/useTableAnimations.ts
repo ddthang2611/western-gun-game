@@ -4,165 +4,34 @@ import type {
   ArenaChainState,
   InFlightCard,
 } from "../../../types/game";
-import { resolveEquipmentSlotKey } from "../../../utils/equipments";
 import type { FlyingCardItem } from "../components/CardFlightLayer";
+import {
+  ARENA_ANCHOR,
+  ARENA_BATCH_STAGGER_MS,
+  ARENA_END_ANCHOR,
+  ARENA_EXIT_MS,
+  ARENA_FLIGHT_MS,
+  PLACEMENT_RETURN_MS,
+  VFX_COLORS,
+  isBoardPlacementEntry,
+  normImg,
+  resolveCharacterPoint,
+  resolveDestinationAnchor,
+  resolveOriginAnchor,
+  toInFlightCard,
+  type VfxBeam,
+} from "../utils/flightAnchors";
+import { useManagedTimeouts } from "./useManagedTimeouts";
 
-export interface VfxBeam {
-  id: string;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  color: string;
-  type: "bullet" | "heal" | "jail" | "dynamite" | "draw";
-}
-
-export const ARENA_FLIGHT_MS = 720;
-export const ARENA_BATCH_STAGGER_MS = 480;
-export const ARENA_EXIT_MS = 260;
-export const PLACEMENT_RETURN_MS = 680;
-
-const ARENA_ANCHOR = '[data-flight-anchor="card-arena"], .inflight-chain';
-const ARENA_END_ANCHOR =
-  '[data-flight-anchor="card-arena-tail"], [data-flight-anchor="card-arena"], .inflight-chain';
-const DRAW_PILE_ANCHOR = '[data-flight-anchor="draw-pile"], .game-table__pile-card--stack';
-const DISCARD_PILE_ANCHOR =
-  '[data-flight-anchor="discard-pile"], .game-table__pile-card--discard';
-const MY_HAND_ANCHOR =
-  '[data-flight-anchor="my-hand-last"], [data-flight-anchor="my-hand"], .game-table__console-hand';
-const MY_GREEN_ANCHOR = '[data-flight-anchor="my-green"], .game-table__console-green';
-const MY_EQUIP_ANCHOR = '[data-flight-anchor="my-equip"], .game-table__console-equipments';
-const MY_HERO_ANCHOR = '[data-flight-anchor="my-heroes"], .game-table__console-heroes';
-const MY_JUDGEMENT_ANCHOR =
-  '[data-flight-anchor="my-judgements"], [data-flight-anchor="my-heroes"], .game-table__console-heroes';
-
-const VFX_COLORS: Record<VfxBeam["type"], string> = {
-  bullet: "#ef4444",
-  heal: "#22c55e",
-  jail: "#3b82f6",
-  dynamite: "#f97316",
-  draw: "#fbbf24",
+export {
+  ARENA_FLIGHT_MS,
+  ARENA_BATCH_STAGGER_MS,
+  ARENA_EXIT_MS,
+  PLACEMENT_RETURN_MS,
 };
+export type { VfxBeam };
 
-function normImg(img?: string): string | undefined {
-  if (!img) return undefined;
-  return img.startsWith("/") || img.startsWith("http") ? img : `/${img}`;
-}
-
-function resolveOriginAnchor(entry: ArenaCardEntry, myPlayerId: string): string {
-  const isMe = Boolean(myPlayerId && entry.actorPlayerId === myPlayerId);
-  const seat = entry.actorPlayerId ? `#seat-${entry.actorPlayerId}` : MY_HAND_ANCHOR;
-
-  switch (entry.originZone) {
-    case "DECK":
-      return DRAW_PILE_ANCHOR;
-    case "DISCARD":
-      return DISCARD_PILE_ANCHOR;
-    case "GREEN":
-      return isMe
-        ? MY_GREEN_ANCHOR
-        : `[data-flight-anchor="opp-green-${entry.actorPlayerId}"], ${seat}`;
-    case "EQUIPMENT": {
-      const slotKey = entry.originSlotKey || resolveEquipmentSlotKey(entry.card);
-      return isMe
-        ? `[data-flight-anchor="my-equip-${slotKey}"], ${MY_EQUIP_ANCHOR}`
-        : `[data-flight-anchor="opp-equip-${entry.actorPlayerId}-${slotKey}"], [data-flight-anchor="opp-equip-${entry.actorPlayerId}"], ${seat}`;
-    }
-    case "JUDGEMENT":
-      return isMe ? MY_JUDGEMENT_ANCHOR : seat;
-    case "HERO":
-      return isMe ? MY_HERO_ANCHOR : seat;
-    case "EVENT":
-      return ARENA_ANCHOR;
-    case "HAND":
-    default:
-      return isMe ? MY_HAND_ANCHOR : seat;
-  }
-}
-
-function resolveDestinationAnchor(entry: ArenaCardEntry, myPlayerId: string): string | null {
-  const destPlayerId = entry.destinationPlayerId || entry.actorPlayerId;
-  const isMe = Boolean(myPlayerId && destPlayerId === myPlayerId);
-  const seat = destPlayerId ? `#seat-${destPlayerId}` : MY_HAND_ANCHOR;
-
-  if (entry.destinationZone === "EQUIPMENT") {
-    const slotKey = entry.destinationSlotKey || resolveEquipmentSlotKey(entry.card);
-    return isMe
-      ? `[data-flight-anchor="my-equip-${slotKey}"], ${MY_EQUIP_ANCHOR}`
-      : `[data-flight-anchor="opp-equip-${destPlayerId}-${slotKey}"], [data-flight-anchor="opp-equip-${destPlayerId}"], ${seat}`;
-  }
-  if (entry.destinationZone === "GREEN") {
-    return isMe
-      ? MY_GREEN_ANCHOR
-      : `[data-flight-anchor="opp-green-${destPlayerId}"], ${seat}`;
-  }
-  if (entry.destinationZone === "JUDGEMENT") {
-    return isMe ? MY_JUDGEMENT_ANCHOR : seat;
-  }
-  if (entry.destinationZone === "HAND" && entry.kind === "REVEAL_CARD") {
-    return isMe ? MY_HAND_ANCHOR : seat;
-  }
-  return null;
-}
-
-function hasRenderableBox(el: HTMLElement | null): el is HTMLElement {
-  if (!el) return false;
-  const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
-}
-
-function resolveCharacterPoint(
-  playerId: string | undefined,
-  myId: string
-): { x: number; y: number } | null {
-  const candidates: Array<HTMLElement | null> =
-    !playerId || playerId === myId
-      ? [
-          document.querySelector<HTMLElement>('[data-target-origin="player"]'),
-          document.querySelector<HTMLElement>(MY_HERO_ANCHOR),
-          document.querySelector<HTMLElement>(".game-table__console-heroes"),
-        ]
-      : [
-          document.querySelector<HTMLElement>(
-            `#seat-${playerId} .opponent-seat__hero-columns`
-          ),
-          document.getElementById(`seat-${playerId}`),
-        ];
-
-  const targetEl = candidates.find(hasRenderableBox);
-  if (!targetEl) return null;
-  const rect = targetEl.getBoundingClientRect();
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-}
-
-function isBoardPlacementEntry(entry: ArenaCardEntry): boolean {
-  if (entry.kind === "EQUIP_PLACEMENT") return true;
-  if (
-    entry.kind === "CHECK_SOURCE" &&
-    entry.destinationZone === "JUDGEMENT" &&
-    Boolean(entry.destinationPlayerId)
-  ) {
-    return true;
-  }
-  return false;
-}
-
-function toInFlightCard(entry: ArenaCardEntry): InFlightCard {
-  return {
-    id: entry.id,
-    card: {
-      ...entry.card,
-      image: normImg(entry.card.image),
-    },
-    sourcePlayerName: entry.actorPlayerName,
-    targetPlayerName: entry.targetPlayerName,
-    actionText: entry.actionLabel,
-    kind: entry.kind,
-    outcome: entry.outcome,
-  };
-}
-
-// Manage card flights, arena resolution synchronization, beams, and timers
+// Synchronize card flights, arena chain, and VFX
 export function useTableAnimations(
   myPlayerId: string,
   arenaChain?: ArenaChainState
@@ -178,7 +47,7 @@ export function useTableAnimations(
   const [pendingReadPauseCount, setPendingReadPauseCount] = useState(0);
   const [isPlacementReturning, setIsPlacementReturning] = useState(false);
 
-  const timersRef = useRef<number[]>([]);
+  const { scheduleTimeout, clearAllTimeouts } = useManagedTimeouts();
   const vfxSeqRef = useRef(0);
   const myHandFlightEndAtRef = useRef(0);
   const myPlayerIdRef = useRef(myPlayerId);
@@ -196,24 +65,8 @@ export function useTableAnimations(
     myPlayerIdRef.current = myPlayerId;
   }, [myPlayerId]);
 
-  useEffect(() => {
-    return () => {
-      timersRef.current.forEach((id) => window.clearTimeout(id));
-      timersRef.current = [];
-    };
-  }, []);
-
-  const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
-    const id = window.setTimeout(() => {
-      timersRef.current = timersRef.current.filter((t) => t !== id);
-      fn();
-    }, ms);
-    timersRef.current.push(id);
-  }, []);
-
   const resetAnimations = useCallback(() => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
+    clearAllTimeouts();
     setFlyingCards([]);
     setConcealedHandCardIds([]);
     setReturningInPlayCardIds([]);
@@ -223,7 +76,7 @@ export function useTableAnimations(
     setPendingReadPauseCount(0);
     setIsPlacementReturning(false);
     prevArenaRef.current = { initialized: false, chainId: "", entries: [] };
-  }, []);
+  }, [clearAllTimeouts]);
 
   const enqueueFlight = useCallback(
     (
@@ -265,7 +118,6 @@ export function useTableAnimations(
       const idSet = new Set(cardIds);
       setConcealedHandCardIds((prev) => Array.from(new Set([...prev, ...cardIds])));
 
-      // Reveal once hand flight lands
       let retriedForArena = false;
       const revealWhenLanded = () => {
         const remaining = myHandFlightEndAtRef.current - Date.now();
@@ -287,7 +139,12 @@ export function useTableAnimations(
   );
 
   const triggerVfx = useCallback(
-    (type: VfxBeam["type"], targetId?: string, aoeHeal = false, sourceId?: string) => {
+    (
+      type: VfxBeam["type"],
+      targetId?: string,
+      aoeHeal = false,
+      sourceId?: string
+    ) => {
       if (type === "draw") return;
 
       const myId = myPlayerIdRef.current;
@@ -331,7 +188,9 @@ export function useTableAnimations(
         if (sourceId && !srcPt) return;
 
         const targetIds = Array.from(
-          document.querySelectorAll<HTMLElement>(".opponent-seat:not(.opponent-seat--dead)")
+          document.querySelectorAll<HTMLElement>(
+            ".opponent-seat:not(.opponent-seat--dead)"
+          )
         )
           .map((seat) => seat.id.replace(/^seat-/, ""))
           .filter((id) => Boolean(id) && id !== sourceId);
@@ -367,7 +226,7 @@ export function useTableAnimations(
     [scheduleTimeout]
   );
 
-  // Synchronize Card Arena flights, VFX, and placement return flights against authoritative arenaChain
+  // Sync arena entries and return flights
   useEffect(() => {
     const prev = prevArenaRef.current;
     const nextEntries = arenaChain?.entries ?? [];
@@ -408,7 +267,9 @@ export function useTableAnimations(
       if (placementReturns.length > 0) {
         const returnIds = placementReturns.map((e) => e.card.id);
         scheduleTimeout(() => {
-          setReturningInPlayCardIds((curr) => Array.from(new Set([...curr, ...returnIds])));
+          setReturningInPlayCardIds((curr) =>
+            Array.from(new Set([...curr, ...returnIds]))
+          );
           setIsPlacementReturning(true);
         }, 0);
 
@@ -515,7 +376,6 @@ export function useTableAnimations(
         }, launchDelay + ARENA_FLIGHT_MS);
       });
     } else if ((arenaChain?.stepLockRemainingMs ?? 0) === 0) {
-      // Reconcile landed arena entries
       scheduleTimeout(() => {
         const allIds = nextEntries.map((e) => e.id);
         setLandedEntryIds((curr) =>
@@ -559,10 +419,7 @@ export function useTableAnimations(
   }, [arenaChain?.entries, myPlayerId]);
 
   const combinedHiddenHandIds = useMemo(
-    () =>
-      Array.from(
-        new Set([...concealedHandCardIds, ...activeRevealHandIds])
-      ),
+    () => Array.from(new Set([...concealedHandCardIds, ...activeRevealHandIds])),
     [concealedHandCardIds, activeRevealHandIds]
   );
 

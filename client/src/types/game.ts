@@ -290,7 +290,10 @@ export interface GameSettings {
 export interface ExpansionOptionInfo {
   id: string;
   label: string;
+  kind?: "core" | "card_pack" | "event_pack";
   active: boolean;
+  defaultEnabled?: boolean;
+  hostToggleable?: boolean;
 }
 
 export interface LobbyState {
@@ -438,11 +441,23 @@ export interface CardRuleMeta {
 
 export type CardRuleCatalog = Record<string, CardRuleMeta>;
 
+export interface ActiveSkillCapability {
+  heroId: string;
+  heroName: string;
+  skillId: string;
+  usableAnytime: boolean;
+  handDiscardCount: number;
+  requiresBlueHandCard: boolean;
+  requiresTarget: boolean;
+}
+
 export interface PlayerCapabilitySummary {
   canPlayMissedAsBang: boolean;
   canPlayBangAsMissed: boolean;
   canPlayAnyHandAsMissed: boolean;
+  canSidKetchumRescue: boolean;
   phase3HandLimit: number;
+  activeSkills: ActiveSkillCapability[];
 }
 
 export interface GameOverInfo {

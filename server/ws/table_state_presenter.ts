@@ -265,6 +265,31 @@ export function buildTableState(
   const activeSkillDefs = mySimPlayer
     ? SkillRegistry.getActiveDefinitions(mySimPlayer, simState)
     : [];
+  const activeSkills = activeSkillDefs
+    .filter((d) => Boolean(d.activeSkill))
+    .map((d) => {
+      const spec = d.activeSkill!;
+      const usedThisTurn =
+        spec.code === "JOSE_DELGADO_DRAW"
+          ? simState.joseDelgadoCountThisTurn
+          : spec.code === "DOC_HOLYDAY_BANG"
+          ? simState.docHolydayUsedThisTurn
+          : 0;
+      return {
+        code: spec.code,
+        characterId: d.id,
+        characterName: d.name,
+        handDiscardCost: spec.handDiscardCost,
+        requiresBlueHandCard: spec.requiresBlueHandCard,
+        hpSacrificeCost: spec.hpSacrificeCost,
+        minHpBeforeUse: spec.minHpBeforeUse,
+        requiresInjured: spec.requiresInjured,
+        requiresWeaponRangeTarget: spec.requiresWeaponRangeTarget,
+        allowOutOfTurn: spec.allowOutOfTurn,
+        maxUsesPerTurn: spec.maxUsesPerTurn,
+        usedThisTurn,
+      };
+    });
   const myCapabilities: PlayerCapabilitySummary = {
     canPlayMissedAsBang: activeSkillDefs.some((d) =>
       Boolean(d.substitution?.allowMissedAsBang)
@@ -275,9 +300,13 @@ export function buildTableState(
     canPlayAnyHandAsMissed: activeSkillDefs.some((d) =>
       Boolean(d.substitution?.allowAnyHandAsMissed)
     ),
+    canSidKetchumRescue: activeSkillDefs.some(
+      (d) => d.activeSkill?.code === "SID_KETCHUM_HEAL"
+    ),
     phase3HandLimit: mySimPlayer
       ? SkillHooks.getPhase3HandLimit(mySimPlayer, simState)
       : myPlayer?.hp ?? 0,
+    activeSkills,
   };
 
   return {
@@ -309,8 +338,8 @@ export function buildTableState(
     pendingPhase1Choice: snapshot.pendingPhase1Choice,
     inFlightCards: mappedInFlight,
     arenaChain: mappedArenaChain,
-    combatLog: combatLog.slice(0, 50),
-    structuredCombatLog: structuredCombatLog.slice(0, 50),
+    combatLog: combatLog.slice(0, 100),
+    structuredCombatLog: structuredCombatLog.slice(0, 100),
     roleCounts: { police, outlaw, renegade },
     myRole: snapshot.myState?.role || undefined,
     myHp: myPlayer?.hp ?? 0,

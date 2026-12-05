@@ -1,4 +1,5 @@
 import { WebSocket } from "ws";
+import type { ClientMessage } from "./protocol";
 
 // Send JSON message safely to open socket
 export function sendSocketJson(ws: WebSocket, type: string, payload: unknown): void {
@@ -13,7 +14,7 @@ export function sendSocketJson(ws: WebSocket, type: string, payload: unknown): v
 // Validate plain-object WebSocket client envelope
 export function isValidClientMessage(
   raw: unknown
-): raw is { type: string; payload?: Record<string, any> } {
+): raw is ClientMessage<Record<string, unknown>> {
   return (
     typeof raw === "object" &&
     raw !== null &&

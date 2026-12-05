@@ -44,6 +44,12 @@
     border: 1px solid rgba(96, 165, 250, 0.72);
     color: #bfdbfe;
   }
+
+  &--icon {
+    justify-content: center;
+    min-height: 20px;
+    padding: 2px 8px;
+  }
 }
 
 .wg-card-tooltip__badge {

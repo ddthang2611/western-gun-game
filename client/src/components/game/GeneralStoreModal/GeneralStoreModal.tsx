@@ -49,7 +49,7 @@ export const GeneralStoreModal: React.FC<GeneralStoreModalProps> = ({
     const name = players.find((p) => p.id === id)?.name || id;
     return (
       <React.Fragment key={`${id}-${idx}`}>
-        {idx > 0 && " -> "}
+        {idx > 0 && <span className="general-store__order-arrow">{"->"}</span>}
         <ModalPlayerName name={name} />
       </React.Fragment>
     );

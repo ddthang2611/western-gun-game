@@ -47,18 +47,54 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-height: 150px;
+    min-height: var(--center-min-h, 150px);
     width: 100%;
     padding: 0 8px;
   }
 
-  @media (max-height: 820px) and (min-width: 1025px) {
+  @media (min-width: 2100px) and (min-height: 1100px) {
+    &__opponents-arena {
+      gap: 14px;
+    }
+
+    &__opponents-middle {
+      gap: 18px;
+    }
+  }
+
+  @media (max-height: 860px) and (min-width: 1025px) {
     &__opponents-arena {
       gap: 6px;
     }
 
+    &__opponents-wing {
+      gap: 6px;
+
+      &--top {
+        gap: 8px;
+      }
+    }
+  }
+
+  @media (max-width: 640px) {
+    &__opponents-middle {
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    &__opponents-wing {
+      &--left,
+      &--right {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        width: 100%;
+      }
+    }
+
     &__center-stage {
-      min-height: 110px;
+      order: 3;
+      padding: 4px 0;
     }
   }
 }

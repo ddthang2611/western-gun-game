@@ -33,8 +33,8 @@
 }
 
 .opponent-seat {
-  width: 286px;
-  height: 268px;
+  width: var(--seat-w, 286px);
+  height: var(--seat-h, 268px);
   background-color: rgba(36, 26, 20, 0.92);
   border: 1px solid $western-border-wood;
   border-radius: 4px;
@@ -126,7 +126,7 @@
 
   &__player-name {
     font-weight: 800;
-    font-size: 12.5px;
+    font-size: var(--seat-name-size, 12.5px);
     line-height: 1.2;
     color: $western-text-main;
     overflow: hidden;
@@ -193,7 +193,7 @@
     align-items: stretch;
     justify-content: space-between;
     gap: 4px;
-    height: 150px;
+    height: var(--seat-body-h, 150px);
   }
 
   &__hero-columns {
@@ -302,7 +302,7 @@
   &__equip-rows {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, 20px);
+    grid-template-rows: repeat(3, var(--seat-equip-row-h, 20px));
     gap: 2.5px;
     margin-top: auto;
 
@@ -320,7 +320,7 @@
   }
 
   &__green-pane {
-    width: 84px;
+    width: var(--seat-green-w, 84px);
     flex-shrink: 0;
     border-left: 1px solid $western-border-wood;
     padding-left: 5px;
@@ -352,7 +352,7 @@
     align-items: center;
     justify-content: center;
     padding: 0 5px;
-    font-size: 10px;
+    font-size: var(--seat-slot-size, 10px);
     line-height: 1;
     border: 1px solid rgba(94, 67, 45, 0.42);
     border-radius: 3px;

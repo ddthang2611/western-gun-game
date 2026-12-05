@@ -97,11 +97,28 @@ export interface CardRuleMeta {
 
 export type CardRuleCatalog = Record<string, CardRuleMeta>;
 
+export interface ActiveSkillCapability {
+  code: string;
+  characterId: string;
+  characterName: string;
+  handDiscardCost: number;
+  requiresBlueHandCard?: boolean;
+  hpSacrificeCost?: number;
+  minHpBeforeUse?: number;
+  requiresInjured?: boolean;
+  requiresWeaponRangeTarget?: boolean;
+  allowOutOfTurn?: boolean;
+  maxUsesPerTurn?: number;
+  usedThisTurn: number;
+}
+
 export interface PlayerCapabilitySummary {
   canPlayMissedAsBang: boolean;
   canPlayBangAsMissed: boolean;
   canPlayAnyHandAsMissed: boolean;
+  canSidKetchumRescue: boolean;
   phase3HandLimit: number;
+  activeSkills: ActiveSkillCapability[];
 }
 
 export interface LobbyPlayer {
@@ -117,7 +134,10 @@ export interface LobbyPlayer {
 export interface ExpansionOptionInfo {
   id: string;
   label: string;
+  kind?: "core" | "card_pack" | "event_pack";
   active: boolean;
+  defaultEnabled?: boolean;
+  hostToggleable?: boolean;
 }
 
 export interface LobbyState {

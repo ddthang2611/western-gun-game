@@ -13,7 +13,11 @@ import {
 } from "../types/state";
 import { ArenaChainManager } from "../arena/arena_chain_manager";
 import { SkillHooks } from "../interact/skill_hooks";
-import type { LuckyDukeReason } from "../interact/interact_types";
+import type {
+  LuckyDukeReason,
+  PendingInteraction,
+  PendingReaction,
+} from "../interact/interact_types";
 import {
   EngineCard,
   EngineEventCard,
@@ -122,8 +126,8 @@ export interface SanitizedGameState {
   pendingCharacterSelect: SanitizedPendingCharacterChoice | null;
   pendingTurnStartChoice: PendingTurnStartChoice | null;
   pendingPhase1Choice: PendingPhase1Choice | null;
-  activeChain: any[];
-  myPendingReaction: any | null;
+  activeChain: Array<Record<string, unknown> | PendingInteraction>;
+  myPendingReaction: PendingReaction | null;
   pendingReactionTargets: PublicReactionSummary[];
   arenaChain: ArenaChainState;
   generalStore: GeneralStoreSnapshot | null;
@@ -206,7 +210,7 @@ export class FogOfWarFilter {
 
     playersList.sort((a, b) => a.seatIndex - b.seatIndex);
 
-    const activeReactions = state.pendingReactions.filter((r: any) => {
+    const activeReactions = state.pendingReactions.filter((r: PendingReaction) => {
       const target = state.players.get(r.targetPlayerId);
       return Boolean(target && !target.isDead);
     });
@@ -218,7 +222,7 @@ export class FogOfWarFilter {
         : null;
 
     const pendingReactionTargets: PublicReactionSummary[] = activeReactions.map(
-      (r: any) => ({
+      (r: PendingReaction) => ({
         id: r.id,
         type: r.type,
         sourcePlayerId: r.sourcePlayerId,
@@ -449,7 +453,7 @@ export class FogOfWarFilter {
       suit: "UNKNOWN",
       rank: "UNKNOWN",
     };
-    const redactedPayload: Record<string, any> = { ...(event.payload || {}) };
+    const redactedPayload: Record<string, unknown> = { ...(event.payload || {}) };
     if ("card" in redactedPayload) {
       redactedPayload.card = secretCardStub;
     }

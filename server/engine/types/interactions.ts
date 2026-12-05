@@ -30,6 +30,7 @@ export interface PendingReaction {
   pendingDamage?: number;
   ricochetTargetArea?: "EQUIPMENT" | "GREEN" | "JUDGEMENT";
   ricochetTargetCardId?: string;
+  targetCardId?: string;
   rouletteChainNext?: boolean;
   rouletteStartPlayerId?: string;
   duelInitiatorId?: string;

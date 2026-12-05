@@ -48,10 +48,8 @@ out/
 .nuxt/
 bin/
 /bin/
-dist/scripts/
-client/dist/assets/components/
-client/dist/assets/images/
-client/dist/assets/cards_manifest.json
+dist/
+client/dist/
 
 # ==========================================
 # FILE BẢO MẬT & MÔI TRƯỜNG (Tuyệt đối không commit!)

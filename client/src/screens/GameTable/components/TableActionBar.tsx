@@ -1,11 +1,17 @@
 import React, { useEffect, useState } from "react";
-import type { Card, Character, GreenCard } from "../../../types/game";
+import type {
+  Card,
+  Character,
+  GreenCard,
+  PlayerCapabilitySummary,
+} from "../../../types/game";
 import { useI18n } from "../../../i18n";
 import "./TableActionBar.scss";
 
 export interface TableActionBarProps {
   myJudgements: { hasJail: boolean; hasDynamite: boolean };
   heroes?: Character[];
+  myCapabilities?: PlayerCapabilitySummary;
   myHp?: number;
   myMaxHp?: number;
   selectedCard?: Card;
@@ -41,6 +47,7 @@ export interface TableActionBarProps {
 export const TableActionBar: React.FC<TableActionBarProps> = ({
   myJudgements,
   heroes = [],
+  myCapabilities,
   myHp,
   myMaxHp,
   selectedCard,
@@ -180,8 +187,13 @@ export const TableActionBar: React.FC<TableActionBarProps> = ({
         <div className="game-table__action-buttons">
           {onTriggerSkill &&
             activeSkillHeroes.map((hero) => {
-              const heroCanUse =
-                hero.name === "Sid Ketchum" ? canUseSidAnytime : canUseSkill;
+              const skillCap = myCapabilities?.activeSkills.find(
+                (s) => s.heroId === hero.id || s.heroName === hero.name
+              );
+              const isAnytimeSkill = skillCap
+                ? skillCap.usableAnytime
+                : hero.name === "Sid Ketchum";
+              const heroCanUse = isAnytimeSkill ? canUseSidAnytime : canUseSkill;
               return (
                 <button
                   key={hero.id}

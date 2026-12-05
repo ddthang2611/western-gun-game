@@ -10,7 +10,35 @@ import {
   translateSuitSymbol,
   translateUi,
 } from "./resolvers";
-import type { Locale, StructuredLogEntry, TranslationParams } from "./types";
+import type {
+  Locale,
+  LogTextSegment,
+  StructuredLogEntry,
+  TranslationParams,
+} from "./types";
+
+const PLAYER_START = "\u0001";
+const PLAYER_END = "\u0002";
+const PLAYER_PARAM_KEYS = new Set([
+  "actor",
+  "target",
+  "victim",
+  "attacker",
+  "playerName",
+  "sourceOwnerName",
+  "fromPlayerName",
+  "targetPlayerName",
+  "from",
+  "to",
+  "killer",
+  "sheriff",
+]);
+
+function wrapPlayerToken(value: string, enabled: boolean): string {
+  if (!enabled || !value) return value;
+  const clean = value.replace(/[\u0001\u0002]/g, "");
+  return clean ? `${PLAYER_START}${clean}${PLAYER_END}` : "";
+}
 
 interface CardParam {
   name?: string;
@@ -35,10 +63,19 @@ function resolveLogTemplate(locale: Locale, key: string, params: TranslationPara
   return tpl ? interpolate(tpl, params) : "";
 }
 
-export function formatStructuredLog(entry: StructuredLogEntry, locale: Locale): string {
+function formatStructuredLogInternal(
+  entry: StructuredLogEntry,
+  locale: Locale,
+  wrapPlayers: boolean
+): string {
   const p = entry.params || {};
-  const str = (key: string, fallback = ""): string =>
-    typeof p[key] === "string" || typeof p[key] === "number" ? String(p[key]) : fallback;
+  const str = (key: string, fallback = ""): string => {
+    const raw =
+      typeof p[key] === "string" || typeof p[key] === "number"
+        ? String(p[key])
+        : fallback;
+    return PLAYER_PARAM_KEYS.has(key) ? wrapPlayerToken(raw, wrapPlayers) : raw;
+  };
 
   const formattedCard = p.card ? fmtCardLabel(locale, p.card as CardParam) : str("cardName");
 
@@ -228,11 +265,99 @@ export function formatStructuredLog(entry: StructuredLogEntry, locale: Locale): 
       });
     }
     default: {
+      const wrappedParams: TranslationParams = {};
+      for (const [k, v] of Object.entries(p)) {
+        if (v === undefined || v === null) continue;
+        if (
+          typeof v === "string" ||
+          typeof v === "number" ||
+          typeof v === "boolean"
+        ) {
+          wrappedParams[k] =
+            PLAYER_PARAM_KEYS.has(k) && typeof v === "string"
+              ? wrapPlayerToken(v, wrapPlayers)
+              : v;
+        }
+      }
       const generic = resolveLogTemplate(locale, entry.eventType, {
-        ...(p as TranslationParams),
+        ...wrappedParams,
         card: formattedCard,
       });
       return generic || entry.fallbackText;
     }
   }
+}
+
+export function formatStructuredLog(
+  entry: StructuredLogEntry,
+  locale: Locale
+): string {
+  return formatStructuredLogInternal(entry, locale, false);
+}
+
+// Highlight known player names in plain text
+export function splitPlainLogByPlayers(
+  text: string,
+  playerNames: string[] = []
+): LogTextSegment[] {
+  const names = Array.from(
+    new Set(playerNames.map((n) => n.trim()).filter(Boolean))
+  ).sort((a, b) => b.length - a.length);
+  if (names.length === 0 || !text) {
+    return text ? [{ text }] : [];
+  }
+  const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const matcher = new RegExp(
+    `(?<![\\p{L}\\p{N}_])(${escaped.join("|")})(?![\\p{L}\\p{N}_])`,
+    "gu"
+  );
+  const segments: LogTextSegment[] = [];
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = matcher.exec(text)) !== null) {
+    if (match.index > cursor) {
+      segments.push({ text: text.slice(cursor, match.index) });
+    }
+    segments.push({ text: match[0], isPlayer: true });
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < text.length) {
+    segments.push({ text: text.slice(cursor) });
+  }
+  return segments;
+}
+
+// Format structured log into bold-ready segments
+export function formatStructuredLogSegments(
+  entry: StructuredLogEntry,
+  locale: Locale,
+  playerNames: string[] = []
+): LogTextSegment[] {
+  if (entry.eventType === "RAW_TEXT") {
+    return splitPlainLogByPlayers(entry.fallbackText, playerNames);
+  }
+  const marked = formatStructuredLogInternal(entry, locale, true);
+  if (!marked.includes(PLAYER_START)) {
+    return splitPlainLogByPlayers(marked, playerNames);
+  }
+  const segments: LogTextSegment[] = [];
+  let cursor = 0;
+  while (cursor < marked.length) {
+    const start = marked.indexOf(PLAYER_START, cursor);
+    if (start === -1) {
+      segments.push({ text: marked.slice(cursor) });
+      break;
+    }
+    if (start > cursor) {
+      segments.push({ text: marked.slice(cursor, start) });
+    }
+    const end = marked.indexOf(PLAYER_END, start + 1);
+    if (end === -1) {
+      segments.push({ text: marked.slice(start + 1) });
+      break;
+    }
+    segments.push({ text: marked.slice(start + 1, end), isPlayer: true });
+    cursor = end + 1;
+  }
+  return segments;
 }

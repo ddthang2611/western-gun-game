@@ -2,20 +2,25 @@
 
 .combat-log-modal {
   &__list {
-    max-height: 340px;
+    max-height: 460px;
     overflow-y: auto;
     overscroll-behavior: contain;
     background-color: $western-bg-table;
     border: 1px solid $western-border-wood;
-    border-radius: 4px;
-    padding: 10px 12px;
-    font-family: monospace;
-    font-size: 12px;
-    line-height: 1.6;
-    color: $western-text-main;
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.65;
+    color: $western-text-muted;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
+
+    .combat-log__player-name {
+      font-weight: 800;
+      color: #fef08a;
+    }
   }
 
   &__empty {
@@ -26,6 +31,6 @@
 
   &__entry {
     border-bottom: 1px solid rgba(90, 66, 50, 0.3);
-    padding-bottom: 3px;
+    padding-bottom: 4px;
   }
 }

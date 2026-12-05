@@ -1,11 +1,48 @@
 import type { Card, Player } from "../../../types/game";
 import type { FlyingCardItem } from "../components/CardFlightLayer";
-import type { VfxBeam } from "../hooks/useTableAnimations";
-import { ARENA_FLIGHT_MS } from "../hooks/useTableAnimations";
+import {
+  ARENA_ANCHOR,
+  ARENA_FLIGHT_MS,
+  DISCARD_PILE_ANCHOR,
+  DRAW_PILE_ANCHOR,
+  normImg,
+  playerHandAnchor,
+  playerZoneAnchor,
+  type VfxBeam,
+} from "./flightAnchors";
+
+export interface CardsDrawnEventPayload {
+  playerId?: string;
+  deckDrawnCount?: number;
+  drawnCount?: number;
+  count?: number;
+  pickedCount?: number;
+  discardedCount?: number;
+  phase?: number;
+  sourceCard?: Partial<Card> | { id: string };
+  card?: Partial<Card>;
+}
+
+export interface CardTransferEventPayload {
+  sourcePlayerId?: string;
+  targetPlayerId?: string;
+  attackerId?: string;
+  victimId?: string;
+  scavengerId?: string;
+  killerId?: string;
+  rewardCount?: number;
+  cardsCount?: number;
+  cardCount?: number;
+  card?: Partial<Card>;
+}
+
+export type GameEventPayload = CardsDrawnEventPayload &
+  CardTransferEventPayload &
+  Record<string, unknown>;
 
 export interface GameEventMessage {
   type: string;
-  payload?: Record<string, unknown>;
+  payload?: GameEventPayload;
 }
 
 export interface GameEventChoreographyContext {
@@ -25,27 +62,12 @@ export interface GameEventChoreographyContext {
   scheduleTimeout: (fn: () => void, ms: number) => void;
 }
 
-type EventPayload = Record<string, unknown>;
 type RawCard = Partial<Card>;
-type EventHandler = (p: EventPayload, ctx: GameEventChoreographyContext) => void;
-
-const ARENA_ANCHOR = '[data-flight-anchor="card-arena"], .inflight-chain';
-const DRAW_PILE_ANCHOR = '[data-flight-anchor="draw-pile"], .game-table__pile-card--stack';
-const DISCARD_PILE_ANCHOR =
-  '[data-flight-anchor="discard-pile"], .game-table__pile-card--discard';
-const MY_HAND_ANCHOR =
-  '[data-flight-anchor="my-hand-last"], [data-flight-anchor="my-hand"], .game-table__console-hand';
-const MY_EQUIP_ANCHOR = '[data-flight-anchor="my-equip"], .game-table__console-equipments';
-const MY_GREEN_ANCHOR = '[data-flight-anchor="my-green"], .game-table__console-green';
+type EventHandler = (p: GameEventPayload, ctx: GameEventChoreographyContext) => void;
 
 const DRAW_FLIGHT_MS = 850;
 const DRAW_STAGGER_MS = 280;
 const STEAL_FLIGHT_MS = 950;
-
-function normImg(img?: unknown): string | undefined {
-  if (typeof img !== "string" || !img) return undefined;
-  return img.startsWith("/") || img.startsWith("http") ? img : `/${img}`;
-}
 
 function asStr(val: unknown): string | undefined {
   return typeof val === "string" && val ? val : undefined;
@@ -53,30 +75,6 @@ function asStr(val: unknown): string | undefined {
 
 function asCard(val: unknown): RawCard | undefined {
   return val && typeof val === "object" ? (val as RawCard) : undefined;
-}
-
-function playerHandAnchor(myPlayerId: string, id?: string): string {
-  if (id && id === myPlayerId) return MY_HAND_ANCHOR;
-  return id ? `#seat-${id}` : MY_HAND_ANCHOR;
-}
-
-function playerZoneAnchor(
-  myPlayerId: string,
-  id: string | undefined,
-  zone: "HAND" | "EQUIPMENT" | "GREEN" | "JUDGEMENT"
-): string {
-  const isMe = Boolean(id && id === myPlayerId);
-  if (zone === "EQUIPMENT") {
-    return isMe
-      ? MY_EQUIP_ANCHOR
-      : `[data-flight-anchor="opp-equip-${id}"], #seat-${id}`;
-  }
-  if (zone === "GREEN") {
-    return isMe
-      ? MY_GREEN_ANCHOR
-      : `[data-flight-anchor="opp-green-${id}"], #seat-${id}`;
-  }
-  return playerHandAnchor(myPlayerId, id);
 }
 
 function isKnownSecretCard(card?: RawCard): card is RawCard & { image: string } {
@@ -92,7 +90,6 @@ const handleCardsDrawn: EventHandler = (p, ctx) => {
   if (!Number.isFinite(rawCount) || rawCount <= 0) return;
   const targetAnchor = playerHandAnchor(ctx.getMyPlayerId(), playerId);
   const count = Math.min(5, Math.floor(rawCount));
-  // Wait for triggering card to land in Card Arena first
   const baseDelay = p.sourceCard ? ARENA_FLIGHT_MS + 60 : 40;
   for (let i = 0; i < count; i++) {
     ctx.scheduleTimeout(() => {
@@ -154,7 +151,6 @@ const createInPlayStolenHandler =
   };
 
 const GAME_EVENT_HANDLERS: Record<string, EventHandler> = {
-  // Non-card passive/event heals
   GREG_DIGGER_HEALED: (p, ctx) => {
     const pid = asStr(p.playerId);
     ctx.triggerVfx("heal", pid, false, pid);
@@ -168,12 +164,12 @@ const GAME_EVENT_HANDLERS: Record<string, EventHandler> = {
   },
 
   PHASE_CHANGED: handlePhaseChanged,
-
   CARDS_DRAWN: handleCardsDrawn,
   BART_CASSIDY_TRIGGERED: handleCardsDrawn,
   SUZY_LAFAYETTE_TRIGGERED: handleCardsDrawn,
   MOLLY_STARK_TRIGGERED: handleCardsDrawn,
   HERB_HUNTER_DRAW: handleCardsDrawn,
+
   EVENT_RANCH_EXCHANGE: (p, ctx) => {
     const playerId = asStr(p.playerId);
     const drawnCount = Number(p.drawnCount ?? 0);
@@ -187,6 +183,7 @@ const GAME_EVENT_HANDLERS: Record<string, EventHandler> = {
       ctx
     );
   },
+
   ABANDONED_MINE_DRAW: (p, ctx) => {
     const playerId = asStr(p.playerId);
     if (!playerId) return;
@@ -205,6 +202,7 @@ const GAME_EVENT_HANDLERS: Record<string, EventHandler> = {
       });
     }, 60);
   },
+
   OUTLAW_BOUNTY_REWARD: (p, ctx) => {
     const killerId = asStr(p.killerId);
     const rewardCount = Number(p.rewardCount ?? 0);
@@ -270,7 +268,6 @@ const GAME_EVENT_HANDLERS: Record<string, EventHandler> = {
     }, 120);
   },
 
-  // Hand steals stay secret (Fog of War) and fly directly from victim -> thief
   CARD_STOLEN_FROM_HAND: (p, ctx) => {
     const sourcePlayerId = asStr(p.sourcePlayerId);
     const targetPlayerId = asStr(p.targetPlayerId);
@@ -321,7 +318,7 @@ const GAME_EVENT_HANDLERS: Record<string, EventHandler> = {
   },
 };
 
-// Dispatch non-arena typed GAME_EVENT choreography handler
+// Dispatch typed GAME_EVENT choreography handler
 export function dispatchGameEventChoreography(
   ev: GameEventMessage,
   ctx: GameEventChoreographyContext

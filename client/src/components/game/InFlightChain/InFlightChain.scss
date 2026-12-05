@@ -25,7 +25,7 @@
 .inflight-chain {
   width: 100%;
   max-width: min(100%, 760px);
-  min-height: 196px;
+  min-height: var(--arena-chain-h, 196px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -36,11 +36,27 @@
   overflow-x: auto;
 
   &--empty {
-    min-height: 196px;
+    min-height: var(--arena-chain-h, 196px);
     border: 1px dashed rgba(212, 163, 75, 0.28);
     border-radius: 10px;
     background: rgba(16, 11, 8, 0.24);
     pointer-events: none;
+  }
+
+  @media (min-width: 2100px) and (min-height: 1100px) {
+    max-width: min(100%, 960px);
+
+    .game-card {
+      width: 136px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    padding: 4px 6px;
+
+    .game-card {
+      width: 88px;
+    }
   }
 
   &--exiting {

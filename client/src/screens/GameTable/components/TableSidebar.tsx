@@ -1,9 +1,14 @@
 import React from "react";
 import type { RoleType, Card, Suit, StructuredLogEntry } from "../../../types/game";
-import { CardTooltipContent, useI18n } from "../../../i18n";
+import {
+  CardTooltipContent,
+  splitPlainLogByPlayers,
+  useI18n,
+} from "../../../i18n";
 import { DebouncedPopover } from "../../../components/ui";
 import { resolveCardTacticalTag } from "../../../utils/cardTags";
 import { formatSimpleLog } from "../../../utils/formatters";
+import { CombatLogEntryText } from "./CombatLogEntryText";
 import "./TableSidebar.scss";
 
 export interface TableSidebarProps {
@@ -11,6 +16,7 @@ export interface TableSidebarProps {
   roleCounts: { police: number; outlaw: number; renegade: number };
   combatLog: string[];
   structuredCombatLog?: StructuredLogEntry[];
+  playerNames?: string[];
   deckCount?: number;
   discardCount?: number;
   topDiscard?: Card;
@@ -29,20 +35,25 @@ export const TableSidebar: React.FC<TableSidebarProps> = ({
   roleCounts,
   combatLog,
   structuredCombatLog,
+  playerNames = [],
   deckCount = 80,
   discardCount = 0,
   topDiscard,
   onOpenCombatLog,
 }) => {
-  const { t, tCard, tRole, tLog } = useI18n();
+  const { t, tCard, tRole, tLogSegments } = useI18n();
   const displayLogs =
     structuredCombatLog && structuredCombatLog.length > 0
-      ? structuredCombatLog.slice(0, 16).map((entry) => tLog(entry))
-      : combatLog.slice(0, 16).map((log) => formatSimpleLog(log));
+      ? structuredCombatLog
+          .slice(0, 100)
+          .map((entry) => tLogSegments(entry, playerNames))
+      : combatLog
+          .slice(0, 100)
+          .map((log) => splitPlainLogByPlayers(formatSimpleLog(log), playerNames));
   const logCount =
     structuredCombatLog && structuredCombatLog.length > 0
-      ? structuredCombatLog.length
-      : combatLog.length;
+      ? Math.min(structuredCombatLog.length, 100)
+      : Math.min(combatLog.length, 100);
 
   const topCardLoc = topDiscard ? tCard(topDiscard) : null;
   const topDiscardLabel = topDiscard
@@ -123,8 +134,10 @@ export const TableSidebar: React.FC<TableSidebarProps> = ({
           <span className="game-table__log-expand">({logCount})</span>
         </div>
         <div className="game-table__log-list">
-          {displayLogs.map((logText, idx) => (
-            <div key={idx}>{logText}</div>
+          {displayLogs.map((segments, idx) => (
+            <div key={idx} className="game-table__log-entry">
+              <CombatLogEntryText segments={segments} />
+            </div>
           ))}
           {logCount === 0 && <div className="game-table__log-empty">—</div>}
         </div>

@@ -9,10 +9,8 @@ import {
   mockGeneralStore,
   mockGameOver,
 } from "@data/mock/mockDevScenarios";
-import {
-  GameTableScreen,
-  type DevForcedModalType,
-} from "../GameTable/GameTableScreen";
+import { MockGameTableScreen } from "./MockGameTableScreen";
+import type { DevForcedModalType } from "../GameTable/utils/tableSelectors";
 import "../Lobby/LobbyScreen.scss";
 import "./DevTestScreen.scss";
 
@@ -156,9 +154,8 @@ export const DevTestScreen: React.FC = () => {
 
       {activeTab === "table" && (
         <div className="dev-test__table-wrap">
-          <GameTableScreen
+          <MockGameTableScreen
             key={equippedHeroes.map((h) => h.id).join("_")}
-            isMock={true}
             externalHeroes={equippedHeroes}
             candidateHeroesOverride={allMockCharacters}
             forcedModal={forcedModal}
