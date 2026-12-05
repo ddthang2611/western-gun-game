@@ -24,17 +24,22 @@
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 16px;
+    justify-items: center;
+    padding: 6px 4px 10px;
 
     .ui-popover {
-      display: block;
+      display: flex;
+      justify-content: center;
       width: 100%;
+      max-width: 210px;
     }
   }
 
   &__candidate-card {
     width: 100%;
+    max-width: 210px;
     background-color: transparent;
     border: none;
     outline: 2px solid $western-border-wood;

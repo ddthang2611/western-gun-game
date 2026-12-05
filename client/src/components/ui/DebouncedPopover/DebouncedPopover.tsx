@@ -57,13 +57,16 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
   const openAtAnchor = useCallback(() => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const canPlaceAbove = rect.top >= 175;
+    const spaceAbove = rect.top - 12;
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
     const placeAbove =
       position === "top"
-        ? canPlaceAbove
+        ? spaceAbove >= 140 || spaceAbove >= spaceBelow
         : position === "bottom"
-        ? false
-        : canPlaceAbove && (rect.bottom + 170 > window.innerHeight || rect.top > window.innerHeight * 0.48);
+        ? spaceBelow < 140 && spaceAbove > spaceBelow
+        : spaceBelow < 185 && spaceAbove > spaceBelow
+        ? true
+        : rect.top > window.innerHeight * 0.5 && spaceAbove >= 160;
 
     setPortalTarget(containerRef.current.closest("dialog") || document.body);
     setCoords({
@@ -187,12 +190,30 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
       Math.max(coords.x, halfW + margin),
       Math.max(halfW + margin, window.innerWidth - halfW - margin)
     );
+    const anchorRect = containerRef.current?.getBoundingClientRect();
+    let useAbove = coords.placeAbove;
     let clampedY = coords.y;
-    if (coords.placeAbove && rect.top < margin) {
-      clampedY = coords.y + (margin - rect.top);
-    } else if (!coords.placeAbove && rect.bottom > window.innerHeight - margin) {
-      clampedY = Math.max(margin, coords.y - (rect.bottom - (window.innerHeight - margin)));
+
+    if (useAbove && rect.top < margin && anchorRect) {
+      const belowY = anchorRect.bottom + 8;
+      if (belowY + rect.height <= window.innerHeight - margin) {
+        useAbove = false;
+        clampedY = belowY;
+      } else {
+        clampedY = coords.y + (margin - rect.top);
+      }
+    } else if (!useAbove && rect.bottom > window.innerHeight - margin && anchorRect) {
+      const aboveY = anchorRect.top - 8;
+      if (aboveY - rect.height >= margin) {
+        useAbove = true;
+        clampedY = aboveY;
+      } else {
+        clampedY = Math.max(margin, coords.y - (rect.bottom - (window.innerHeight - margin)));
+      }
     }
+
+    panel.classList.toggle("ui-popover__panel--above", useAbove);
+    panel.classList.toggle("ui-popover__panel--below", !useAbove);
     panel.style.setProperty("--popover-x", `${clampedX}px`);
     panel.style.setProperty("--popover-y", `${clampedY}px`);
   }, [isVisible, portalTarget, coords.x, coords.y, coords.placeAbove]);

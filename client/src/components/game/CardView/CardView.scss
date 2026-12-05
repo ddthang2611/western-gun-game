@@ -95,21 +95,21 @@
   }
 
   &--selected {
-    box-shadow: 0 0 0 2px $western-border-focus, 0 0 18px $western-border-focus, 0 8px 16px rgba(0, 0, 0, 0.65);
-    transform: translateY(-10px) scale(1.02);
+    box-shadow: 0 0 0 2px $western-border-focus, 0 0 14px $western-border-focus, 0 6px 12px rgba(0, 0, 0, 0.65);
+    transform: translateY(-4px);
   }
 
   &--discard-cost {
-    box-shadow: 0 0 0 2.5px #22c55e, 0 0 16px rgba(34, 197, 94, 0.75), 0 8px 16px rgba(0, 0, 0, 0.65);
-    transform: translateY(-10px) scale(1.02);
+    box-shadow: 0 0 0 2.5px #22c55e, 0 0 12px rgba(34, 197, 94, 0.75), 0 6px 12px rgba(0, 0, 0, 0.65);
+    transform: translateY(-4px);
   }
 
   &--playable {
     cursor: pointer;
 
     &:hover {
-      transform: translateY(-8px) scale(1.03);
-      box-shadow: 0 0 0 2px $western-border-focus, 0 0 18px $western-border-focus, 0 8px 16px rgba(0, 0, 0, 0.65);
+      transform: translateY(-4px);
+      box-shadow: 0 0 0 2px $western-border-focus, 0 0 14px $western-border-focus, 0 6px 12px rgba(0, 0, 0, 0.65);
       z-index: 50;
     }
   }

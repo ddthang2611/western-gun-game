@@ -255,21 +255,21 @@ export function useTableSelection({
       if (!hero) return;
 
       const skillCap = myCapabilities?.activeSkills.find(
-        (s) => s.heroId === hero.id || s.heroName === hero.name
+        (s) => s.characterId === hero.id || s.characterName === hero.name
       );
-      const resolvedSkillId =
-        skillCap?.skillId ||
+      const resolvedSkillCode =
+        skillCap?.code ||
         (hero.name === "Sid Ketchum"
-          ? "sid_ketchum"
+          ? "SID_KETCHUM_HEAL"
           : hero.name === "Chuck Wengam"
-          ? "chuck_wengam"
+          ? "CHUCK_WENGAM_SACRIFICE"
           : hero.name === "Jose Delgado"
-          ? "jose_delgado"
+          ? "JOSE_DELGADO_DRAW"
           : hero.name === "Doc Holyday"
-          ? "doc_holyday"
+          ? "DOC_HOLYDAY_BANG"
           : "");
 
-      if (resolvedSkillId === "sid_ketchum") {
+      if (resolvedSkillCode === "SID_KETCHUM_HEAL") {
         if (skillMode === "SID_KETCHUM_HEAL") {
           clearSkillState();
           return;
@@ -281,7 +281,7 @@ export function useTableSelection({
           showError(t("table.errors.skillUnavailable", { hero: hero.name }));
           return;
         }
-        const neededCards = skillCap?.handDiscardCount ?? 2;
+        const neededCards = skillCap?.handDiscardCost ?? 2;
         if (activeHand.length < neededCards) {
           showError(t("table.errors.select2Sid"));
           return;
@@ -296,7 +296,7 @@ export function useTableSelection({
         return;
       }
 
-      if (resolvedSkillId === "chuck_wengam") {
+      if (resolvedSkillCode === "CHUCK_WENGAM_SACRIFICE") {
         if (skillMode === "CHUCK_WENGAM_SACRIFICE") {
           clearSkillState();
           return;
@@ -310,7 +310,7 @@ export function useTableSelection({
         return;
       }
 
-      if (resolvedSkillId === "jose_delgado") {
+      if (resolvedSkillCode === "JOSE_DELGADO_DRAW") {
         if (skillMode === "JOSE_DELGADO_DRAW") {
           clearSkillState();
           return;
@@ -323,7 +323,7 @@ export function useTableSelection({
         return;
       }
 
-      if (resolvedSkillId === "doc_holyday") {
+      if (resolvedSkillCode === "DOC_HOLYDAY_BANG") {
         if (skillMode === "DOC_HOLYDAY_BANG") {
           clearSkillState(true);
         } else {

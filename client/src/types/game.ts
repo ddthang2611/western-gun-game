@@ -442,13 +442,18 @@ export interface CardRuleMeta {
 export type CardRuleCatalog = Record<string, CardRuleMeta>;
 
 export interface ActiveSkillCapability {
-  heroId: string;
-  heroName: string;
-  skillId: string;
-  usableAnytime: boolean;
-  handDiscardCount: number;
-  requiresBlueHandCard: boolean;
-  requiresTarget: boolean;
+  code: string;
+  characterId: string;
+  characterName: string;
+  handDiscardCost: number;
+  requiresBlueHandCard?: boolean;
+  hpSacrificeCost?: number;
+  minHpBeforeUse?: number;
+  requiresInjured?: boolean;
+  requiresWeaponRangeTarget?: boolean;
+  allowOutOfTurn?: boolean;
+  maxUsesPerTurn?: number;
+  usedThisTurn: number;
 }
 
 export interface PlayerCapabilitySummary {

@@ -188,10 +188,10 @@ export const TableActionBar: React.FC<TableActionBarProps> = ({
           {onTriggerSkill &&
             activeSkillHeroes.map((hero) => {
               const skillCap = myCapabilities?.activeSkills.find(
-                (s) => s.heroId === hero.id || s.heroName === hero.name
+                (s) => s.characterId === hero.id || s.characterName === hero.name
               );
               const isAnytimeSkill = skillCap
-                ? skillCap.usableAnytime
+                ? Boolean(skillCap.allowOutOfTurn)
                 : hero.name === "Sid Ketchum";
               const heroCanUse = isAnytimeSkill ? canUseSidAnytime : canUseSkill;
               return (
