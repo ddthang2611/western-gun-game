@@ -150,33 +150,35 @@
   }
 
   &__auth-card {
-    max-width: 400px;
-    margin: 60px auto;
-    padding: 24px;
+    width: 100%;
+    max-width: 440px;
+    margin: 32px auto;
+    padding: 26px 28px;
+    box-sizing: border-box;
     background-color: rgba(36, 26, 20, 0.91);
     backdrop-filter: blur(6px);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
     border: 1px solid rgba(201, 147, 59, 0.55);
   }
 
   &__card-header {
-    margin: 0 0 8px 0;
-    font-size: 18px;
-    font-weight: bold;
+    margin: 0 0 6px 0;
+    font-size: 20px;
+    font-weight: 800;
     color: $western-text-gold;
   }
 
   &__subtitle {
-    margin: 0 0 16px 0;
-    font-size: 13px;
+    margin: 0 0 18px 0;
+    font-size: 13.5px;
     color: $western-text-muted;
   }
 
   &__form {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
 
   &__form-group {
@@ -192,9 +194,9 @@
   }
 
   &__input {
-    padding: 8px 12px;
+    padding: 10px 12px;
     border: 1px solid $western-border-wood;
-    border-radius: 4px;
+    border-radius: 6px;
     font-size: 14px;
     background-color: $western-bg-table;
     color: $western-text-main;
@@ -677,12 +679,12 @@
   }
 
   &__select {
-    padding: 7px 10px;
+    padding: 10px 12px;
     background-color: $western-bg-table;
     border: 1px solid $western-border-wood;
-    border-radius: 4px;
+    border-radius: 6px;
     color: $western-text-main;
-    font-size: 13px;
+    font-size: 14px;
     outline: none;
 
     &:focus {
@@ -700,6 +702,13 @@
   }
 
   &__start-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  &__secondary-actions {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -771,7 +780,12 @@
 
     &--full {
       width: 100%;
-      flex: 1 1 100%;
+      flex: 0 0 auto;
+      height: 50px;
+      min-height: 50px;
+      font-size: 15.5px;
+      border-radius: 8px;
+      margin-top: 6px;
     }
 
     &--leave {
@@ -794,12 +808,12 @@
   }
 
   &__room-entry {
-    max-width: 480px;
+    max-width: 500px;
     text-align: left;
   }
 
   &__create-card {
-    max-width: 440px;
+    max-width: 520px;
   }
 
   &__join-hint {
@@ -812,6 +826,12 @@
   @media (max-width: 640px) {
     padding: 12px;
 
+    &__auth-card,
+    &__create-card {
+      margin: 16px auto;
+      padding: 20px 16px;
+    }
+
     &__header {
       flex-wrap: wrap;
       gap: 10px;
@@ -821,10 +841,41 @@
       font-size: 19px;
     }
 
-    &__action-btn,
-    &__action-btn--start {
+    &__action-bar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    &__start-group {
       width: 100%;
-      flex: 1 1 100%;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    &__start-hint {
+      text-align: center;
+    }
+
+    &__start-group .lobby-screen__btn,
+    &__btn--start {
+      width: 100%;
+      flex: 1 1 auto;
+    }
+
+    &__secondary-actions {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 10px;
+
+      .lobby-screen__btn {
+        flex: 1 1 0;
+        width: 0;
+        min-width: 0;
+      }
     }
   }
 }

@@ -2,7 +2,9 @@
 
 .combat-log-modal {
   &__list {
-    max-height: 460px;
+    height: min(62dvh, 640px);
+    min-height: 320px;
+    max-height: 68dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
     background-color: $western-bg-table;

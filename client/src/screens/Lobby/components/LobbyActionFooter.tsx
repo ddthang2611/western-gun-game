@@ -49,15 +49,17 @@ export const LobbyActionFooter: React.FC<LobbyActionFooterProps> = ({
     <div className="lobby-screen__action-bar">
       {status === "in_game" ? (
         <>
-          <button
-            type="button"
-            onClick={onJoinTable}
-            className="lobby-screen__btn lobby-screen__btn--start"
-          >
-            {t("lobby.joinTable")}
-          </button>
+          <div className="lobby-screen__start-group">
+            <button
+              type="button"
+              onClick={onJoinTable}
+              className="lobby-screen__btn lobby-screen__btn--start"
+            >
+              {t("lobby.joinTable")}
+            </button>
+          </div>
           {isHost && (
-            <>
+            <div className="lobby-screen__secondary-actions">
               <button
                 type="button"
                 disabled={!isConnected}
@@ -74,22 +76,24 @@ export const LobbyActionFooter: React.FC<LobbyActionFooterProps> = ({
               >
                 {t("lobby.deleteRoom")}
               </button>
-            </>
+            </div>
           )}
         </>
       ) : (
         <>
           {!isHost && (
-            <button
-              type="button"
-              disabled={!isConnected}
-              onClick={onToggleReady}
-              className={`lobby-screen__btn ${
-                me.isReady ? "lobby-screen__btn--unready" : "lobby-screen__btn--ready"
-              }`}
-            >
-              {me.isReady ? t("lobby.cancelReady") : t("lobby.toggleReady")}
-            </button>
+            <div className="lobby-screen__start-group">
+              <button
+                type="button"
+                disabled={!isConnected}
+                onClick={onToggleReady}
+                className={`lobby-screen__btn ${
+                  me.isReady ? "lobby-screen__btn--unready" : "lobby-screen__btn--ready"
+                }`}
+              >
+                {me.isReady ? t("lobby.cancelReady") : t("lobby.toggleReady")}
+              </button>
+            </div>
           )}
 
           {isHost && (
@@ -122,27 +126,29 @@ export const LobbyActionFooter: React.FC<LobbyActionFooterProps> = ({
             </div>
           )}
 
-          {(!isHost || humanCount <= 1) && (
-            <button
-              type="button"
-              disabled={!isConnected}
-              onClick={onLeaveRoom}
-              className="lobby-screen__btn lobby-screen__btn--leave"
-            >
-              {t("lobby.leaveRoom")}
-            </button>
-          )}
+          <div className="lobby-screen__secondary-actions">
+            {(!isHost || humanCount <= 1) && (
+              <button
+                type="button"
+                disabled={!isConnected}
+                onClick={onLeaveRoom}
+                className="lobby-screen__btn lobby-screen__btn--leave"
+              >
+                {t("lobby.leaveRoom")}
+              </button>
+            )}
 
-          {isHost && (
-            <button
-              type="button"
-              disabled={!isConnected}
-              onClick={() => onRequestConfirm("delete_room")}
-              className="lobby-screen__btn lobby-screen__btn--danger-outline"
-            >
-              {t("lobby.deleteRoom")}
-            </button>
-          )}
+            {isHost && (
+              <button
+                type="button"
+                disabled={!isConnected}
+                onClick={() => onRequestConfirm("delete_room")}
+                className="lobby-screen__btn lobby-screen__btn--danger-outline"
+              >
+                {t("lobby.deleteRoom")}
+              </button>
+            )}
+          </div>
         </>
       )}
     </div>
