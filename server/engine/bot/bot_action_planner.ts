@@ -1,4 +1,5 @@
 import { CardRegistry } from "../cards/card_registry";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 import { PlayerCommand } from "../types/actions";
 import { EngineCard } from "../types/cards";
 import { SanitizedGameState, SanitizedPlayerState } from "../state/fog_of_war";
@@ -240,15 +241,13 @@ export function buildForcedCardFallback(
   if (name === "BANG!" || isBangSub) {
     const range = getWeaponRange(snapshot, me);
     const bangLimit = getBangLimit(snapshot, me);
-    const eventCode = snapshot.activeEvent?.effectCode;
-    const secondBang =
-      eventCode === "EVENT_FOC_SNIPER"
-        ? hand.find(
-            (c) =>
-              c.id !== card.id &&
-              (norm(c.name) === "BANG!" || (norm(c.name) === "MISSED!" && isCalamity))
-          )
-        : undefined;
+    const secondBang = EventRuleRegistry.allowsSniperCombo(snapshot)
+      ? hand.find(
+          (c) =>
+            c.id !== card.id &&
+            (norm(c.name) === "BANG!" || (norm(c.name) === "MISSED!" && isCalamity))
+        )
+      : undefined;
 
     if (snapshot.bangCountThisTurn < bangLimit) {
       for (const target of others) {
@@ -277,7 +276,7 @@ export function buildForcedCardFallback(
       }
     }
 
-    if (eventCode === "EVENT_FOC_RICOCHET") {
+    if (EventRuleRegistry.allowsRicochetTarget(snapshot)) {
       for (const target of others) {
         const blueCards = getEquippedBlueCards(target);
         const targetArea =
@@ -489,7 +488,6 @@ function collectHandCardCandidates(
   const canBang = snapshot.bangCountThisTurn < bangLimit;
   const isCalamity = hasSkill(me, "Calamity Janet", snapshot);
   const range = getWeaponRange(snapshot, me);
-  const eventCode = snapshot.activeEvent?.effectCode;
 
   for (const card of hand) {
     if (isCardBlockedByEvent(snapshot, me, card)) continue;
@@ -730,7 +728,7 @@ function collectHandCardCandidates(
     // 8. BANG! (and Calamity Janet MISSED! substitute + Ricochet + Sniper)
     if (name === "BANG!" || isBangSub) {
       // Event Ricochet shot against enemy in-play card (no range restriction)
-      if (eventCode === "EVENT_FOC_RICOCHET") {
+      if (EventRuleRegistry.allowsRicochetTarget(snapshot)) {
         for (const target of ctx.alivePlayers) {
           if (target.id === botId) continue;
           const sel = pickBestManipulationArea(target, false, ctx, {
@@ -775,7 +773,7 @@ function collectHandCardCandidates(
       }
 
       // Event Sniper 2-BANG! unblockable-pressure burst
-      if (eventCode === "EVENT_FOC_SNIPER") {
+      if (EventRuleRegistry.allowsSniperCombo(snapshot)) {
         const secondBang = hand.find(
           (c) =>
             c.id !== card.id &&

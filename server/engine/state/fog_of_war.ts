@@ -25,6 +25,7 @@ import {
   ActiveJudgement,
 } from "../types/cards";
 import { DomainEvent } from "../types/actions";
+import { EventCapabilities, EventRuleRegistry } from "../events/event_rule_registry";
 
 export interface SanitizedPlayerState {
   id: string;
@@ -109,6 +110,8 @@ export interface SanitizedGameState {
   discardCount: number;
   topDiscardCard?: EngineCard;
   activeEvent: EngineEventCard | null;
+  deadManReviveUsed?: boolean;
+  eventCapabilities?: EventCapabilities;
   eventDeckCount: number;
   is3PlayerVariant: boolean;
   expansions: string[];
@@ -392,6 +395,8 @@ export class FogOfWarFilter {
       discardCount: state.discardPile.length,
       topDiscardCard: state.discardPile[state.discardPile.length - 1],
       activeEvent: state.activeEvent,
+      deadManReviveUsed: Boolean(state.deadManReviveUsed),
+      eventCapabilities: EventRuleRegistry.getCapabilities(state),
       eventDeckCount: state.eventDeck.length,
       is3PlayerVariant: state.is3PlayerVariant,
       expansions: [...state.expansions],

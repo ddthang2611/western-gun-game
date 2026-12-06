@@ -2,6 +2,7 @@ import { EnginePlayer, SimulationState } from "../types/state";
 import { EngineCard } from "../types/cards";
 import { DistanceCalculator } from "../board/distance_calculator";
 import { SkillHooks } from "../interact/skill_hooks";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 import { getAllEquippedCards } from "../utils/inventory";
 import { CardRegistry } from "../cards/card_registry";
 
@@ -136,7 +137,7 @@ export class TargetValidator {
       card.name === "MISSED!" && SkillHooks.hasSkill(fromPlayer, "Calamity Janet", state);
     const isRicochetShot =
       card.name === "RICOCHET" ||
-      (state?.activeEvent?.effectCode === "EVENT_FOC_RICOCHET" &&
+      (EventRuleRegistry.allowsRicochetTarget(state) &&
         (card.name === "BANG!" || isCalamityBang) &&
         Boolean(options?.targetArea && options.targetArea !== "HAND"));
 

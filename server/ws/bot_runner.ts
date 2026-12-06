@@ -1,5 +1,5 @@
 import { GameEngine } from "../engine/game_engine";
-import { BotDecisionEngine, buildForcedCardFallback } from "../engine/bot/index";
+import { BotDecisionEngine, buildForcedCardFallback, hasSkill } from "../engine/bot/index";
 import { DomainEvent, PlayerCommand } from "../engine/types/actions";
 
 export type BotCommandExecutor = (
@@ -325,17 +325,7 @@ export class BotRunner {
     if (snap.turnPlayerId === botId) {
       if (snap.currentPhase === 3) {
         const me = snap.players.find((p) => p.id === botId);
-        const hangover = snap.activeEvent?.effectCode === "EVENT_HN_HANGOVER";
-        const isSean = (c?: { id?: string; name?: string } | null) =>
-          Boolean(
-            c &&
-              (c.id === "char_sean_mallory" ||
-                c.id === "sean_mallory" ||
-                c.name?.trim().toLowerCase() === "sean mallory")
-          );
-        const hasSeanMallory =
-          !hangover &&
-          Boolean(me?.characters?.some(isSean) || isSean(me?.copiedCharacter));
+        const hasSeanMallory = hasSkill(me, "Sean Mallory", snap);
         const handLimit = hasSeanMallory ? 10 : Math.max(0, me?.hp ?? 0);
         const excess = Math.max(0, (snap.myState?.handCards.length || 0) - handLimit);
         const discardIds = (snap.myState?.handCards || []).slice(0, excess).map((c) => c.id);

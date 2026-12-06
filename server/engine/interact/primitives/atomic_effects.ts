@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { SimulationState, EnginePlayer } from "../../types/state";
+import { DiscardReason, SimulationState, EnginePlayer } from "../../types/state";
 import { EngineCard } from "../../types/cards";
 import { DomainEvent } from "../../types/actions";
 import { DeckManager } from "../../deck/deck_manager";
@@ -31,17 +31,7 @@ export interface ReactionCreateResult {
   reaction?: PendingReaction;
 }
 
-export type DiscardReason =
-  | "PHASE_3_EXCESS"
-  | "PLAYED_CARD"
-  | "EXTRA_COST"
-  | "SKILL_COST"
-  | "REACTION_DEFENSE"
-  | "DESTROYED_IN_PLAY"
-  | "DESTROYED_FROM_HAND"
-  | "DRAW_CHECK"
-  | "ELIMINATION"
-  | "EVENT_CLEANUP";
+export type { DiscardReason };
 
 export class AtomicEffects {
   // Draw cards from state deck
@@ -61,30 +51,14 @@ export class AtomicEffects {
     return DeckManager.drawCards(state, count);
   }
 
-  // Discard card respecting Abandoned Mine
+  // Discard card respecting event rule
   public static discardCard(
     state: SimulationState,
     card: EngineCard,
     deckManager?: DeckManager,
     reason: DiscardReason = "PLAYED_CARD"
   ): void {
-    if (
-      state.activeEvent?.effectCode === "EVENT_FOC_ABANDONED_MINE" &&
-      reason === "PHASE_3_EXCESS"
-    ) {
-      if (deckManager) {
-        deckManager.placeOnTopOfDeck(card);
-      } else {
-        DeckManager.placeOnTopOfDeck(state, card);
-      }
-      return;
-    }
-
-    if (deckManager) {
-      deckManager.discard(card);
-    } else {
-      DeckManager.discardCard(state, card);
-    }
+    DeckManager.discardCardWithRule(state, card, reason, deckManager);
   }
 
   // Discard multiple cards safely

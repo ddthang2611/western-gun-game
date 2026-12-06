@@ -286,11 +286,7 @@ export class Phase1DrawResolver {
         return { success: true, events };
       }
 
-      if (state.activeEvent?.effectCode === "EVENT_FOC_ABANDONED_MINE") {
-        DeckManager.placeOnTopOfDeck(state, card);
-      } else {
-        DeckManager.discardCard(state, card);
-      }
+      AtomicEffects.discardCard(state, card, undefined, "PEYOTE_WRONG");
 
       state.pendingPhase1Choice = null;
       finalizePhase1(state, player, drawnSoFar, events, {
@@ -657,8 +653,12 @@ export class Phase1DrawResolver {
       let drawnCount = 0;
       if (matched.length > 0) {
         player.handCards = player.handCards.filter((c) => !idSet.has(c.id));
+        const ranchDest =
+          EventRuleRegistry.resolveDiscardDestination(state, "RANCH_EXCHANGE") === "DECK_TOP"
+            ? "DECK"
+            : "DISCARD";
         for (const card of matched) {
-          AtomicEffects.discardCard(state, card);
+          AtomicEffects.discardCard(state, card, undefined, "RANCH_EXCHANGE");
         }
         ArenaChainManager.appendBatch(
           state,
@@ -668,7 +668,7 @@ export class Phase1DrawResolver {
             actorPlayerId: player.id,
             actorPlayerName: player.name,
             originZone: "HAND" as const,
-            destinationZone: "DISCARD" as const,
+            destinationZone: ranchDest,
             actionLabel: "Ranch Discard",
           }))
         );

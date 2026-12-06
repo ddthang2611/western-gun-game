@@ -1,12 +1,18 @@
 import crypto from "crypto";
 import { EngineCharacter, EnginePlayer, SimulationState } from "../types/state";
 import { EngineCard, EngineEventCard } from "../types/cards";
-import { CommandResult, DomainEvent, PlayerCommand } from "../types/actions";
+import {
+  CommandResult,
+  DomainEvent,
+  PlayerCommand,
+  createDomainEvent,
+} from "../types/actions";
 import { PendingReaction } from "../interact/interact_types";
 import { DeckManager } from "../deck/deck_manager";
 import { SeatManager } from "../board/seat_manager";
 import { SkillHooks } from "../interact/skill_hooks";
-import { EventRuleRegistry } from "./event_rule_registry";
+import { EventRevealContext, EventRuleRegistry } from "./event_rule_registry";
+import { ExpansionManifestRegistry } from "../expansions/expansion_manifest";
 import { ArenaChainManager } from "../arena/arena_chain_manager";
 import { getAllEquippedCards, hasBarrelCard, hasBlueCardInPlay } from "../utils/inventory";
 
@@ -17,24 +23,61 @@ export interface TurnStartPrepResult {
 }
 
 export class EventEngine {
-  // Build event deck with final card
+  // Build balanced event deck from active packs
   public static setupEventDeck(
     eventCards: EngineEventCard[],
     packs: string[]
   ): EngineEventCard[] {
-    const activePacks = new Set<string>(
-      packs.filter((p) => p === "high_noon" || p === "fistful_of_cards")
-    );
-    if (activePacks.size === 0) return [];
+    const activePackIds = Array.from(new Set(packs)).filter((packId) => {
+      const manifest = ExpansionManifestRegistry.get(packId);
+      return Boolean(manifest && manifest.active && manifest.providesEvents);
+    });
+    if (activePackIds.length === 0) return [];
 
-    const filtered = eventCards.filter((e) => activePacks.has(e.pack));
+    const activePackSet = new Set<string>(activePackIds);
+    const filtered = eventCards.filter((e) => activePackSet.has(e.pack));
     if (filtered.length === 0) return [];
 
-    const normal = EventEngine.shuffleEvents(
-      filtered.filter((e) => !e.isFinalCard)
-    );
     const finals = filtered.filter((e) => e.isFinalCard);
-    const selectedNormals = normal.slice(0, Math.min(12, normal.length));
+    const targetDeckSize = Math.max(
+      ...activePackIds.map(
+        (id) => ExpansionManifestRegistry.get(id)?.eventDeckSize ?? 13
+      )
+    );
+    const totalNormalsNeeded = finals.length > 0 ? Math.max(0, targetDeckSize - 1) : targetDeckSize;
+
+    let selectedNormals: EngineEventCard[] = [];
+    if (activePackIds.length === 1) {
+      const normals = EventEngine.shuffleEvents(filtered.filter((e) => !e.isFinalCard));
+      selectedNormals = normals.slice(0, Math.min(totalNormalsNeeded, normals.length));
+    } else {
+      const perPackQuota = Math.floor(totalNormalsNeeded / activePackIds.length);
+      const selectedIds = new Set<string>();
+      const leftovers: EngineEventCard[] = [];
+
+      for (const packId of activePackIds) {
+        const packNormals = EventEngine.shuffleEvents(
+          filtered.filter((e) => e.pack === packId && !e.isFinalCard)
+        );
+        const picked = packNormals.slice(0, perPackQuota);
+        for (const card of picked) {
+          selectedIds.add(card.id);
+          selectedNormals.push(card);
+        }
+        leftovers.push(...packNormals.slice(perPackQuota));
+      }
+
+      if (selectedNormals.length < totalNormalsNeeded && leftovers.length > 0) {
+        const extraPool = EventEngine.shuffleEvents(
+          leftovers.filter((e) => !selectedIds.has(e.id))
+        );
+        selectedNormals.push(
+          ...extraPool.slice(0, totalNormalsNeeded - selectedNormals.length)
+        );
+      }
+
+      selectedNormals = EventEngine.shuffleEvents(selectedNormals);
+    }
 
     if (finals.length > 0) {
       const finalCard = finals[crypto.randomInt(0, finals.length)];
@@ -64,14 +107,12 @@ export class EventEngine {
     state.vendettaExtraTurnUsed = false;
     state.activeEvent = nextEvent;
 
-    events.push({
-      type: "EVENT_REVEALED",
-      payload: {
+    events.push(
+      createDomainEvent("EVENT_REVEALED", {
         event: nextEvent,
         roundNumber: state.roundNumber,
-      },
-      timestamp: Date.now(),
-    });
+      })
+    );
 
     EventEngine.applyEntryEffect(state, nextEvent, events);
   }
@@ -83,44 +124,41 @@ export class EventEngine {
     events: DomainEvent[]
   ): void {
     if (!player.isDead) return;
-    const code = state.activeEvent?.effectCode;
+    const entryPolicy = EventRuleRegistry.getDeadPlayerEntryPolicy(state);
 
     if (
-      code === "EVENT_FOC_DEAD_MAN" &&
+      entryPolicy === "DEAD_MAN" &&
+      !state.deadManReviveUsed &&
       state.firstEliminatedPlayerId === player.id
     ) {
       player.isDead = false;
       player.isGhost = false;
       player.hp = Math.min(2, player.maxHp);
+      state.deadManReviveUsed = true;
 
       const { cards: drawn, events: drawEvents } = DeckManager.drawCards(state, 2);
       events.push(...drawEvents);
       player.handCards.push(...drawn);
-      state.firstEliminatedPlayerId = null;
 
-      events.push({
-        type: "EVENT_DEAD_MAN_REVIVED",
-        payload: {
+      events.push(
+        createDomainEvent("EVENT_DEAD_MAN_REVIVED", {
           playerId: player.id,
           playerName: player.name,
           hp: player.hp,
           drawnCount: drawn.length,
-        },
-        timestamp: Date.now(),
-      });
-    } else if (code === "EVENT_HN_GHOST_TOWN") {
+        })
+      );
+    } else if (entryPolicy === "GHOST_TOWN") {
       player.isGhost = true;
       player.isDead = false;
       player.hp = 0;
 
-      events.push({
-        type: "EVENT_GHOST_TOWN_ENTER",
-        payload: {
+      events.push(
+        createDomainEvent("EVENT_GHOST_TOWN_ENTER", {
           playerId: player.id,
           playerName: player.name,
-        },
-        timestamp: Date.now(),
-      });
+        })
+      );
     }
   }
 
@@ -139,8 +177,6 @@ export class EventEngine {
 
     EventEngine.resolveDeadPlayerTurnEntry(state, player, events);
 
-    const code = state.activeEvent?.effectCode;
-
     if (player.isDead) {
       return {
         needsHighNoonDamage: false,
@@ -149,10 +185,11 @@ export class EventEngine {
       };
     }
 
+    const hazardPolicy = EventRuleRegistry.getTurnStartHazardPolicy(state);
     const needsHighNoonDamage =
-      code === "EVENT_HN_HIGH_NOON" && !player.isGhost;
+      hazardPolicy === "HIGH_NOON_DAMAGE" && !player.isGhost;
     const fistfulBangCount =
-      code === "EVENT_FOC_FISTFUL_OF_CARDS" && !player.isGhost
+      hazardPolicy === "FISTFUL_BANG_PER_HAND" && !player.isGhost
         ? player.handCards.length
         : 0;
     const pausedForChoice = EventEngine.maybeQueueVeraOrBloodBrothers(
@@ -178,7 +215,7 @@ export class EventEngine {
 
     if (
       checkBloodBrothers &&
-      state.activeEvent?.effectCode === "EVENT_FOC_BLOOD_BROTHERS" &&
+      EventRuleRegistry.allowsBloodBrothers(state) &&
       !player.isGhost &&
       player.hp > 1
     ) {
@@ -382,28 +419,34 @@ export class EventEngine {
     return { extraTurnGranted: false };
   }
 
-  // Handle Ghost exit and Vendetta
+  // Handle Ghost exit and round turn-end rules
   public static onTurnEnd(
     state: SimulationState,
     player: EnginePlayer,
     events: DomainEvent[]
   ): { extraTurnGranted: boolean; pendingInteraction?: boolean } {
     if (player.isGhost) {
-      DeckManager.discardCardsRespectingMine(state, player.handCards);
+      DeckManager.discardCardsWithRule(state, player.handCards, "EVENT_CLEANUP");
       player.handCards = [];
 
-      DeckManager.discardCardsRespectingMine(state, getAllEquippedCards(player));
+      DeckManager.discardCardsWithRule(
+        state,
+        getAllEquippedCards(player),
+        "EVENT_CLEANUP"
+      );
       player.equipments = { extras: [] };
 
-      DeckManager.discardCardsRespectingMine(
+      DeckManager.discardCardsWithRule(
         state,
-        player.greenCards.map((g) => g.card)
+        player.greenCards.map((g) => g.card),
+        "EVENT_CLEANUP"
       );
       player.greenCards = [];
 
-      DeckManager.discardCardsRespectingMine(
+      DeckManager.discardCardsWithRule(
         state,
-        player.judgements.map((j) => j.card)
+        player.judgements.map((j) => j.card),
+        "EVENT_CLEANUP"
       );
       player.judgements = [];
 
@@ -412,41 +455,42 @@ export class EventEngine {
       player.hp = 0;
       state.vendettaExtraTurnUsed = false;
 
-      events.push({
-        type: "EVENT_GHOST_TOWN_EXIT",
-        payload: {
+      events.push(
+        createDomainEvent("EVENT_GHOST_TOWN_EXIT", {
           playerId: player.id,
           playerName: player.name,
-        },
-        timestamp: Date.now(),
-      });
+        })
+      );
 
       return { extraTurnGranted: false };
     }
 
-    if (
-      state.activeEvent?.effectCode === "EVENT_FOC_VENDETTA" &&
-      !player.isDead &&
-      !state.vendettaExtraTurnUsed
-    ) {
-      const check = SkillHooks.executeDrawCheck(
+    const rule = EventRuleRegistry.getRule(state.activeEvent?.effectCode);
+    if (rule?.onTurnEnd && !player.isDead && !state.vendettaExtraTurnUsed) {
+      return rule.onTurnEnd({
         state,
         player,
-        "VENDETTA",
-        (card, st) => SkillHooks.getEffectiveSuit(card, st) === "hearts"
-      );
-      events.push(...check.events);
-      if (check.pendingInteraction) {
-        return { extraTurnGranted: false, pendingInteraction: true };
-      }
-
-      return this.resolveVendettaOutcome(
-        state,
-        player,
-        check.chosenCard,
-        check.drawnCards,
-        events
-      );
+        events,
+        resolveVendetta: () => {
+          const check = SkillHooks.executeDrawCheck(
+            state,
+            player,
+            "VENDETTA",
+            (card, st) => SkillHooks.getEffectiveSuit(card, st) === "hearts"
+          );
+          events.push(...check.events);
+          if (check.pendingInteraction) {
+            return { extraTurnGranted: false, pendingInteraction: true };
+          }
+          return this.resolveVendettaOutcome(
+            state,
+            player,
+            check.chosenCard,
+            check.drawnCards,
+            events
+          );
+        },
+      });
     }
 
     state.vendettaExtraTurnUsed = false;
@@ -477,9 +521,7 @@ export class EventEngine {
         );
 
     return {
-      id: `react_roulette_${targetPlayerId}_${Date.now()}_${Math.random()
-        .toString(36)
-        .slice(2, 8)}`,
+      id: `react_roulette_${targetPlayerId}_${crypto.randomUUID()}`,
       type: "EVENT_RUSSIAN_ROULETTE",
       sourcePlayerId: state.sheriffId || "SYSTEM",
       targetPlayerId,
@@ -521,9 +563,7 @@ export class EventEngine {
     const reactions: PendingReaction[] = [];
     for (let i = 0; i < count; i++) {
       reactions.push({
-        id: `react_foc_${player.id}_${i}_${Date.now()}_${Math.random()
-          .toString(36)
-          .slice(2, 8)}`,
+        id: `react_foc_${player.id}_${i}_${crypto.randomUUID()}`,
         type: "BANG_DEFENSE",
         sourcePlayerId: "SYSTEM",
         targetPlayerId: player.id,
@@ -548,102 +588,106 @@ export class EventEngine {
     eventCard: EngineEventCard,
     events: DomainEvent[]
   ): void {
-    const code = eventCard.effectCode;
+    const rule = EventRuleRegistry.getRule(eventCard.effectCode);
+    if (!rule?.onRevealEntry) return;
 
-    if (code === "EVENT_HN_GOLD_RUSH") {
-      state.direction = -1;
-      events.push({
-        type: "EVENT_DIRECTION_CHANGED",
-        payload: { direction: -1, eventId: eventCard.id },
-        timestamp: Date.now(),
-      });
-      return;
-    }
-
-    if (code === "EVENT_HN_THE_DOCTOR") {
-      const alive = SeatManager.getAlivePlayers(state, false).filter(
-        (p) => !p.isGhost && p.hp > 0
-      );
-      if (alive.length === 0) return;
-
-      const minHp = Math.min(...alive.map((p) => p.hp));
-      const affectedPlayers: Array<{
-        playerId: string;
-        playerName: string;
-        healedAmount: number;
-        currentHp: number;
-      }> = [];
-
-      for (const player of alive) {
-        if (player.hp === minHp) {
-          const prevHp = player.hp;
-          player.hp = Math.min(player.hp + 1, player.maxHp);
-          affectedPlayers.push({
-            playerId: player.id,
-            playerName: player.name,
-            healedAmount: player.hp - prevHp,
-            currentHp: player.hp,
-          });
-        }
-      }
-
-      events.push({
-        type: "EVENT_THE_DOCTOR_HEAL",
-        payload: { minHp, affectedPlayers },
-        timestamp: Date.now(),
-      });
-      return;
-    }
-
-    if (code === "EVENT_HN_THE_DALTONS") {
-      const originId = state.sheriffId || state.turnPlayerId;
-      const ordered = SeatManager.getClockwisePlayers(
-        state,
-        originId,
-        true
-      ).filter((p) => !p.isDead && !p.isGhost);
-      const sourceCard = EventEngine.createEventSourceCard(eventCard);
-
-      for (const player of ordered) {
-        if (hasBlueCardInPlay(player)) {
-          state.pendingReactions.push({
-            id: `react_daltons_${player.id}_${crypto.randomUUID()}`,
-            type: "EVENT_DALTONS_DISCARD",
-            sourcePlayerId: state.sheriffId || "SYSTEM",
-            targetPlayerId: player.id,
-            sourceCard,
-            requiredCard: "BLUE_EQUIP",
-            requiredCount: 1,
-            currentCount: 0,
-            canUseBarrel: false,
-            canUseJourdonnais: false,
-            barrelChecked: false,
-            jourdonnaisChecked: false,
-            createdAt: Date.now(),
-          });
-        }
-      }
-      return;
-    }
-
-    if (code === "EVENT_FOC_RUSSIAN_ROULETTE") {
-      const originId = state.sheriffId || state.turnPlayerId;
-      const ordered = SeatManager.getClockwisePlayers(
-        state,
-        originId,
-        true
-      ).filter((p) => !p.isDead && !p.isGhost);
-
-      if (ordered.length > 0) {
-        state.pendingReactions.push(
-          EventEngine.createRussianRouletteReaction(
-            state,
-            ordered[0].id,
-            ordered[0].id
-          )
+    const ctx: EventRevealContext = {
+      state,
+      eventCard,
+      events,
+      emitDirectionChanged: (direction) => {
+        state.direction = direction;
+        events.push(
+          createDomainEvent("EVENT_DIRECTION_CHANGED", {
+            direction,
+            eventId: eventCard.id,
+          })
         );
-      }
-    }
+      },
+      healLowestHpPlayers: () => {
+        const alive = SeatManager.getAlivePlayers(state, false).filter(
+          (p) => !p.isGhost && p.hp > 0
+        );
+        if (alive.length === 0) return;
+
+        const minHp = Math.min(...alive.map((p) => p.hp));
+        const affectedPlayers: Array<{
+          playerId: string;
+          playerName: string;
+          healedAmount: number;
+          currentHp: number;
+        }> = [];
+
+        for (const player of alive) {
+          if (player.hp === minHp) {
+            const prevHp = player.hp;
+            player.hp = Math.min(player.hp + 1, player.maxHp);
+            affectedPlayers.push({
+              playerId: player.id,
+              playerName: player.name,
+              healedAmount: player.hp - prevHp,
+              currentHp: player.hp,
+            });
+          }
+        }
+
+        events.push(
+          createDomainEvent("EVENT_THE_DOCTOR_HEAL", {
+            minHp,
+            affectedPlayers,
+          })
+        );
+      },
+      queueDaltonsDiscards: () => {
+        const originId = state.sheriffId || state.turnPlayerId;
+        const ordered = SeatManager.getClockwisePlayers(
+          state,
+          originId,
+          true
+        ).filter((p) => !p.isDead && !p.isGhost);
+        const sourceCard = EventEngine.createEventSourceCard(eventCard);
+
+        for (const player of ordered) {
+          if (hasBlueCardInPlay(player)) {
+            state.pendingReactions.push({
+              id: `react_daltons_${player.id}_${crypto.randomUUID()}`,
+              type: "EVENT_DALTONS_DISCARD",
+              sourcePlayerId: state.sheriffId || "SYSTEM",
+              targetPlayerId: player.id,
+              sourceCard,
+              requiredCard: "BLUE_EQUIP",
+              requiredCount: 1,
+              currentCount: 0,
+              canUseBarrel: false,
+              canUseJourdonnais: false,
+              barrelChecked: false,
+              jourdonnaisChecked: false,
+              createdAt: Date.now(),
+            });
+          }
+        }
+      },
+      queueRussianRoulette: () => {
+        const originId = state.sheriffId || state.turnPlayerId;
+        const ordered = SeatManager.getClockwisePlayers(
+          state,
+          originId,
+          true
+        ).filter((p) => !p.isDead && !p.isGhost);
+
+        if (ordered.length > 0) {
+          state.pendingReactions.push(
+            EventEngine.createRussianRouletteReaction(
+              state,
+              ordered[0].id,
+              ordered[0].id
+            )
+          );
+        }
+      },
+    };
+
+    rule.onRevealEntry(ctx);
   }
 
   private static createEventSourceCard(

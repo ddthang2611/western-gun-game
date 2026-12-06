@@ -23,7 +23,8 @@ import { sendSocketJson } from "./ws_utils";
 
 export class GameSessionManager {
   private static instance: GameSessionManager;
-  private static readonly INACTIVITY_TIMEOUT_MS = 30_000;
+  private static readonly BOT_ACTION_TIMEOUT_MS = 20_000;
+  private static readonly PLAYER_ACTION_TIMEOUT_MS = 180_000;
   private static readonly CHARACTER_SELECT_TIMEOUT_MS = 60_000;
   private static readonly MAX_RESTORED_EVENTS = 100;
 
@@ -211,6 +212,62 @@ export class GameSessionManager {
     this.arenaTimers.set(roomId, timer);
   }
 
+  // Identify expected actors for timeout sizing
+  private getExpectedActorIds(engine: GameEngine): string[] {
+    const simState = engine.getState();
+    if (simState.gameOver || simState.matchPhase === "FINISHED") return [];
+
+    if (simState.matchPhase === "CHARACTER_SELECT") {
+      return Array.from(simState.pendingCharacterSelect.values())
+        .filter((entry) => !entry.selectedCharacterIds?.length)
+        .map((entry) => entry.playerId);
+    }
+
+    const head = simState.activeChain[0];
+    if (head) {
+      if (head.type === "BRAWL_CARD_PICK") return [head.actorPlayerId];
+      if (head.type === "LUCKY_DUKE_PICK") return [head.playerId];
+      if (head.type === "EL_GRINGO_PICK") return [head.victimId];
+      if ("storePool" in head && Array.isArray(head.storePool)) {
+        const pickerId = head.draftOrder?.[head.currentPickerIndex];
+        return pickerId ? [pickerId] : [];
+      }
+    }
+
+    const liveReaction = simState.pendingReactions.find((reaction) => {
+      const target = simState.players.get(reaction.targetPlayerId);
+      return Boolean(target && !target.isDead);
+    });
+    if (liveReaction) return [liveReaction.targetPlayerId];
+
+    if (simState.pendingTurnStartChoice) return [simState.pendingTurnStartChoice.playerId];
+    if (simState.pendingPhase1Choice) return [simState.pendingPhase1Choice.playerId];
+    if (simState.turnPlayerId) return [simState.turnPlayerId];
+    return [];
+  }
+
+  // Select bot vs player timeout duration
+  private getInactivityDurationMs(roomId: string, engine: GameEngine): number {
+    const simState = engine.getState();
+    if (simState.matchPhase === "CHARACTER_SELECT") {
+      return GameSessionManager.CHARACTER_SELECT_TIMEOUT_MS;
+    }
+
+    const botRunner = this.botRunners.get(roomId);
+    if (!botRunner?.hasBots()) {
+      return GameSessionManager.PLAYER_ACTION_TIMEOUT_MS;
+    }
+
+    const expectedActors = this.getExpectedActorIds(engine);
+    const awaitingBotsOnly =
+      expectedActors.length > 0 &&
+      expectedActors.every((actorId) => botRunner.isBot(actorId));
+
+    return awaitingBotsOnly
+      ? GameSessionManager.BOT_ACTION_TIMEOUT_MS
+      : GameSessionManager.PLAYER_ACTION_TIMEOUT_MS;
+  }
+
   // Schedule room inactivity timer when active
   private refreshInactivityTimer(
     roomId: string,
@@ -237,10 +294,7 @@ export class GameSessionManager {
       (simState.arenaChain.stepLockUntil || 0) > now
         ? (simState.arenaChain.stepLockUntil || 0) - now
         : 0;
-    const durationMs =
-      simState.matchPhase === "CHARACTER_SELECT"
-        ? GameSessionManager.CHARACTER_SELECT_TIMEOUT_MS
-        : GameSessionManager.INACTIVITY_TIMEOUT_MS;
+    const durationMs = this.getInactivityDurationMs(roomId, engine);
     const totalWaitMs = durationMs + stepLockMs;
 
     this.inactivityDeadlines.set(roomId, {
@@ -268,9 +322,10 @@ export class GameSessionManager {
     const paused = this.isMatchPaused(engine, transport);
     const entry = this.inactivityDeadlines.get(roomId);
     if (!entry) {
+      const fallbackDurationMs = this.getInactivityDurationMs(roomId, engine);
       return {
-        remainingMs: GameSessionManager.INACTIVITY_TIMEOUT_MS,
-        durationMs: GameSessionManager.INACTIVITY_TIMEOUT_MS,
+        remainingMs: fallbackDurationMs,
+        durationMs: fallbackDurationMs,
         isPaused: paused || simState.arenaChain?.status === "SETTLING",
       };
     }

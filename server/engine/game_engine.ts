@@ -82,6 +82,7 @@ export class GameEngine {
       eventDiscardPile: [],
       activeEvent: null,
       firstEliminatedPlayerId: null,
+      deadManReviveUsed: false,
       vendettaExtraTurnUsed: false,
       pendingCharacterSelect: new Map(),
       pendingTurnStartChoice: null,
@@ -137,6 +138,7 @@ export class GameEngine {
     this.state.attachedSeqCounter = 0;
     this.state.activeEvent = null;
     this.state.firstEliminatedPlayerId = null;
+    this.state.deadManReviveUsed = false;
     this.state.vendettaExtraTurnUsed = false;
     this.state.pendingCharacterSelect.clear();
     this.state.pendingTurnStartChoice = null;
@@ -677,6 +679,7 @@ export class GameEngine {
       expansions: Array.isArray(cloned.expansions) ? cloned.expansions : ["base"],
       activeEvent: cloned.activeEvent ?? null,
       firstEliminatedPlayerId: cloned.firstEliminatedPlayerId ?? null,
+      deadManReviveUsed: Boolean(cloned.deadManReviveUsed),
       pendingTurnStartChoice: cloned.pendingTurnStartChoice ?? null,
       pendingPhase0Continuation: cloned.pendingPhase0Continuation ?? null,
       pendingPhase1Choice: cloned.pendingPhase1Choice ?? null,

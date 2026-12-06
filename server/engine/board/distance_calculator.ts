@@ -1,6 +1,7 @@
 import { EnginePlayer, SimulationState } from "../types/state";
 import { SeatManager } from "./seat_manager";
 import { SkillHooks } from "../interact/skill_hooks";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 import { getAllEquippedCards, normalizeEquipName } from "../utils/inventory";
 
 export class DistanceCalculator {
@@ -35,7 +36,7 @@ export class DistanceCalculator {
     const attacker = alive[fromIndex];
     const defender = alive[toIndex];
 
-    const isAmbush = state?.activeEvent?.effectCode === "EVENT_FOC_AMBUSH";
+    const isAmbush = EventRuleRegistry.usesAmbushDistance(state);
     const count = alive.length;
     const diff = Math.abs(fromIndex - toIndex);
     const baseDistance = isAmbush ? 1 : Math.min(diff, count - diff);

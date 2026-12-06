@@ -9,6 +9,7 @@ import { CommandResult, DomainEvent, PlayerCommand } from "../types/actions";
 import { SeatManager } from "../board/seat_manager";
 import { JudgementPhase } from "./judgement_phase";
 import { EventEngine } from "../events/event_engine";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 import { WinConditionEvaluator } from "../elimination/win_condition";
 import { AtomicEffects } from "../interact/primitives/atomic_effects";
 import { ArenaChainManager } from "../arena/arena_chain_manager";
@@ -76,10 +77,6 @@ export class TurnManager {
       },
       timestamp: Date.now(),
     });
-
-    if (player.isDead) {
-      EventEngine.resolveDeadPlayerTurnEntry(state, player, events);
-    }
 
     if (
       state.roundNumber >= 2 &&
@@ -308,9 +305,7 @@ export class TurnManager {
     const sheriffEligible = Boolean(
       sheriffPlayer &&
         (!sheriffPlayer.isDead ||
-          state.activeEvent?.effectCode === "EVENT_HN_GHOST_TOWN" ||
-          (state.activeEvent?.effectCode === "EVENT_FOC_DEAD_MAN" &&
-            state.firstEliminatedPlayerId === sheriffPlayer.id))
+          EventRuleRegistry.isDeadPlayerTurnEligible(state, sheriffPlayer))
     );
 
     let forceAdvanceRoundEvent = false;

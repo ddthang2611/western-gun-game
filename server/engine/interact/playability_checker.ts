@@ -3,6 +3,7 @@ import { EngineCard } from "../types/cards";
 import { TargetValidator } from "../combat/target_validator";
 import { BangLimiter } from "../combat/bang_limiter";
 import { EventEngine } from "../events/event_engine";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 import { SkillHooks } from "./skill_hooks";
 import { CardRegistry } from "../cards/card_registry";
 import { getAllEquippedCards, hasEquippedCardByName } from "../utils/inventory";
@@ -97,7 +98,7 @@ export class PlayabilityChecker {
         return false;
       }
       if (
-        state.activeEvent?.effectCode === "EVENT_FOC_RICOCHET" &&
+        EventRuleRegistry.allowsRicochetTarget(state) &&
         others.some(
           (t) =>
             getAllEquippedCards(t).length > 0 ||
@@ -111,7 +112,7 @@ export class PlayabilityChecker {
         (t) => TargetValidator.validate(state, card, player, t).valid
       );
       if (
-        state.activeEvent?.effectCode === "EVENT_FOC_SNIPER" &&
+        EventRuleRegistry.allowsSniperCombo(state) &&
         hasReachableTarget &&
         player.handCards.some(
           (c) =>

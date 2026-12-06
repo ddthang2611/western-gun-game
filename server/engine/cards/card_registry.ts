@@ -525,7 +525,8 @@ export class CardRegistry {
   public static canPlayInPhase2(
     card: EngineCard,
     state?: SimulationState,
-    player?: EnginePlayer
+    player?: EnginePlayer,
+    options?: { skillsSuppressed?: boolean }
   ): boolean {
     const entry = this.get(card);
     if (!entry) return false;
@@ -534,7 +535,7 @@ export class CardRegistry {
       entry.name === "MISSED!" &&
       player &&
       state &&
-      state.activeEvent?.effectCode !== "EVENT_HN_HANGOVER" &&
+      !options?.skillsSuppressed &&
       (player.characters.some((c) => c.name === "Calamity Janet") ||
         player.copiedCharacter?.name === "Calamity Janet")
     ) {

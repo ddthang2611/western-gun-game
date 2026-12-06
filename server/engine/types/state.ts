@@ -8,6 +8,21 @@ export type HpRuleType = "strict" | "balanced" | "juggernaut";
 
 export type ArenaChainStatus = "IDLE" | "ACTIVE_CHAIN" | "SETTLING";
 
+export type DiscardReason =
+  | "PHASE_3_EXCESS"
+  | "RANCH_EXCHANGE"
+  | "JUDGEMENT_CHECK"
+  | "PEYOTE_WRONG"
+  | "PLAYED_CARD"
+  | "EXTRA_COST"
+  | "SKILL_COST"
+  | "REACTION_DEFENSE"
+  | "DESTROYED_IN_PLAY"
+  | "DESTROYED_FROM_HAND"
+  | "DRAW_CHECK"
+  | "ELIMINATION"
+  | "EVENT_CLEANUP";
+
 export type EquipmentSlotKey =
   | "weapon"
   | "barrel"
@@ -184,6 +199,7 @@ export interface SimulationState {
   eventDiscardPile: EngineEventCard[];
   activeEvent: EngineEventCard | null;
   firstEliminatedPlayerId: string | null;
+  deadManReviveUsed: boolean;
   vendettaExtraTurnUsed: boolean;
   pendingCharacterSelect: Map<string, PendingCharacterChoice>;
   pendingTurnStartChoice: PendingTurnStartChoice | null;

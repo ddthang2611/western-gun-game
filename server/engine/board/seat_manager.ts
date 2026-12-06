@@ -1,4 +1,5 @@
 import { EnginePlayer, SimulationState } from "../types/state";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 
 export class SeatManager {
   // Resolve state and player map
@@ -61,10 +62,7 @@ export class SeatManager {
 
     const isEligible = (p: EnginePlayer): boolean => {
       if (!p.isDead) return true;
-      const code = state?.activeEvent?.effectCode;
-      if (code === "EVENT_HN_GHOST_TOWN") return true;
-      if (code === "EVENT_FOC_DEAD_MAN" && state?.firstEliminatedPlayerId === p.id) return true;
-      return false;
+      return state ? EventRuleRegistry.isDeadPlayerTurnEligible(state, p) : false;
     };
 
     const currentIndex = allSeats.findIndex((p) => p.id === currentPlayerId);

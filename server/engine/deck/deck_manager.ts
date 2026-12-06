@@ -1,7 +1,8 @@
 import crypto from "crypto";
 import { EngineCard } from "../types/cards";
-import { SimulationState } from "../types/state";
+import { DiscardReason, SimulationState } from "../types/state";
 import { DomainEvent } from "../types/actions";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 
 export class DeckManager {
   private drawDeck: EngineCard[] = [];
@@ -77,17 +78,14 @@ export class DeckManager {
     state.discardPile.push(...cards);
   }
 
-  // Discard card respecting Abandoned Mine
-  public static discardCardRespectingMine(
+  // Discard card via rule destination
+  public static discardCardWithRule(
     state: SimulationState,
     card: EngineCard,
-    deckManager?: DeckManager,
-    isPhase3Excess: boolean = false
+    reason: DiscardReason,
+    deckManager?: DeckManager
   ): void {
-    if (
-      state.activeEvent?.effectCode === "EVENT_FOC_ABANDONED_MINE" &&
-      isPhase3Excess
-    ) {
+    if (EventRuleRegistry.resolveDiscardDestination(state, reason) === "DECK_TOP") {
       if (deckManager) {
         deckManager.placeOnTopOfDeck(card);
       } else {
@@ -101,6 +99,33 @@ export class DeckManager {
     } else {
       this.discardCard(state, card);
     }
+  }
+
+  // Discard multiple cards via rule destination
+  public static discardCardsWithRule(
+    state: SimulationState,
+    cards: EngineCard[],
+    reason: DiscardReason,
+    deckManager?: DeckManager
+  ): void {
+    for (const card of cards) {
+      this.discardCardWithRule(state, card, reason, deckManager);
+    }
+  }
+
+  // Discard card respecting Abandoned Mine
+  public static discardCardRespectingMine(
+    state: SimulationState,
+    card: EngineCard,
+    deckManager?: DeckManager,
+    isPhase3Excess: boolean = false
+  ): void {
+    this.discardCardWithRule(
+      state,
+      card,
+      isPhase3Excess ? "PHASE_3_EXCESS" : "PLAYED_CARD",
+      deckManager
+    );
   }
 
   // Discard cards respecting Abandoned Mine

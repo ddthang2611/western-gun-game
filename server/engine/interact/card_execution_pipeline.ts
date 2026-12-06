@@ -14,6 +14,7 @@ import { DeckManager } from "../deck/deck_manager";
 import { TargetArea, TargetValidator } from "../combat/target_validator";
 import { BangLimiter } from "../combat/bang_limiter";
 import { EventEngine } from "../events/event_engine";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 import { SeatManager } from "../board/seat_manager";
 import { CardRegistry } from "../cards/card_registry";
 import { ArenaChainManager, ArenaEntryDraft } from "../arena/arena_chain_manager";
@@ -270,11 +271,10 @@ export class CardExecutionPipeline {
       return { ok: false, message: `Unsupported action card: ${card.name}` };
     }
 
-    const code = state.activeEvent?.effectCode;
     const isBangCard = card.name === "BANG!" || isBangSubstitute;
     const isRicochet =
       isBangCard &&
-      code === "EVENT_FOC_RICOCHET" &&
+      EventRuleRegistry.allowsRicochetTarget(state) &&
       Boolean(command.targetArea && command.targetArea !== "HAND");
 
     let resolvedRicochetCardId: string | undefined;
@@ -310,7 +310,7 @@ export class CardExecutionPipeline {
         }
       } else {
         if (
-          code === "EVENT_FOC_SNIPER" &&
+          EventRuleRegistry.allowsSniperCombo(state) &&
           command.discardCardIds &&
           command.discardCardIds.length > 0
         ) {

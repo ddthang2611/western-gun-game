@@ -1,4 +1,5 @@
 import { CardRegistry } from "../cards/card_registry";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 import { EngineCard, Suit } from "../types/cards";
 import { PlayerCommand } from "../types/actions";
 import { SanitizedGameState, SanitizedPlayerState } from "../state/fog_of_war";
@@ -41,14 +42,14 @@ export function getLivingContenders(
   return getAlivePlayers(snapshot, false);
 }
 
-// Check character skill with hangover guard
+// Check character skill with event guard
 export function hasSkill(
   player: SanitizedPlayerState | undefined,
   skillName: string,
   snapshot: SanitizedGameState
 ): boolean {
   if (!player) return false;
-  if (snapshot.activeEvent?.effectCode === "EVENT_HN_HANGOVER") return false;
+  if (EventRuleRegistry.suppressesSkills(snapshot)) return false;
   const target = skillName.trim().toLowerCase();
   const hasBase = (player.characters || []).some(
     (c) => c.name.trim().toLowerCase() === target
@@ -64,7 +65,7 @@ export function isEquipmentEffective(
   turnPlayer: SanitizedPlayerState | undefined,
   snapshot: SanitizedGameState
 ): boolean {
-  if (snapshot.activeEvent?.effectCode === "EVENT_FOC_LASSO") return false;
+  if (EventRuleRegistry.negatesEquipment(snapshot)) return false;
   if (
     turnPlayer &&
     turnPlayer.id !== target.id &&
@@ -80,10 +81,7 @@ export function getEffectiveSuit(
   card: EngineCard,
   snapshot: SanitizedGameState
 ): Suit {
-  const code = snapshot.activeEvent?.effectCode;
-  if (code === "EVENT_HN_BLESSING") return "hearts";
-  if (code === "EVENT_HN_CURSE") return "spades";
-  return card.suit;
+  return EventRuleRegistry.getEffectiveSuit(snapshot, card);
 }
 
 // Check Apache Kid diamond immunity
@@ -157,7 +155,7 @@ export function calculateDistance(
   const toIdx = alive.findIndex((p) => p.id === defender.id);
   if (fromIdx === -1 || toIdx === -1) return Infinity;
 
-  const isAmbush = snapshot.activeEvent?.effectCode === "EVENT_FOC_AMBUSH";
+  const isAmbush = EventRuleRegistry.usesAmbushDistance(snapshot);
   const count = alive.length;
   const diff = Math.abs(fromIdx - toIdx);
   const baseDistance = isAmbush ? 1 : Math.min(diff, count - diff);
@@ -214,19 +212,13 @@ export function getBangLimit(
   snapshot: SanitizedGameState,
   player: SanitizedPlayerState
 ): number {
-  const code = snapshot.activeEvent?.effectCode;
-  if (code === "EVENT_HN_THE_SERMON" && snapshot.turnPlayerId === player.id) {
-    return 0;
-  }
   const turnPlayer = getPlayerById(snapshot, snapshot.turnPlayerId);
   const hasVolcanic =
     normalizeName(player.equipments?.weapon?.name || "") === "VOLCANIC" &&
     isEquipmentEffective(player, turnPlayer, snapshot);
-  let baseLimit = hasVolcanic || hasSkill(player, "Willy the Kid", snapshot) ? Infinity : 1;
-  if (code === "EVENT_HN_SHOOTOUT") {
-    baseLimit = Math.max(baseLimit, 2);
-  }
-  return baseLimit;
+  const baseLimit =
+    hasVolcanic || hasSkill(player, "Willy the Kid", snapshot) ? Infinity : 1;
+  return EventRuleRegistry.getBangLimit(snapshot, player, baseLimit);
 }
 
 // Check if active event blocks playing card
@@ -235,28 +227,20 @@ export function isCardBlockedByEvent(
   player: SanitizedPlayerState,
   card: EngineCard
 ): boolean {
-  const code = snapshot.activeEvent?.effectCode;
-  const name = normalizeName(card.name);
-  if (code === "EVENT_HN_THE_SERMON" && snapshot.turnPlayerId === player.id) {
-    if (name === "BANG!") return true;
-    if (name === "MISSED!" && hasSkill(player, "Calamity Janet", snapshot)) return true;
-  }
-  if (code === "EVENT_HN_THE_REVEREND" && name === "BEER") {
+  if (EventRuleRegistry.canPlayCard(snapshot, player, card)) return true;
+  if (
+    normalizeName(card.name) === "MISSED!" &&
+    hasSkill(player, "Calamity Janet", snapshot) &&
+    EventRuleRegistry.canPlayCard(snapshot, player, { ...card, name: "BANG!" })
+  ) {
     return true;
-  }
-  if (code === "EVENT_FOC_THE_JUDGE") {
-    const def = CardRegistry.get(card);
-    const isInPlay = def
-      ? CardRegistry.isEquippableCard(card)
-      : card.border === "blue" || card.border === "green";
-    if (isInPlay) return true;
   }
   return false;
 }
 
 // Check if Beer heal is permitted
 export function canUseBeerHeal(snapshot: SanitizedGameState): boolean {
-  if (snapshot.activeEvent?.effectCode === "EVENT_HN_THE_REVEREND") return false;
+  if (EventRuleRegistry.disablesBeerRescue(snapshot)) return false;
   return getLivingContenders(snapshot).length > 2;
 }
 

@@ -29,13 +29,9 @@ export class JudgementPhase {
     return SkillHooks.getEffectiveSuit(card, state) === "hearts";
   }
 
-  // Discard card respecting Abandoned Mine
+  // Discard judgement card via rule router
   private static discardJudgementCard(state: SimulationState, card: EngineCard): void {
-    if (state.activeEvent?.effectCode === "EVENT_FOC_ABANDONED_MINE") {
-      DeckManager.placeOnTopOfDeck(state, card);
-    } else {
-      DeckManager.discardCard(state, card);
-    }
+    AtomicEffects.discardCard(state, card, undefined, "JUDGEMENT_CHECK");
   }
 
   // Resolve Dynamite judgement outcome

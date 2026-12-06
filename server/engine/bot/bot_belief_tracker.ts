@@ -1,4 +1,5 @@
 import { SetupDealer } from "../deck/setup_dealer";
+import { EventRuleRegistry } from "../events/event_rule_registry";
 import { DomainEvent } from "../types/actions";
 import { EngineCard } from "../types/cards";
 import { SanitizedGameState } from "../state/fog_of_war";
@@ -16,6 +17,26 @@ interface LikelihoodWeights {
   outlaw: number;
   renegade: number;
 }
+
+const PROBE_SPADE_CARD: EngineCard = {
+  id: "__probe_spade",
+  seq: 0,
+  templateId: "__probe_spade",
+  pack: "base",
+  name: "PROBE",
+  border: "brown",
+  category: "brown",
+  rank: "A",
+  suit: "spades",
+  desc: "",
+};
+
+const PROBE_HEART_CARD: EngineCard = {
+  ...PROBE_SPADE_CARD,
+  id: "__probe_heart",
+  templateId: "__probe_heart",
+  suit: "hearts",
+};
 
 export class BotBeliefTracker {
   private beliefs = new Map<string, BotRoleBelief>();
@@ -101,9 +122,11 @@ export class BotBeliefTracker {
 
   // Estimate preferred Peyote guess from seen cards
   public getPreferredPeyoteColor(snapshot: SanitizedGameState): "RED" | "BLACK" {
-    const code = snapshot.activeEvent?.effectCode;
-    if (code === "EVENT_HN_BLESSING") return "RED";
-    if (code === "EVENT_HN_CURSE") return "BLACK";
+    const suitA = EventRuleRegistry.getEffectiveSuit(snapshot, PROBE_SPADE_CARD);
+    const suitB = EventRuleRegistry.getEffectiveSuit(snapshot, PROBE_HEART_CARD);
+    if (suitA === suitB) {
+      return suitA === "hearts" || suitA === "diamonds" ? "RED" : "BLACK";
+    }
 
     // Standard deck split is near 50/50 red vs black
     const totalPerColor = 40;
@@ -161,8 +184,13 @@ export class BotBeliefTracker {
   ): void {
     const payload = ev.payload || {};
     const actorId: string | undefined =
-      payload.sourcePlayerId ?? payload.fromPlayerId ?? payload.playerId ?? payload.attackerId;
-    const targetId: string | undefined = payload.targetPlayerId ?? payload.victimId;
+      payload.sourcePlayerId ??
+      payload.initiatorId ??
+      payload.fromPlayerId ??
+      payload.playerId ??
+      payload.attackerId;
+    const targetId: string | undefined =
+      payload.targetPlayerId ?? payload.targetId ?? payload.victimId;
 
     if (!actorId || actorId === botId) return;
     const actor = getPlayerById(snapshot, actorId);
@@ -177,9 +205,11 @@ export class BotBeliefTracker {
     const estimatedOutlaws = this.estimateLivingRoleSum(snapshot, "outlaw");
 
     if (
-      ev.type === "BANG_PLAYED" ||
+      ev.type === "BANG_ATTACK_LAUNCHED" ||
+      ev.type === "PUNCH_LAUNCHED" ||
+      ev.type === "SPRINGFIELD_LAUNCHED" ||
+      ev.type === "RICOCHET_SHOT_LAUNCHED" ||
       ev.type === "DUEL_STARTED" ||
-      ev.type === "ATTACK_INITIATED" ||
       ev.type === "DOC_HOLYDAY_BANG"
     ) {
       if (!target || target.id === actor.id) return;
@@ -200,15 +230,22 @@ export class BotBeliefTracker {
     }
 
     if (
-      ev.type === "CARD_DESTROYED" ||
-      ev.type === "CARD_STOLEN" ||
-      ev.type === "PANIC_RESOLVED" ||
-      ev.type === "CAT_BALOU_RESOLVED"
+      ev.type === "CARD_STOLEN_FROM_HAND" ||
+      ev.type === "CARD_DESTROYED_FROM_HAND" ||
+      ev.type === "EQUIPMENT_STOLEN" ||
+      ev.type === "EQUIPMENT_DESTROYED" ||
+      ev.type === "GREEN_CARD_STOLEN" ||
+      ev.type === "GREEN_CARD_DESTROYED" ||
+      ev.type === "JUDGEMENT_STOLEN" ||
+      ev.type === "JUDGEMENT_DESTROYED"
     ) {
       if (!target || target.id === actor.id) return;
       const cardName = String(payload.card?.name ?? payload.destroyedCard?.name ?? "").toUpperCase();
-      const area = String(payload.targetArea ?? "");
-      const removedHazard = cardName === "DYNAMITE" || cardName === "JAIL" || area === "JUDGEMENT";
+      const removedHazard =
+        ev.type === "JUDGEMENT_STOLEN" ||
+        ev.type === "JUDGEMENT_DESTROYED" ||
+        cardName === "DYNAMITE" ||
+        cardName === "JAIL";
 
       if (targetIsSheriff) {
         if (removedHazard) {
@@ -225,9 +262,11 @@ export class BotBeliefTracker {
       return;
     }
 
-    if (ev.type === "JAIL_PLACED" || (ev.type === "JUDGEMENT_PLACED" && payload.card?.name === "JAIL")) {
+    if (ev.type === "JAIL_ATTACHED") {
       if (!target || target.id === actor.id) return;
-      if (targetLikelyOutlaw) {
+      if (targetIsSheriff) {
+        return;
+      } else if (targetLikelyOutlaw) {
         this.multiplyBelief(actorId, { deputy: 1.9, outlaw: 0.4, renegade: 1.7 });
       } else if (targetLikelyDeputy) {
         this.multiplyBelief(actorId, { deputy: 0.3, outlaw: 2.2, renegade: 1.3 });
@@ -236,9 +275,8 @@ export class BotBeliefTracker {
     }
 
     if (
-      ev.type === "TEQUILA_RESOLVED" ||
-      ev.type === "HEAL_RESOLVED" ||
-      ev.type === "EVENT_BLOOD_BROTHERS_RESOLVED"
+      ev.type === "EVENT_BLOOD_BROTHERS_RESOLVED" ||
+      ev.type === "HEAL_RESOLVED"
     ) {
       if (!target || target.id === actor.id) return;
       if (targetIsSheriff) {
@@ -251,12 +289,15 @@ export class BotBeliefTracker {
     }
 
     if (
-      ev.type === "GATLING_PLAYED" ||
-      ev.type === "INDIANS_PLAYED" ||
+      ev.type === "REACTION_AOE_LAUNCHED" ||
       ev.type === "BRAWL_RESOLVED" ||
-      ev.type === "HOWITZER_PLAYED"
+      ev.type === "SALOON_HEALED"
     ) {
-      this.multiplyBelief(actorId, { deputy: 0.85, outlaw: 1.2, renegade: 1.15 });
+      if (ev.type === "SALOON_HEALED") {
+        this.multiplyBelief(actorId, { deputy: 1.15, outlaw: 0.9, renegade: 1.05 });
+      } else {
+        this.multiplyBelief(actorId, { deputy: 0.85, outlaw: 1.2, renegade: 1.15 });
+      }
     }
   }
 

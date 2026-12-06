@@ -45,7 +45,7 @@ export function drawSingleTracked(
   events: DomainEvent[]
 ): { card?: EngineCard; fromDeck: boolean } {
   if (
-    state.activeEvent?.effectCode === "EVENT_FOC_ABANDONED_MINE" &&
+    EventRuleRegistry.drawsFromDiscardPile(state) &&
     state.discardPile.length > 0
   ) {
     const topDiscard = DeckManager.drawTopDiscard(state);
