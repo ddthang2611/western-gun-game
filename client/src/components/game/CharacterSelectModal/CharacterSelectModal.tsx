@@ -133,8 +133,10 @@ export const CharacterSelectModal: React.FC<CharacterSelectModalProps> = ({
     onConfirmRef.current(selectedChars);
   };
 
+  const modalSize = candidates.length <= 4 ? "medium" : "large";
+
   return (
-    <Modal isOpen={true} size="large" onClose={onCancel}>
+    <Modal isOpen={true} size={modalSize} onClose={onCancel}>
       <Modal.Header
         title={t("modals.charSelect.title", {
           selected: selectedIds.length,

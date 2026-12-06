@@ -3,6 +3,8 @@
 .game-table {
   &__sidebar {
     width: var(--sidebar-w, clamp(250px, 19vw, 305px));
+    min-height: 0;
+    align-self: stretch;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -10,6 +12,7 @@
   }
 
   &__sidebar-box {
+    flex-shrink: 0;
     background-color: rgba(34, 25, 19, 0.92);
     border: 1px solid $western-border-wood;
     border-radius: 6px;
@@ -23,11 +26,15 @@
     }
 
     &--log {
-      flex: 1 1 auto;
+      flex: 1 1 0;
       min-height: 0;
+      overflow: hidden;
       padding: 6px 8px;
       display: flex;
       flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      box-sizing: border-box;
       width: 100%;
       font: inherit;
       color: inherit;
@@ -41,11 +48,12 @@
   }
 
   &__log-header {
+    flex-shrink: 0;
     display: flex;
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    margin-bottom: 3px;
+    margin-bottom: 4px;
   }
 
   &__log-expand {
@@ -217,8 +225,13 @@
   }
 
   &__log-list {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    width: 100%;
     overflow-y: auto;
+    padding-right: 4px;
+    box-sizing: border-box;
     font-size: 11.5px;
     line-height: 1.4;
     color: $western-text-muted;
@@ -226,8 +239,6 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    min-height: var(--log-min-h, 224px);
-    max-height: var(--log-max-h, 270px);
 
     .combat-log__player-name {
       font-weight: 800;
@@ -266,6 +277,11 @@
       &--log {
         min-height: 95px;
       }
+    }
+
+    &__log-list {
+      min-height: var(--log-min-h, 170px);
+      max-height: var(--log-max-h, 230px);
     }
   }
 }

@@ -53,7 +53,12 @@ export const CardTooltipContent: React.FC<CardTooltipContentProps> = ({
               aria-label={equipSlotKey ? t(`popover.tag.${tacticalTag}`) : undefined}
             >
               {equipSlotKey ? (
-                <EquipmentSlotIcon slotKey={equipSlotKey} active={true} size={14} />
+                <EquipmentSlotIcon
+                  slotKey={equipSlotKey}
+                  active={false}
+                  size={15}
+                  style={{ color: "#dbeafe" }}
+                />
               ) : (
                 t(`popover.tag.${tacticalTag}`)
               )}

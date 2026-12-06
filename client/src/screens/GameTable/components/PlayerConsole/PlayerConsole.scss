@@ -123,7 +123,7 @@
     justify-content: safe center;
     gap: 8px;
     overflow-x: auto;
-    padding: 12px 10px 12px;
+    padding: 10px 10px 10px;
 
     .game-card {
       width: var(--hand-card-w, clamp(102px, 7.2vw, 118px));
@@ -131,15 +131,15 @@
       aspect-ratio: 250 / 389;
 
       &--selected {
-        transform: translateY(-10px) scale(1.02);
+        transform: translateY(-4px);
       }
 
       &--discard-cost {
-        transform: translateY(-10px) scale(1.02);
+        transform: translateY(-4px);
       }
 
       &--playable:hover {
-        transform: translateY(-8px) scale(1.03);
+        transform: translateY(-4px);
       }
     }
   }
@@ -320,93 +320,134 @@
     &__player-console {
       width: 100%;
       flex-direction: row;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      overflow-x: visible;
+      overflow-x: hidden;
       padding: 4px 8px;
       gap: 6px;
     }
 
     &__console-hand {
-      flex: 1 1 100%;
-      width: 100%;
+      flex: 1 1 0;
+      width: auto;
       min-width: 0;
-      order: -1;
+      order: 0;
     }
 
     &__hand-fan {
-      padding: 8px 4px 2px;
+      padding: 8px 6px;
+      gap: 6px;
 
       .game-card {
-        width: var(--hand-card-w, 78px);
+        width: clamp(64px, 8vw, 84px);
       }
     }
 
     &__console-green {
-      flex: 1 1 140px;
-      min-width: 120px;
-      width: auto;
-      height: var(--green-col-h, 126px);
-      max-height: var(--green-col-h, 126px);
-      padding: 4px;
+      flex: 0 0 auto;
+      width: clamp(128px, 19vw, 178px);
+      height: clamp(116px, 16vw, 146px);
+      max-height: none;
+      padding: 2px;
     }
 
     &__green-grid {
-      height: auto;
+      height: 100%;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 3px;
+      gap: 2px;
     }
 
     &__green-slot {
-      min-height: 24px;
-      padding: 2px 6px;
-      font-size: 11px;
+      min-height: 0;
+      padding: 1px 4px;
+      font-size: 10px;
     }
 
     &__console-heroes {
       flex-shrink: 0;
       padding: 2px 4px;
+      gap: 4px;
 
       .char-portrait--console {
-        width: var(--hero-portrait-w, 78px);
+        width: clamp(62px, 8.5vw, 80px);
       }
     }
 
     &__console-equipments {
-      width: var(--equip-col-w, 144px);
-      height: auto;
-      gap: 3px;
-      padding: 4px;
+      width: clamp(114px, 16vw, 152px);
+      height: clamp(116px, 16vw, 146px);
+      gap: 2px;
+      padding: 2px;
     }
 
     &__equip-slot {
-      min-height: 23px;
-      padding: 2px 6px;
-      gap: 6px;
-      font-size: 11px;
+      min-height: 0;
+      padding: 2px 5px;
+      gap: 4px;
+      font-size: 10px;
     }
 
     &__equip-icon {
-      width: 16px;
-      height: 16px;
+      width: 14px;
+      height: 14px;
     }
   }
 
   @media (max-width: 640px) {
+    &__player-console {
+      padding: 4px 6px;
+      gap: 4px;
+    }
+
+    &__console-equipments {
+      width: 84px;
+      height: 102px;
+    }
+
+    &__equip-slot {
+      padding: 1px 4px;
+      gap: 3px;
+      font-size: 9px;
+    }
+
+    &__equip-icon {
+      width: 12px;
+      height: 12px;
+    }
+
+    &__console-green {
+      width: 96px;
+      height: 102px;
+    }
+
+    &__green-slot {
+      padding: 1px 3px;
+      font-size: 9px;
+    }
+
+    &__console-heroes {
+      padding: 2px;
+
+      .char-portrait--console {
+        width: 54px;
+      }
+    }
+
     &__hand-fan {
       justify-content: flex-start;
-      padding: 20px 10px 8px;
+      padding: 8px 6px 6px;
+      gap: 4px;
 
       .game-card {
-        width: 74px;
+        width: 56px;
 
         &--selected {
-          transform: translateY(-10px) scale(1.02);
+          transform: translateY(-3px);
         }
 
         &--playable:hover {
-          transform: translateY(-8px) scale(1.02);
+          transform: translateY(-3px);
         }
       }
     }
@@ -419,7 +460,7 @@
     }
 
     &__hand-fan {
-      padding: 24px 12px 8px;
+      padding: 10px 12px 8px;
     }
   }
 }

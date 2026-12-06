@@ -263,7 +263,15 @@ export function useTableActions({
         showError(t("table.errors.selectExcessDiscard"));
         return;
       }
-      if (sendLiveCommand("DISCARD_CARD", { discardCardIds: idsToDiscard })) {
+      const shouldEndTurn =
+        vm.excessCardsCount <= 0 || idsToDiscard.length >= vm.excessCardsCount;
+      const sent = shouldEndTurn
+        ? sendLiveCommand(
+            "END_TURN",
+            vm.excessCardsCount > 0 ? { discardCardIds: idsToDiscard } : {}
+          )
+        : sendLiveCommand("DISCARD_CARD", { discardCardIds: idsToDiscard });
+      if (sent) {
         handleCancelSelection();
       }
       return;
@@ -378,6 +386,7 @@ export function useTableActions({
     t,
     triggerVfx,
     vm.effectiveSkillHeroes,
+    vm.excessCardsCount,
     vm.isActionLocked,
     vm.isArenaLocked,
     vm.isMyTurn,
