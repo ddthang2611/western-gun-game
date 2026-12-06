@@ -32,7 +32,7 @@ export interface TurnFlowModalsProps {
   mockHandlers?: MockModalHandlers;
 }
 
-// Render hero select, turn prompt, and store modals
+// Render character select, turn prompt, and store modals
 export const TurnFlowModals: React.FC<TurnFlowModalsProps> = ({
   state,
   vm,
@@ -92,16 +92,16 @@ export const TurnFlowModals: React.FC<TurnFlowModalsProps> = ({
                   onCloseForcedModal?.();
                 }
           }
-          onConfirm={(selectedHeroes) => {
+          onConfirm={(selectedCharacters) => {
             if (isLiveCharSelectOpen) {
-              if (selectedHeroes.length > 0) {
+              if (selectedCharacters.length > 0) {
                 onSendLiveCommand("SELECT_CHARACTERS", {
-                  characterIds: selectedHeroes.map((h) => h.id),
+                  characterIds: selectedCharacters.map((c) => c.id),
                 });
               }
               return;
             }
-            mockHandlers?.resetMockWithHeroes(selectedHeroes);
+            mockHandlers?.resetMockWithCharacters(selectedCharacters);
             setShowCharSelectModal(false);
             onCloseForcedModal?.();
           }}

@@ -18,7 +18,7 @@ import type {
 } from "../utils/tableSelectors";
 
 export interface MockModalHandlers {
-  resetMockWithHeroes: (heroes: Character[]) => void;
+  resetMockWithCharacters: (characters: Character[]) => void;
   resolveMockDrawCheck: (source: "BARREL" | "JOURDONNAIS") => void;
   resolveMockDefensePlayCard: (cardId: string) => void;
   resolveMockDefenseGreen: (greenId: string) => void;
@@ -72,13 +72,13 @@ export interface TableSessionController {
   isWsConnected: boolean;
   state: TableState;
   myHand: Card[];
-  myHeroes: Character[];
+  myCharacters: Character[];
   myHp: number;
   myMaxHp: number;
   myEquipments: EquipmentSlot;
   myGreenCards: GreenCard[];
   myJudgements: { hasJail: boolean; hasDynamite: boolean };
-  candidateHeroesFallback?: Character[];
+  candidateCharactersFallback?: Character[];
   topDiscardFallback?: Card;
   sendLiveCommand?: (type: string, payload?: Record<string, unknown>) => boolean;
   sendLobbyReset?: () => void;

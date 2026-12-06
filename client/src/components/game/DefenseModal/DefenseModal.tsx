@@ -24,7 +24,7 @@ export interface BlueCardInPlayItem {
 export interface DefenseModalProps {
   reaction: PendingReactionInfo;
   myHand: Card[];
-  heroes: Character[];
+  characters: Character[];
   myGreenCards?: GreenCard[];
   myBlueCardsInPlay?: BlueCardInPlayItem[];
   myHp?: number;
@@ -54,18 +54,18 @@ function isGreenMissedCard(cardName: string, catalog?: CardRuleCatalog): boolean
 function isCardEligible(
   card: Card,
   requiredCard: PendingReactionInfo["requiredCard"],
-  heroes: Character[],
+  characters: Character[],
   myCapabilities?: PlayerCapabilitySummary
 ): boolean {
   const canAnyAsMissed = myCapabilities
     ? myCapabilities.canPlayAnyHandAsMissed
-    : heroes.some((h) => h.name === "Elena Fuente");
+    : characters.some((c) => c.name === "Elena Fuente");
   const canBangAsMissed = myCapabilities
     ? myCapabilities.canPlayBangAsMissed
-    : heroes.some((h) => h.name === "Calamity Janet");
+    : characters.some((c) => c.name === "Calamity Janet");
   const canMissedAsBang = myCapabilities
     ? myCapabilities.canPlayMissedAsBang
-    : heroes.some((h) => h.name === "Calamity Janet");
+    : characters.some((c) => c.name === "Calamity Janet");
 
   if (requiredCard === "ANY_HAND") return true;
   if (requiredCard === "MISSED") {
@@ -105,7 +105,7 @@ function resolveRicochetTargetCard(
 export const DefenseModal: React.FC<DefenseModalProps> = ({
   reaction,
   myHand,
-  heroes,
+  characters,
   myGreenCards = [],
   myBlueCardsInPlay = [],
   myHp,
@@ -145,7 +145,7 @@ export const DefenseModal: React.FC<DefenseModalProps> = ({
       ? reaction.canUseSidKetchum
       : myCapabilities?.canSidKetchumRescue !== undefined
       ? myCapabilities.canSidKetchumRescue
-      : heroes.some((h) => h.name === "Sid Ketchum"));
+      : characters.some((c) => c.name === "Sid Ketchum"));
   const isDaltonsDiscard =
     reaction.requiredCard === "BLUE_EQUIP" || reaction.type === "EVENT_DALTONS_DISCARD";
   const isRussianRoulette = reaction.type === "EVENT_RUSSIAN_ROULETTE";
@@ -238,7 +238,7 @@ export const DefenseModal: React.FC<DefenseModalProps> = ({
     card,
     eligible: isNearDeathRescue
       ? canSidRescue || (canBeerRescue && card.name === "BEER")
-      : isCardEligible(card, reaction.requiredCard, heroes, myCapabilities),
+      : isCardEligible(card, reaction.requiredCard, characters, myCapabilities),
   }));
 
   const singleSelectedBeer = canBeerRescue

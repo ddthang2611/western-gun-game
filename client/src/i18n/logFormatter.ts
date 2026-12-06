@@ -141,7 +141,7 @@ function formatStructuredLogInternal(
       const cName = translateCharacter(locale, { name: str("characterName") }).primary.name;
       return resolveLogTemplate(locale, "VERA_CUSTER_COPIED", {
         actor: str("actor"),
-        characterName: cName || "hero",
+        characterName: cName || "character",
         sourceOwnerName: str("sourceOwnerName"),
       });
     }

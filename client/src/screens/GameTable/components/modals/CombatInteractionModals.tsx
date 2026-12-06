@@ -65,7 +65,7 @@ export const CombatInteractionModals: React.FC<CombatInteractionModalsProps> = (
     isStepAnimating,
     opponents,
     activeHand,
-    effectiveSkillHeroes,
+    effectiveSkillCharacters,
     activeGreenCards,
     myBlueCardsInPlay,
     selectedCard,
@@ -127,7 +127,7 @@ export const CombatInteractionModals: React.FC<CombatInteractionModalsProps> = (
         <DefenseModal
           reaction={effectiveDefenseReaction}
           myHand={activeHand}
-          heroes={effectiveSkillHeroes}
+          characters={effectiveSkillCharacters}
           myGreenCards={activeGreenCards}
           myBlueCardsInPlay={myBlueCardsInPlay}
           myHp={vm.activeHp}

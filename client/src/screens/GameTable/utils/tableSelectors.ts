@@ -77,7 +77,7 @@ export interface ComputeTableViewModelParams {
   isMock: boolean;
   isWsConnected: boolean;
   myHand: Card[];
-  myHeroes: Character[];
+  myCharacters: Character[];
   myHp: number;
   myMaxHp: number;
   myEquipments: EquipmentSlot;
@@ -100,9 +100,9 @@ export interface ComputeTableViewModelParams {
 export interface TableViewModel {
   opponents: Player[];
   myPlayer: Player | undefined;
-  activeHeroes: Character[];
-  copiedHero: Character | null;
-  effectiveSkillHeroes: Character[];
+  activeCharacters: Character[];
+  copiedCharacter: Character | null;
+  effectiveSkillCharacters: Character[];
   activeHp: number;
   activeMaxHp: number;
   activeHand: Card[];
@@ -138,9 +138,9 @@ export interface TableViewModel {
 export interface BaseTableContext {
   myPlayerIndex: number;
   myPlayer: Player | undefined;
-  activeHeroes: Character[];
-  copiedHero: Character | null;
-  effectiveSkillHeroes: Character[];
+  activeCharacters: Character[];
+  copiedCharacter: Character | null;
+  effectiveSkillCharacters: Character[];
   activeHp: number;
   activeHand: Card[];
   isMyTurn: boolean;
@@ -150,13 +150,13 @@ export interface BaseTableContext {
   hasBlockingPrompt: boolean;
 }
 
-// Derive player, hero, and turn lock context
+// Derive player, character, and turn lock context
 export function deriveBaseTableContext(params: {
   state: TableState;
   isMock: boolean;
   isWsConnected: boolean;
   myHand: Card[];
-  myHeroes: Character[];
+  myCharacters: Character[];
   myHp: number;
   isArenaBlockingActions?: boolean;
 }): BaseTableContext {
@@ -165,24 +165,24 @@ export function deriveBaseTableContext(params: {
     isMock,
     isWsConnected,
     myHand,
-    myHeroes,
+    myCharacters,
     myHp,
     isArenaBlockingActions = false,
   } = params;
   const myPlayerIndex = state.players.findIndex((p) => p.id === state.myPlayerId);
   const myPlayer = myPlayerIndex === -1 ? undefined : state.players[myPlayerIndex];
-  const activeHeroes = isMock
-    ? myHeroes.length > 0
-      ? myHeroes
+  const activeCharacters = isMock
+    ? myCharacters.length > 0
+      ? myCharacters
       : myPlayer?.characters || []
-    : myPlayer?.characters || myHeroes;
-  const copiedHero = !isMock
+    : myPlayer?.characters || myCharacters;
+  const copiedCharacter = !isMock
     ? state.myCopiedCharacter ?? myPlayer?.copiedCharacter ?? null
     : null;
-  const effectiveSkillHeroes =
-    copiedHero && !activeHeroes.some((h) => h.id === copiedHero.id)
-      ? [...activeHeroes, copiedHero]
-      : activeHeroes;
+  const effectiveSkillCharacters =
+    copiedCharacter && !activeCharacters.some((c) => c.id === copiedCharacter.id)
+      ? [...activeCharacters, copiedCharacter]
+      : activeCharacters;
 
   const activeHp = isMock ? myHp : myPlayer?.hp ?? myHp;
   const activeHand = isMock ? myHand : myPlayer?.handCards ?? myHand;
@@ -216,9 +216,9 @@ export function deriveBaseTableContext(params: {
   return {
     myPlayerIndex,
     myPlayer,
-    activeHeroes,
-    copiedHero,
-    effectiveSkillHeroes,
+    activeCharacters,
+    copiedCharacter,
+    effectiveSkillCharacters,
     activeHp,
     activeHand,
     isMyTurn,
@@ -235,7 +235,7 @@ export function computeTableViewModel({
   isMock,
   isWsConnected,
   myHand,
-  myHeroes,
+  myCharacters,
   myHp,
   myMaxHp,
   myEquipments,
@@ -259,16 +259,16 @@ export function computeTableViewModel({
     isMock,
     isWsConnected,
     myHand,
-    myHeroes,
+    myCharacters,
     myHp,
     isArenaBlockingActions,
   });
   const {
     myPlayerIndex,
     myPlayer,
-    activeHeroes,
-    copiedHero,
-    effectiveSkillHeroes,
+    activeCharacters,
+    copiedCharacter,
+    effectiveSkillCharacters,
     activeHp,
     activeHand,
     isMyTurn,
@@ -317,7 +317,7 @@ export function computeTableViewModel({
   const handLimit = getPhase3HandLimit(
     activeHp,
     state.myCapabilities,
-    effectiveSkillHeroes
+    effectiveSkillCharacters
   );
   const excessCardsCount = Math.max(0, activeHand.length - handLimit);
 
@@ -333,7 +333,7 @@ export function computeTableViewModel({
   const isBangSelected = isBangCardForCapabilities(
     selectedCard,
     state.myCapabilities,
-    effectiveSkillHeroes
+    effectiveSkillCharacters
   );
   const isSniperBangSelected = Boolean(
     isSniperActive && selectedCard && isBangSelected && state.currentPhase !== 3
@@ -421,9 +421,9 @@ export function computeTableViewModel({
   return {
     opponents,
     myPlayer,
-    activeHeroes,
-    copiedHero,
-    effectiveSkillHeroes,
+    activeCharacters,
+    copiedCharacter,
+    effectiveSkillCharacters,
     activeHp,
     activeMaxHp,
     activeHand,

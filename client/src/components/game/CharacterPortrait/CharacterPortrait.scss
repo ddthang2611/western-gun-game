@@ -76,7 +76,7 @@
   }
 
   &--console {
-    width: var(--hero-portrait-w, clamp(110px, 7.8vw, 128px));
+    width: var(--character-portrait-w, clamp(110px, 7.8vw, 128px));
   }
 
   &--modal {

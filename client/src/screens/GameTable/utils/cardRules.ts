@@ -191,7 +191,7 @@ export function getCardTargetDistance(
 export function isBangCardForCapabilities(
   card: Card | undefined,
   capabilities: PlayerCapabilitySummary | undefined,
-  heroesFallback: Character[]
+  charactersFallback: Character[]
 ): boolean {
   if (!card) return false;
   if (card.name === "BANG!") return true;
@@ -200,28 +200,28 @@ export function isBangCardForCapabilities(
   }
   return (
     card.name === "MISSED!" &&
-    heroesFallback.some((h) => h.name === "Calamity Janet")
+    charactersFallback.some((c) => c.name === "Calamity Janet")
   );
 }
 
 // Check BANG eligibility with Calamity Janet
-export function isBangCardForHeroes(
+export function isBangCardForCharacters(
   card: Card | undefined,
-  heroes: Character[]
+  characters: Character[]
 ): boolean {
-  return isBangCardForCapabilities(card, undefined, heroes);
+  return isBangCardForCapabilities(card, undefined, characters);
 }
 
 // Resolve Phase 3 hand limit
 export function getPhase3HandLimit(
   activeHp: number,
   capabilities: PlayerCapabilitySummary | undefined,
-  heroesFallback: Character[]
+  charactersFallback: Character[]
 ): number {
   if (capabilities) {
     return capabilities.phase3HandLimit;
   }
-  return heroesFallback.some((h) => h.name === "Sean Mallory") ? 10 : activeHp;
+  return charactersFallback.some((c) => c.name === "Sean Mallory") ? 10 : activeHp;
 }
 
 // Count equipments, greens, and judgements

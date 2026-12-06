@@ -10,7 +10,7 @@ import "./TableActionBar.scss";
 
 export interface TableActionBarProps {
   myJudgements: { hasJail: boolean; hasDynamite: boolean };
-  heroes?: Character[];
+  characters?: Character[];
   myCapabilities?: PlayerCapabilitySummary;
   myHp?: number;
   myMaxHp?: number;
@@ -41,12 +41,12 @@ export interface TableActionBarProps {
   onConfirmSkill?: () => void;
   onCancel: () => void;
   onEndTurn: () => void;
-  onTriggerSkill?: (heroId: string) => void;
+  onTriggerSkill?: (characterId: string) => void;
 }
 
 export const TableActionBar: React.FC<TableActionBarProps> = ({
   myJudgements,
-  heroes = [],
+  characters = [],
   myCapabilities,
   myHp,
   myMaxHp,
@@ -136,7 +136,7 @@ export const TableActionBar: React.FC<TableActionBarProps> = ({
   const canPlayNow =
     canActInTurn &&
     (canConfirmSelection !== undefined ? canConfirmSelection : hasSelection);
-  const activeSkillHeroes = heroes.filter((hero) => hero.isActiveSkill);
+  const activeSkillCharacters = characters.filter((character) => character.isActiveSkill);
 
   return (
     <section
@@ -186,25 +186,26 @@ export const TableActionBar: React.FC<TableActionBarProps> = ({
 
         <div className="game-table__action-buttons">
           {onTriggerSkill &&
-            activeSkillHeroes.map((hero) => {
+            activeSkillCharacters.map((character) => {
               const skillCap = myCapabilities?.activeSkills.find(
-                (s) => s.characterId === hero.id || s.characterName === hero.name
+                (s) =>
+                  s.characterId === character.id || s.characterName === character.name
               );
               const isAnytimeSkill = skillCap
                 ? Boolean(skillCap.allowOutOfTurn)
-                : hero.name === "Sid Ketchum";
-              const heroCanUse = isAnytimeSkill ? canUseSidAnytime : canUseSkill;
+                : character.name === "Sid Ketchum";
+              const characterCanUse = isAnytimeSkill ? canUseSidAnytime : canUseSkill;
               return (
                 <button
-                  key={hero.id}
+                  key={character.id}
                   type="button"
-                  onClick={() => onTriggerSkill(hero.id)}
-                  disabled={!heroCanUse}
+                  onClick={() => onTriggerSkill(character.id)}
+                  disabled={!characterCanUse}
                   className={`game-table__btn game-table__btn--skill${
                     isSkillMode ? " game-table__btn--skill-active" : ""
                   }`}
                 >
-                  {t("table.skillLabel", { name: hero.name })}
+                  {t("table.skillLabel", { name: character.name })}
                 </button>
               );
             })}

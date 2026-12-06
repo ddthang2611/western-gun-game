@@ -257,7 +257,7 @@
     text-align: left;
   }
 
-  &__console-heroes {
+  &__console-characters {
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -265,14 +265,14 @@
     padding: 4px 8px;
   }
 
-  &__hero-columns-player {
+  &__character-columns-player {
     display: flex;
     justify-content: center;
     align-items: flex-start;
     gap: 8px;
   }
 
-  &__hero-card {
+  &__character-card {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -281,11 +281,11 @@
     background-color: transparent;
   }
 
-  &__hero-portrait-wrap {
+  &__character-portrait-wrap {
     display: block;
   }
 
-  &__hero-hp-col {
+  &__character-hp-col {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -364,13 +364,13 @@
       font-size: 10px;
     }
 
-    &__console-heroes {
+    &__console-characters {
       flex-shrink: 0;
       padding: 2px 4px;
       gap: 4px;
 
       .char-portrait--console {
-        width: clamp(62px, 8.5vw, 80px);
+        width: var(--character-portrait-w, 78px);
       }
     }
 

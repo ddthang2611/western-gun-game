@@ -187,7 +187,7 @@
     color: #e5e7eb;
   }
 
-  // Hero portrait columns + diagonal HP
+  // Character portrait columns and HP
   &__body {
     display: flex;
     align-items: stretch;
@@ -196,7 +196,7 @@
     height: var(--seat-body-h, 150px);
   }
 
-  &__hero-columns {
+  &__character-columns {
     display: flex;
     justify-content: stretch;
     align-items: stretch;
@@ -213,7 +213,7 @@
     }
   }
 
-  &__hero-slot {
+  &__character-slot {
     display: flex;
     width: 100%;
     height: 100%;

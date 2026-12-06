@@ -75,7 +75,7 @@ export const GameTableScreen: React.FC<GameTableScreenProps> = ({
       isWsConnected: liveSession.isWsConnected,
       state: liveSession.state,
       myHand: liveSession.myHand,
-      myHeroes: liveSession.myHeroes,
+      myCharacters: liveSession.myCharacters,
       myHp: liveSession.myHp,
       myMaxHp: liveSession.myMaxHp,
       myEquipments: liveSession.myEquipments,

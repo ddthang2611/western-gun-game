@@ -4,27 +4,33 @@ import { CardTooltipContent, useI18n } from "../../../../i18n";
 import { BulletMeter, CharacterPortrait } from "../../../../components/game";
 import { DebouncedPopover } from "../../../../components/ui";
 
-export interface HeroProfilesProps {
-  heroes: Character[];
+export interface CharacterProfilesProps {
+  characters: Character[];
   myHp?: number;
   myMaxHp?: number;
 }
 
-export const HeroProfiles: React.FC<HeroProfilesProps> = ({
-  heroes,
+export const CharacterProfiles: React.FC<CharacterProfilesProps> = ({
+  characters,
   myHp,
   myMaxHp,
 }) => {
   const { tChar } = useI18n();
-  const displayHeroes = heroes.slice(0, 2);
+  const displayCharacters = characters.slice(0, 2);
 
   return (
-    <div className="game-table__console-heroes" data-flight-anchor="my-heroes">
-      <div className="game-table__hero-columns-player" data-target-origin="player">
-        {displayHeroes.map((hero) => {
-          const charLoc = tChar(hero);
+    <div
+      className="game-table__console-characters"
+      data-flight-anchor="my-characters"
+    >
+      <div
+        className="game-table__character-columns-player"
+        data-target-origin="player"
+      >
+        {displayCharacters.map((character) => {
+          const charLoc = tChar(character);
           return (
-            <div key={hero.id} className="game-table__hero-card">
+            <div key={character.id} className="game-table__character-card">
               <DebouncedPopover
                 content={
                   <CardTooltipContent
@@ -35,13 +41,13 @@ export const HeroProfiles: React.FC<HeroProfilesProps> = ({
                 delayMs={250}
                 touchMode="tap"
               >
-              <div className="game-table__hero-portrait-wrap">
-                <CharacterPortrait
-                  character={hero}
-                  size="console"
-                  showActiveBadge={false}
-                />
-              </div>
+                <div className="game-table__character-portrait-wrap">
+                  <CharacterPortrait
+                    character={character}
+                    size="console"
+                    showActiveBadge={false}
+                  />
+                </div>
               </DebouncedPopover>
             </div>
           );
@@ -49,7 +55,7 @@ export const HeroProfiles: React.FC<HeroProfilesProps> = ({
       </div>
 
       {myHp !== undefined && myMaxHp !== undefined && (
-        <div className="game-table__hero-hp-col">
+        <div className="game-table__character-hp-col">
           <BulletMeter
             currentHp={myHp}
             maxHp={myMaxHp}

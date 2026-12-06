@@ -27,7 +27,7 @@ export interface UseTableSelectionParams {
   activeHand: Card[];
   activeHp: number;
   activeMaxHp: number;
-  effectiveSkillHeroes: Character[];
+  effectiveSkillCharacters: Character[];
   cardRulesCatalog?: CardRuleCatalog;
   myCapabilities?: PlayerCapabilitySummary;
   isSniperActive: boolean;
@@ -47,7 +47,7 @@ export function useTableSelection({
   activeHand,
   activeHp,
   activeMaxHp,
-  effectiveSkillHeroes,
+  effectiveSkillCharacters,
   cardRulesCatalog,
   myCapabilities,
   isSniperActive,
@@ -63,7 +63,7 @@ export function useTableSelection({
   const [skillDiscardIds, setSkillDiscardIds] = useState<string[]>([]);
 
   const selectedCard = activeHand.find((c) => c.id === selectedHandCardId);
-  const handLimit = getPhase3HandLimit(activeHp, myCapabilities, effectiveSkillHeroes);
+  const handLimit = getPhase3HandLimit(activeHp, myCapabilities, effectiveSkillCharacters);
   const excessCardsCount = Math.max(0, activeHand.length - handLimit);
   const requiresExtraDiscard = Boolean(
     selectedCard &&
@@ -73,7 +73,7 @@ export function useTableSelection({
   const isSniperBangSelected = Boolean(
     isSniperActive &&
       selectedCard &&
-      isBangCardForCapabilities(selectedCard, myCapabilities, effectiveSkillHeroes) &&
+      isBangCardForCapabilities(selectedCard, myCapabilities, effectiveSkillCharacters) &&
       currentPhase !== 3
   );
 
@@ -167,7 +167,7 @@ export function useTableSelection({
         isSniperBangSelected &&
         selectedCard &&
         card.id !== selectedCard.id &&
-        isBangCardForCapabilities(card, myCapabilities, effectiveSkillHeroes)
+        isBangCardForCapabilities(card, myCapabilities, effectiveSkillCharacters)
       ) {
         setDiscardCostIds((prev) =>
           prev.includes(card.id) ? prev.filter((id) => id !== card.id) : [card.id]
@@ -188,7 +188,7 @@ export function useTableSelection({
     [
       currentPhase,
       discardCostIds,
-      effectiveSkillHeroes,
+      effectiveSkillCharacters,
       excessCardsCount,
       isMock,
       isMyTurn,
@@ -240,7 +240,7 @@ export function useTableSelection({
   );
 
   const handleTriggerSkill = useCallback(
-    (heroId: string) => {
+    (characterId: string) => {
       if (isTurnLocked) {
         showError(
           isWsConnected ? t("table.errors.paused") : t("table.errors.reconnecting")
@@ -251,21 +251,21 @@ export function useTableSelection({
         return;
       }
 
-      const hero = effectiveSkillHeroes.find((h) => h.id === heroId);
-      if (!hero) return;
+      const character = effectiveSkillCharacters.find((c) => c.id === characterId);
+      if (!character) return;
 
       const skillCap = myCapabilities?.activeSkills.find(
-        (s) => s.characterId === hero.id || s.characterName === hero.name
+        (s) => s.characterId === character.id || s.characterName === character.name
       );
       const resolvedSkillCode =
         skillCap?.code ||
-        (hero.name === "Sid Ketchum"
+        (character.name === "Sid Ketchum"
           ? "SID_KETCHUM_HEAL"
-          : hero.name === "Chuck Wengam"
+          : character.name === "Chuck Wengam"
           ? "CHUCK_WENGAM_SACRIFICE"
-          : hero.name === "Jose Delgado"
+          : character.name === "Jose Delgado"
           ? "JOSE_DELGADO_DRAW"
-          : hero.name === "Doc Holyday"
+          : character.name === "Doc Holyday"
           ? "DOC_HOLYDAY_BANG"
           : "");
 
@@ -278,7 +278,7 @@ export function useTableSelection({
           return;
         }
         if (activeHp >= activeMaxHp) {
-          showError(t("table.errors.skillUnavailable", { hero: hero.name }));
+          showError(t("table.errors.skillUnavailable", { character: character.name }));
           return;
         }
         const neededCards = skillCap?.handDiscardCost ?? 2;
@@ -333,7 +333,7 @@ export function useTableSelection({
         return;
       }
 
-      showError(t("table.errors.skillUnavailable", { hero: hero.name }));
+      showError(t("table.errors.skillUnavailable", { character: character.name }));
     },
     [
       activeHand.length,
@@ -341,7 +341,7 @@ export function useTableSelection({
       activeMaxHp,
       clearSelectionsForSkill,
       clearSkillState,
-      effectiveSkillHeroes,
+      effectiveSkillCharacters,
       hasBlockingPrompt,
       isActionLocked,
       isArenaLocked,
