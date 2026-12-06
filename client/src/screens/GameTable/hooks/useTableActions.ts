@@ -322,7 +322,7 @@ export function useTableActions({
           isBangCardForCapabilities(
             vm.selectedCard,
             state.myCapabilities,
-            vm.effectiveSkillHeroes
+            vm.effectiveSkillCharacters
           )) &&
         !selectedTargetId
       ) {
@@ -385,8 +385,7 @@ export function useTableActions({
     state.players,
     t,
     triggerVfx,
-    vm.effectiveSkillHeroes,
-    vm.excessCardsCount,
+    vm.effectiveSkillCharacters,
     vm.isActionLocked,
     vm.isArenaLocked,
     vm.isMyTurn,

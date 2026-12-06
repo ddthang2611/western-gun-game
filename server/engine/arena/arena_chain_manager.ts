@@ -99,7 +99,7 @@ export class ArenaChainManager {
 
   // Build face-up reference card for Jourdonnais innate check
   public static buildJourdonnaisCard(player: EnginePlayer): EngineCard {
-    const hero =
+    const character =
       player.characters.find((c) => c.name.toLowerCase() === "jourdonnais") ||
       (player.copiedCharacter?.name.toLowerCase() === "jourdonnais"
         ? player.copiedCharacter
@@ -115,8 +115,8 @@ export class ArenaChainManager {
       category: "skill",
       rank: "Q",
       suit: "hearts",
-      desc: hero?.desc || "Innate Barrel: check the top card when targeted by BANG!.",
-      image: hero?.image || "/assets/images/cards/card_barrel.png",
+      desc: character?.desc || "Innate Barrel: check the top card when targeted by BANG!.",
+      image: character?.image || "/assets/images/cards/card_barrel.png",
     };
   }
 

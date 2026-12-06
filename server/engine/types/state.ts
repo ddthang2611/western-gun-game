@@ -23,7 +23,7 @@ export type ArenaOriginZone =
   | "JUDGEMENT"
   | "DECK"
   | "DISCARD"
-  | "HERO"
+  | "CHARACTER"
   | "EVENT";
 
 export type ArenaDestinationZone =

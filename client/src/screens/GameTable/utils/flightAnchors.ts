@@ -32,10 +32,10 @@ export const MY_GREEN_ANCHOR =
   '[data-flight-anchor="my-green"], .game-table__console-green';
 export const MY_EQUIP_ANCHOR =
   '[data-flight-anchor="my-equip"], .game-table__console-equipments';
-export const MY_HERO_ANCHOR =
-  '[data-flight-anchor="my-heroes"], .game-table__console-heroes';
+export const MY_CHARACTER_ANCHOR =
+  '[data-flight-anchor="my-characters"], .game-table__console-characters';
 export const MY_JUDGEMENT_ANCHOR =
-  '[data-flight-anchor="my-judgements"], [data-flight-anchor="my-heroes"], .game-table__console-heroes';
+  '[data-flight-anchor="my-judgements"], [data-flight-anchor="my-characters"], .game-table__console-characters';
 
 export const VFX_COLORS: Record<VfxBeam["type"], string> = {
   bullet: "#ef4444",
@@ -100,8 +100,8 @@ export function resolveOriginAnchor(
     }
     case "JUDGEMENT":
       return isMe ? MY_JUDGEMENT_ANCHOR : seat;
-    case "HERO":
-      return isMe ? MY_HERO_ANCHOR : seat;
+    case "CHARACTER":
+      return isMe ? MY_CHARACTER_ANCHOR : seat;
     case "EVENT":
       return ARENA_ANCHOR;
     case "HAND":
@@ -154,12 +154,12 @@ export function resolveCharacterPoint(
     !playerId || playerId === myId
       ? [
           document.querySelector<HTMLElement>('[data-target-origin="player"]'),
-          document.querySelector<HTMLElement>(MY_HERO_ANCHOR),
-          document.querySelector<HTMLElement>(".game-table__console-heroes"),
+          document.querySelector<HTMLElement>(MY_CHARACTER_ANCHOR),
+          document.querySelector<HTMLElement>(".game-table__console-characters"),
         ]
       : [
           document.querySelector<HTMLElement>(
-            `#seat-${playerId} .opponent-seat__hero-columns`
+            `#seat-${playerId} .opponent-seat__character-columns`
           ),
           document.getElementById(`seat-${playerId}`),
         ];

@@ -3,14 +3,14 @@ import type { EquipmentSlot, Card, GreenCard, Character } from "../../../../type
 import { EquipmentColumn } from "./EquipmentColumn";
 import { HandCardsFan } from "./HandCardsFan";
 import { GreenDelayGrid } from "./GreenDelayGrid";
-import { HeroProfiles } from "./HeroProfiles";
+import { CharacterProfiles } from "./CharacterProfiles";
 import "./PlayerConsole.scss";
 
 export interface PlayerConsoleProps {
   equipments: EquipmentSlot;
   hand: Card[];
   greenCards: GreenCard[];
-  heroes: Character[];
+  characters: Character[];
   myHp: number;
   myMaxHp: number;
   selectedCardId: string | null;
@@ -30,7 +30,7 @@ export const PlayerConsole: React.FC<PlayerConsoleProps> = ({
   equipments,
   hand,
   greenCards,
-  heroes,
+  characters,
   myHp,
   myMaxHp,
   selectedCardId,
@@ -84,8 +84,8 @@ export const PlayerConsole: React.FC<PlayerConsoleProps> = ({
       />
 
       {/* Far Right: Character portraits, names, diagonal HP */}
-      <HeroProfiles
-        heroes={heroes}
+      <CharacterProfiles
+        characters={characters}
         myHp={myHp}
         myMaxHp={myMaxHp}
       />

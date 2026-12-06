@@ -16,7 +16,7 @@
   --center-min-h: 150px;
   --arena-chain-h: 196px;
   --hand-card-w: clamp(102px, 7.2vw, 118px);
-  --hero-portrait-w: clamp(110px, 7.8vw, 128px);
+  --character-portrait-w: clamp(110px, 7.8vw, 128px);
   --equip-col-w: clamp(192px, 14.5vw, 220px);
   --equip-col-h: clamp(182px, 13.5vw, 208px);
   --green-col-w: clamp(230px, 18vw, 280px);
@@ -41,7 +41,7 @@
     --center-min-h: 190px;
     --arena-chain-h: 236px;
     --hand-card-w: clamp(128px, 6.2vw, 158px);
-    --hero-portrait-w: clamp(134px, 6.6vw, 164px);
+    --character-portrait-w: clamp(134px, 6.6vw, 164px);
     --equip-col-w: clamp(228px, 13.5vw, 272px);
     --equip-col-h: clamp(210px, 15.5dvh, 248px);
     --green-col-w: clamp(270px, 16vw, 340px);
@@ -68,7 +68,7 @@
     --center-min-h: 112px;
     --arena-chain-h: clamp(124px, 16.5dvh, 164px);
     --hand-card-w: clamp(86px, 6.8vw, 102px);
-    --hero-portrait-w: clamp(92px, 7.2vw, 110px);
+    --character-portrait-w: clamp(92px, 7.2vw, 110px);
     --equip-col-w: clamp(164px, 13.5vw, 186px);
     --equip-col-h: clamp(148px, 19dvh, 176px);
     --green-col-w: clamp(176px, 15vw, 212px);
@@ -93,7 +93,7 @@
     --center-min-h: 124px;
     --arena-chain-h: 152px;
     --hand-card-w: 80px;
-    --hero-portrait-w: 78px;
+    --character-portrait-w: 78px;
     --equip-col-w: 156px;
     --equip-col-h: auto;
     --green-col-w: auto;
@@ -111,7 +111,7 @@
     --seat-equip-row-h: 16px;
     --arena-chain-h: 118px;
     --hand-card-w: 68px;
-    --hero-portrait-w: 68px;
+    --character-portrait-w: 68px;
     --action-btn-h: 34px;
   }
 
@@ -125,7 +125,7 @@
     --pile-card-w: 78px;
     --arena-chain-h: 146px;
     --hand-card-w: 74px;
-    --hero-portrait-w: 74px;
+    --character-portrait-w: 74px;
     --equip-col-w: 148px;
     --equip-col-h: auto;
     --green-col-h: 126px;

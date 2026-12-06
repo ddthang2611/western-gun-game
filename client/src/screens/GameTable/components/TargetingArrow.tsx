@@ -17,7 +17,7 @@ function hasRenderableBox(el: HTMLElement | null): el is HTMLElement {
 
 function resolveOpponentCharacter(playerId: string): HTMLElement | null {
   const portraitBox = document.querySelector<HTMLElement>(
-    `#seat-${playerId} .opponent-seat__hero-columns`
+    `#seat-${playerId} .opponent-seat__character-columns`
   );
   if (hasRenderableBox(portraitBox)) return portraitBox;
   const seatBox = document.getElementById(`seat-${playerId}`);
@@ -35,8 +35,8 @@ function resolvePlayerOrigin(
 
   const candidates = [
     document.querySelector<HTMLElement>('[data-target-origin="player"]'),
-    document.querySelector<HTMLElement>('[data-flight-anchor="my-heroes"]'),
-    document.querySelector<HTMLElement>(".game-table__console-heroes"),
+    document.querySelector<HTMLElement>('[data-flight-anchor="my-characters"]'),
+    document.querySelector<HTMLElement>(".game-table__console-characters"),
   ];
   return candidates.find(hasRenderableBox) ?? null;
 }

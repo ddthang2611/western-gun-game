@@ -173,7 +173,7 @@ export function formatTurnAndEventLog(ctx: LogFormatContext): StoredLogEntry | n
         p.copiedCharacter && typeof p.copiedCharacter === "object"
           ? (p.copiedCharacter as { name?: string })
           : undefined;
-      const characterName = copied?.name || "hero";
+      const characterName = copied?.name || "character";
       const sourceOwnerName = nameOf(p.sourceOwnerPlayerId, p.sourceOwnerName);
       return pub(
         `${actor} activated [Vera Custer]: copied [${characterName}] from ${sourceOwnerName}.`,

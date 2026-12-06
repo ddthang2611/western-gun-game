@@ -15,14 +15,14 @@ import {
   initialMyEquipments,
   initialMyGreenCards,
   initialMyHand,
-  initialMyHeroes,
+  initialMyCharacters,
 } from "@data/mock/mockGameTable";
 import { resolveEquipmentSlotKey } from "../../../utils/equipments";
 import { TARGETED_SINGLE_CARDS } from "../utils/cardRules";
 import type { SkillModeType } from "../utils/tableSelectors";
 
 export interface UseMockTableSimulationParams {
-  externalHeroes?: Character[];
+  externalCharacters?: Character[];
   showError: (message: string) => void;
 }
 
@@ -34,7 +34,7 @@ const IDLE_ARENA: ArenaChainState = {
 
 // Isolate offline /dev-test mock simulation using the same ArenaChain pipeline as live server
 export function useMockTableSimulation({
-  externalHeroes,
+  externalCharacters,
   showError,
 }: UseMockTableSimulationParams) {
   const [state, setState] = useState<TableState>(() => ({
@@ -42,17 +42,17 @@ export function useMockTableSimulation({
     arenaChain: IDLE_ARENA,
   }));
   const [myHand, setMyHand] = useState<Card[]>(initialMyHand);
-  const [myHeroes, setMyHeroes] = useState<Character[]>(
-    () => externalHeroes || initialMyHeroes
+  const [myCharacters, setMyCharacters] = useState<Character[]>(
+    () => externalCharacters || initialMyCharacters
   );
   const [myHp, setMyHp] = useState(() =>
-    externalHeroes && externalHeroes.length > 0
-      ? Math.min(...externalHeroes.map((h) => h.baseHp))
+    externalCharacters && externalCharacters.length > 0
+      ? Math.min(...externalCharacters.map((c) => c.baseHp))
       : 4
   );
   const [myMaxHp, setMyMaxHp] = useState(() =>
-    externalHeroes && externalHeroes.length > 0
-      ? Math.min(...externalHeroes.map((h) => h.baseHp))
+    externalCharacters && externalCharacters.length > 0
+      ? Math.min(...externalCharacters.map((c) => c.baseHp))
       : 4
   );
   const [myEquipments, setMyEquipments] = useState<EquipmentSlot>(initialMyEquipments);
@@ -778,10 +778,10 @@ export function useMockTableSimulation({
     setMyGreenCards((prev) => prev.map((g) => ({ ...g, isDelay: false })));
   }, [myJudgements.hasDynamite, myJudgements.hasJail, showMockArenaChain, state.myPlayerId]);
 
-  const resetMockWithHeroes = useCallback((selectedHeroes: Character[]) => {
-    if (selectedHeroes.length === 0) return;
-    setMyHeroes(selectedHeroes);
-    const minBaseHp = Math.min(...selectedHeroes.map((h) => h.baseHp));
+  const resetMockWithCharacters = useCallback((selectedCharacters: Character[]) => {
+    if (selectedCharacters.length === 0) return;
+    setMyCharacters(selectedCharacters);
+    const minBaseHp = Math.min(...selectedCharacters.map((c) => c.baseHp));
     setMyHp(minBaseHp);
     setMyMaxHp(minBaseHp);
     setMyHand(initialMyHand);
@@ -792,8 +792,8 @@ export function useMockTableSimulation({
       inFlightCards: [],
       arenaChain: IDLE_ARENA,
       combatLog: [
-        `[${new Date().toLocaleTimeString()}] Reset mock data with heroes: ${selectedHeroes
-          .map((h) => h.name)
+        `[${new Date().toLocaleTimeString()}] Reset mock data with characters: ${selectedCharacters
+          .map((c) => c.name)
           .join(" & ")}.`,
         ...prev.combatLog,
       ],
@@ -833,7 +833,7 @@ export function useMockTableSimulation({
             card: srcCard,
             actorPlayerId: state.myPlayerId,
             actorPlayerName: "You",
-            originZone: source === "BARREL" ? "EQUIPMENT" : "HERO",
+            originZone: source === "BARREL" ? "EQUIPMENT" : "CHARACTER",
             originSlotKey: source === "BARREL" ? "barrel" : undefined,
             actionLabel: `${source} Check`,
           },
@@ -956,7 +956,7 @@ export function useMockTableSimulation({
   return {
     state,
     myHand,
-    myHeroes,
+    myCharacters,
     myHp,
     myMaxHp,
     myEquipments,
@@ -967,7 +967,7 @@ export function useMockTableSimulation({
     playMockGreenCard,
     playMockHandCard,
     endMockTurn,
-    resetMockWithHeroes,
+    resetMockWithCharacters,
     resolveMockDrawCheck,
     resolveMockDefensePlayCard,
     resolveMockDefenseGreen,

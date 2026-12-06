@@ -71,7 +71,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
         isMock,
         isWsConnected,
         myHand: session.myHand,
-        myHeroes: session.myHeroes,
+        myCharacters: session.myCharacters,
         myHp: session.myHp,
         isArenaBlockingActions: animations.isArenaBlockingActions,
       }),
@@ -80,7 +80,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
       isMock,
       isWsConnected,
       session.myHand,
-      session.myHeroes,
+      session.myCharacters,
       session.myHp,
       state,
     ]
@@ -98,7 +98,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
     activeHand: baseCtx.activeHand,
     activeHp: baseCtx.activeHp,
     activeMaxHp: isMock ? session.myMaxHp : baseCtx.myPlayer?.maxHp ?? session.myMaxHp,
-    effectiveSkillHeroes: baseCtx.effectiveSkillHeroes,
+    effectiveSkillCharacters: baseCtx.effectiveSkillCharacters,
     cardRulesCatalog: state.cardRulesCatalog,
     myCapabilities: state.myCapabilities,
     isSniperActive: state.activeEvent?.effectCode === "EVENT_FOC_SNIPER",
@@ -128,7 +128,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
         isMock,
         isWsConnected,
         myHand: session.myHand,
-        myHeroes: session.myHeroes,
+        myCharacters: session.myCharacters,
         myHp: session.myHp,
         myMaxHp: session.myMaxHp,
         myEquipments: session.myEquipments,
@@ -350,7 +350,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
 
       <TableActionBar
         myJudgements={vm.activeJudgements}
-        heroes={vm.effectiveSkillHeroes}
+        characters={vm.effectiveSkillCharacters}
         myCapabilities={state.myCapabilities}
         myHp={vm.activeHp}
         myMaxHp={vm.activeMaxHp}
@@ -384,7 +384,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
         equipments={vm.activeEquipments}
         hand={vm.activeHand}
         greenCards={vm.activeGreenCards}
-        heroes={vm.activeHeroes}
+        characters={vm.activeCharacters}
         myHp={vm.activeHp}
         myMaxHp={vm.activeMaxHp}
         selectedCardId={selection.selectedHandCardId}
@@ -418,7 +418,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
         isMock={isMock}
         isWsConnected={isWsConnected}
         discardCostIds={selection.discardCostIds}
-        effectiveCandidatePool={session.candidateHeroesFallback || EMPTY_CANDIDATES}
+        effectiveCandidatePool={session.candidateCharactersFallback || EMPTY_CANDIDATES}
         showCharSelectModal={ui.showCharSelectModal}
         setShowCharSelectModal={ui.setShowCharSelectModal}
         isCombatLogModalOpen={ui.isCombatLogModalOpen}

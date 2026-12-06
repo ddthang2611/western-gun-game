@@ -188,14 +188,14 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
           </div>
         </div>
 
-        {/* Hero portraits, names, and vertical HP */}
+        {/* Character portraits, names, and vertical HP */}
         <div className="opponent-seat__body">
-          <div className="opponent-seat__hero-columns">
-            {player.characters.slice(0, 2).map((hero) => {
-              const charLoc = tChar(hero);
+          <div className="opponent-seat__character-columns">
+            {player.characters.slice(0, 2).map((character) => {
+              const charLoc = tChar(character);
               return (
                 <DebouncedPopover
-                  key={hero.id}
+                  key={character.id}
                   content={
                     <CardTooltipContent
                       primaryDesc={charLoc.primary.desc}
@@ -204,8 +204,8 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                   }
                   touchMode={canSelect ? "hold" : "tap"}
                 >
-                  <div className="opponent-seat__hero-slot">
-                    <CharacterPortrait character={hero} size="seat" />
+                  <div className="opponent-seat__character-slot">
+                    <CharacterPortrait character={character} size="seat" />
                   </div>
                 </DebouncedPopover>
               );

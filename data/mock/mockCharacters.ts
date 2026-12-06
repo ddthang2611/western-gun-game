@@ -262,6 +262,6 @@ export const allMockCharacters: CatalogCharacter[] = [
     desc: "For one whole round, she gains the same ability of another character in play of her choice.",
     image: "/assets/images/characters/char_vera_custer.png",
     isActiveSkill: true,
-    skillName: "Copy Hero Ability",
+    skillName: "Copy Character Ability",
   },
 ];

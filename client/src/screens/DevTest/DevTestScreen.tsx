@@ -3,7 +3,7 @@ import type { Character } from "../../types/game";
 import { LanguageSwitcher } from "../../i18n";
 import { BulletMeter } from "../../components/game";
 import { allMockCharacters } from "@data/mock/mockCharacters";
-import { initialMyHeroes } from "@data/mock/mockGameTable";
+import { initialMyCharacters } from "@data/mock/mockGameTable";
 import {
   mockPendingReaction,
   mockGeneralStore,
@@ -36,7 +36,8 @@ export const DevTestScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<DevTab>("table");
   const [packFilter, setPackFilter] = useState<PackFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [equippedHeroes, setEquippedHeroes] = useState<Character[]>(initialMyHeroes);
+  const [equippedCharacters, setEquippedCharacters] =
+    useState<Character[]>(initialMyCharacters);
   const [forcedModal, setForcedModal] = useState<DevForcedModalType>(null);
   const [mockLobbyPlayers, setMockLobbyPlayers] = useState<MockLobbySeat[]>(INITIAL_MOCK_LOBBY);
   const [kickFeedback, setKickFeedback] = useState<string>(
@@ -52,8 +53,8 @@ export const DevTestScreen: React.FC = () => {
     return matchesPack && matchesQuery;
   });
 
-  const assignHeroSlot = (slotIndex: 0 | 1, character: Character) => {
-    setEquippedHeroes((prev) => {
+  const assignCharacterSlot = (slotIndex: 0 | 1, character: Character) => {
+    setEquippedCharacters((prev) => {
       const next = [...prev];
       next[slotIndex] = character;
       return next.slice(0, 2);
@@ -112,7 +113,7 @@ export const DevTestScreen: React.FC = () => {
                 onClick={() => setForcedModal("char_select")}
                 className="dev-test__modal-btn"
               >
-                Hero Select (31)
+                Character Select (31)
               </button>
               <button
                 type="button"
@@ -155,9 +156,9 @@ export const DevTestScreen: React.FC = () => {
       {activeTab === "table" && (
         <div className="dev-test__table-wrap">
           <MockGameTableScreen
-            key={equippedHeroes.map((h) => h.id).join("_")}
-            externalHeroes={equippedHeroes}
-            candidateHeroesOverride={allMockCharacters}
+            key={equippedCharacters.map((c) => c.id).join("_")}
+            externalCharacters={equippedCharacters}
+            candidateCharactersOverride={allMockCharacters}
             forcedModal={forcedModal}
             onCloseForcedModal={() => setForcedModal(null)}
             mockScenarioReaction={mockPendingReaction}
@@ -235,17 +236,17 @@ export const DevTestScreen: React.FC = () => {
                 <div className="dev-test__char-actions">
                   <button
                     type="button"
-                    onClick={() => assignHeroSlot(0, ch)}
+                    onClick={() => assignCharacterSlot(0, ch)}
                     className="dev-test__equip-btn"
                   >
-                    Equip Hero 1
+                    Equip Character 1
                   </button>
                   <button
                     type="button"
-                    onClick={() => assignHeroSlot(1, ch)}
+                    onClick={() => assignCharacterSlot(1, ch)}
                     className="dev-test__equip-btn"
                   >
-                    Equip Hero 2
+                    Equip Character 2
                   </button>
                 </div>
               </article>

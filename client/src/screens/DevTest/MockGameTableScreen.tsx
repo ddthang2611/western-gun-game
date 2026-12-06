@@ -5,7 +5,10 @@ import type {
   GeneralStoreInfo,
   PendingReactionInfo,
 } from "../../types/game";
-import { initialMockState, mockCandidateHeroes } from "@data/mock/mockGameTable";
+import {
+  initialMockState,
+  mockCandidateCharacters,
+} from "@data/mock/mockGameTable";
 import { GameTableView } from "../GameTable/GameTableView";
 import { useTableUi } from "../GameTable/hooks/useTableUi";
 import { useMockTableSimulation } from "../GameTable/hooks/useMockTableSimulation";
@@ -14,8 +17,8 @@ import type { TableSessionController } from "../GameTable/types/tableSession";
 
 export interface MockGameTableScreenProps {
   onBackToLobby?: () => void;
-  externalHeroes?: Character[];
-  candidateHeroesOverride?: Character[];
+  externalCharacters?: Character[];
+  candidateCharactersOverride?: Character[];
   forcedModal?: DevForcedModalType;
   onCloseForcedModal?: () => void;
   mockScenarioReaction?: PendingReactionInfo | null;
@@ -26,8 +29,8 @@ export interface MockGameTableScreenProps {
 // Isolated mock game table for dev sandbox
 export const MockGameTableScreen: React.FC<MockGameTableScreenProps> = ({
   onBackToLobby,
-  externalHeroes,
-  candidateHeroesOverride,
+  externalCharacters,
+  candidateCharactersOverride,
   forcedModal = null,
   onCloseForcedModal,
   mockScenarioReaction,
@@ -36,7 +39,7 @@ export const MockGameTableScreen: React.FC<MockGameTableScreenProps> = ({
 }) => {
   const ui = useTableUi();
   const mockSession = useMockTableSimulation({
-    externalHeroes,
+    externalCharacters,
     showError: ui.showError,
   });
 
@@ -46,17 +49,18 @@ export const MockGameTableScreen: React.FC<MockGameTableScreenProps> = ({
       isWsConnected: true,
       state: mockSession.state,
       myHand: mockSession.myHand,
-      myHeroes: mockSession.myHeroes,
+      myCharacters: mockSession.myCharacters,
       myHp: mockSession.myHp,
       myMaxHp: mockSession.myMaxHp,
       myEquipments: mockSession.myEquipments,
       myGreenCards: mockSession.myGreenCards,
       myJudgements: mockSession.myJudgements,
-      candidateHeroesFallback: candidateHeroesOverride || mockCandidateHeroes,
+      candidateCharactersFallback:
+        candidateCharactersOverride || mockCandidateCharacters,
       topDiscardFallback: initialMockState.topDiscard,
       mockActions: mockSession,
     }),
-    [candidateHeroesOverride, mockSession]
+    [candidateCharactersOverride, mockSession]
   );
 
   return (

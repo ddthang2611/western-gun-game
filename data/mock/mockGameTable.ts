@@ -529,9 +529,9 @@ export const initialMyHand: Card[] = [
   },
 ];
 
-export const initialMyHeroes: Character[] = [
+export const initialMyCharacters: Character[] = [
   {
-    id: "hero_doc",
+    id: "character_doc",
     name: "Doc Holyday",
     baseHp: 4,
     desc: "During their turn, discard 2 cards to shoot a free BANG!.",
@@ -600,7 +600,7 @@ export const initialMyGreenCards: GreenCard[] = [
   },
 ];
 
-export const mockCandidateHeroes: Character[] = [
+export const mockCandidateCharacters: Character[] = [
   {
     id: "c1",
     name: "Bart Cassidy",

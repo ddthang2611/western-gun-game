@@ -28,7 +28,7 @@ export function resolveBarrelOutcome(
       card: sourceCheckCard,
       actorPlayerId: player.id,
       actorPlayerName: player.name,
-      originZone: checkSource === "BARREL" ? "EQUIPMENT" : "HERO",
+      originZone: checkSource === "BARREL" ? "EQUIPMENT" : "CHARACTER",
       originSlotKey: checkSource === "BARREL" ? "barrel" : undefined,
       actionLabel: checkSource === "BARREL" ? "BARREL Check" : "Jourdonnais Check",
     },
