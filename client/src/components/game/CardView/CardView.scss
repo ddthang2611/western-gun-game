@@ -1,5 +1,6 @@
 @use "../../../styles/variables" as *;
 @use "../../../styles/mixins" as *;
+@use "../../../styles/breakpoints" as bp;
 
 .game-card {
   color: $western-text-dark;
@@ -107,10 +108,12 @@
   &--playable {
     cursor: pointer;
 
-    &:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 0 0 2px $western-border-focus, 0 0 14px $western-border-focus, 0 6px 12px rgba(0, 0, 0, 0.65);
-      z-index: 50;
+    @include bp.hover-fine {
+      &:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 0 0 2px $western-border-focus, 0 0 14px $western-border-focus, 0 6px 12px rgba(0, 0, 0, 0.65);
+        z-index: 50;
+      }
     }
   }
 

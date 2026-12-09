@@ -36,7 +36,9 @@ const resolveArenaTailCenter = (
   const sampleCardW =
     firstRect && firstRect.width > 0
       ? firstRect.width
-      : window.innerWidth <= 640
+      : window.innerWidth <= 540
+      ? 58
+      : window.innerWidth <= 900 && window.innerHeight > window.innerWidth
       ? 88
       : window.innerWidth >= 2100 && window.innerHeight >= 1100
       ? 136
@@ -59,7 +61,8 @@ const resolveArenaTailCenter = (
       ? Math.min(total - 1, Math.max(0, item.arenaQueueIndex))
       : slots.length;
 
-  const maxOverlap = total > 8 ? 84 : 62;
+  const ratio = total > 8 ? 0.68 : 0.56;
+  const maxOverlap = Math.min(total > 8 ? 84 : 62, Math.floor(sampleCardW * ratio));
   const overlap =
     total > 1
       ? Math.min(
@@ -67,7 +70,7 @@ const resolveArenaTailCenter = (
           Math.floor((maxOverlap * (total - 1)) / Math.max(total, 2))
         )
       : 0;
-  const formulaStepX = Math.max(36, sampleCardW - overlap);
+  const formulaStepX = Math.max(20, sampleCardW - overlap);
 
   const prevSlotRect =
     slots.length >= 2 ? slots[slots.length - 2].getBoundingClientRect() : undefined;

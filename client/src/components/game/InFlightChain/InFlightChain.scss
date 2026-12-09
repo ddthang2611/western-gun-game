@@ -1,4 +1,5 @@
 @use "../../../styles/variables" as *;
+@use "../../../styles/breakpoints" as bp;
 
 @keyframes settleInArena {
   from {
@@ -34,6 +35,7 @@
   padding: 4px 10px;
   box-sizing: border-box;
   overflow-x: auto;
+  overflow-y: hidden;
 
   &--empty {
     min-height: var(--arena-chain-h, 196px);
@@ -43,20 +45,17 @@
     pointer-events: none;
   }
 
-  @media (min-width: 2100px) and (min-height: 1100px) {
+  @include bp.tier-l3-wide {
     max-width: min(100%, 960px);
-
-    .game-card {
-      width: 136px;
-    }
   }
 
-  @media (max-width: 640px) {
-    padding: 4px 6px;
+  @include bp.portrait-all {
+    max-width: 100%;
+    padding: 2px 6px;
+  }
 
-    .game-card {
-      width: 88px;
-    }
+  @include bp.tier-p1 {
+    padding: 2px 4px;
   }
 
   &--exiting {
@@ -77,6 +76,10 @@
     align-items: flex-end;
     justify-content: center;
     padding: 8px 10px 4px;
+
+    @include bp.tier-p1 {
+      padding: 4px 4px 2px;
+    }
   }
 
   &__tail-anchor {
@@ -97,7 +100,7 @@
     transition: transform 0.2s ease, margin 0.2s ease;
 
     .game-card {
-      width: clamp(106px, 7.6vw, 128px);
+      width: var(--arena-card-w, clamp(106px, 7.6vw, 128px));
       height: auto;
       aspect-ratio: 250 / 389;
     }
@@ -112,9 +115,11 @@
       }
     }
 
-    &:hover {
-      transform: translateY(-8px);
-      z-index: 100 !important;
+    @include bp.hover-fine {
+      &:hover {
+        transform: translateY(-8px);
+        z-index: 100 !important;
+      }
     }
   }
 
@@ -139,6 +144,12 @@
     white-space: nowrap;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
     pointer-events: none;
+
+    @include bp.tier-p1 {
+      bottom: 3px;
+      padding: 1px 4px;
+      font-size: 8px;
+    }
 
     &--good {
       background: rgba(22, 101, 52, 0.95);

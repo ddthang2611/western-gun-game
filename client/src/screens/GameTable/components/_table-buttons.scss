@@ -1,5 +1,6 @@
 @use "sass:color";
 @use "../../../styles/variables" as *;
+@use "../../../styles/breakpoints" as bp;
 
 .game-table__btn {
   padding: 7px 14px;
@@ -14,8 +15,10 @@
   flex-shrink: 0;
   transition: background-color 0.15s ease, opacity 0.15s ease;
 
-  &:hover {
-    background-color: color.adjust($western-bg-surface, $lightness: 6%);
+  @include bp.hover-fine {
+    &:hover {
+      background-color: color.adjust($western-bg-surface, $lightness: 6%);
+    }
   }
 
   &:disabled {
@@ -28,8 +31,10 @@
     color: #e5e7eb;
     font-size: 12px;
 
-    &:hover {
-      background-color: color.adjust(#3b2a20, $lightness: 8%);
+    @include bp.hover-fine {
+      &:hover {
+        background-color: color.adjust(#3b2a20, $lightness: 8%);
+      }
     }
   }
 
@@ -38,8 +43,10 @@
     color: #1a1512;
     border-color: $western-border-gold;
 
-    &:hover {
-      background-color: color.adjust($western-text-gold, $lightness: 6%);
+    @include bp.hover-fine {
+      &:hover {
+        background-color: color.adjust($western-text-gold, $lightness: 6%);
+      }
     }
   }
 
@@ -48,8 +55,10 @@
     color: #ffffff;
     border-color: $western-danger;
 
-    &:hover {
-      background-color: color.adjust($western-danger-dark, $lightness: 6%);
+    @include bp.hover-fine {
+      &:hover {
+        background-color: color.adjust($western-danger-dark, $lightness: 6%);
+      }
     }
   }
 
@@ -58,8 +67,10 @@
     color: #ffffff;
     border-color: #14b8a6;
 
-    &:hover:not(:disabled) {
-      background-color: color.adjust(#0f766e, $lightness: 6%);
+    @include bp.hover-fine {
+      &:hover:not(:disabled) {
+        background-color: color.adjust(#0f766e, $lightness: 6%);
+      }
     }
   }
 
@@ -73,8 +84,10 @@
     border-color: #6ee7b7;
     box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
 
-    &:hover:not(:disabled) {
-      background-color: color.adjust(#10b981, $lightness: 6%);
+    @include bp.hover-fine {
+      &:hover:not(:disabled) {
+        background-color: color.adjust(#10b981, $lightness: 6%);
+      }
     }
   }
 }

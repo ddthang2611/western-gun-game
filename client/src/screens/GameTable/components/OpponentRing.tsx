@@ -142,24 +142,30 @@ export const OpponentRing: React.FC<OpponentRingProps> = ({
     );
   };
 
-  return (
-    <section className="game-table__opponents-arena">
-      <div className="game-table__opponents-wing game-table__opponents-wing--top">
-        {topOpps.map(renderSeat)}
-      </div>
+  const hasWings = leftOpps.length > 0 || rightOpps.length > 0;
 
-      <div className="game-table__opponents-middle">
+  return (
+    <section
+      className="game-table__opponents-arena"
+      data-opponent-count={opponents.length}
+      data-has-wings={hasWings ? "true" : "false"}
+    >
+      <div className="game-table__opponents-seats">
         <div className="game-table__opponents-wing game-table__opponents-wing--left">
           {leftOpps.map(renderSeat)}
         </div>
 
-        <div className="game-table__center-stage" data-flight-anchor="center-stage">
-          {centerNode}
+        <div className="game-table__opponents-wing game-table__opponents-wing--top">
+          {topOpps.map(renderSeat)}
         </div>
 
         <div className="game-table__opponents-wing game-table__opponents-wing--right">
           {rightOpps.map(renderSeat)}
         </div>
+      </div>
+
+      <div className="game-table__center-stage" data-flight-anchor="center-stage">
+        {centerNode}
       </div>
     </section>
   );

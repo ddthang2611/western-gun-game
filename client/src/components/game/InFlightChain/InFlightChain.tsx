@@ -28,18 +28,37 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
   const safeCards = cards || [];
   const cardCount = safeCards.length;
 
-  // Keep enough left edge visible while fitting multi-target AoE chains cleanly
-  const maxOverlap = cardCount > 8 ? 84 : 62;
-  const overlapMargin =
-    cardCount > 1
-      ? Math.min(maxOverlap, Math.floor((maxOverlap * (cardCount - 1)) / Math.max(cardCount, 2)))
-      : 0;
-
+  // Keep enough left edge visible across phone portrait and desktop card sizes
   useLayoutEffect(() => {
     const fan = fanRef.current;
     if (!fan) return;
-    fan.style.setProperty("--chain-overlap", cardCount > 1 ? `-${overlapMargin}px` : "0px");
-  }, [cardCount, overlapMargin]);
+
+    const updateOverlap = () => {
+      if (cardCount <= 1) {
+        fan.style.setProperty("--chain-overlap", "0px");
+        return;
+      }
+      const cardEl = fan.querySelector<HTMLElement>(".game-card");
+      const cardWidth = cardEl
+        ? cardEl.offsetWidth || cardEl.getBoundingClientRect().width
+        : 106;
+      const ratio = cardCount > 8 ? 0.68 : 0.56;
+      const maxOverlap = Math.min(cardCount > 8 ? 84 : 62, Math.floor(cardWidth * ratio));
+      const overlap = Math.min(
+        maxOverlap,
+        Math.floor((maxOverlap * (cardCount - 1)) / Math.max(cardCount, 2))
+      );
+      fan.style.setProperty("--chain-overlap", `-${overlap}px`);
+    };
+
+    updateOverlap();
+    window.addEventListener("resize", updateOverlap);
+    window.addEventListener("orientationchange", updateOverlap);
+    return () => {
+      window.removeEventListener("resize", updateOverlap);
+      window.removeEventListener("orientationchange", updateOverlap);
+    };
+  }, [cardCount]);
 
   if (cardCount === 0) {
     return (

@@ -271,6 +271,9 @@ export const UI_VI: Record<string, string> = {
   "table.skillBtn.jose": "Jose (Lá xanh -> +2)",
   "table.skillBtn.doc": "Doc bắn (2 lá)",
   "table.characterCopied": "Đang mượn: {name}",
+  "table.rotatePortraitTitle": "Khuyến nghị xoay dọc màn hình",
+  "table.rotatePortraitDesc": "Hãy xoay dọc thiết bị để hiển thị rõ và đầy đủ bàn chơi.",
+  "table.rotatePortraitDismiss": "Tiếp tục xem",
 
   "modals.combatLog.title": "Nhật ký trận đấu",
   "modals.combatLog.empty": "Chưa có diễn biến nào.",

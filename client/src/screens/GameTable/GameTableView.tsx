@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
 import type { Character } from "../../types/game";
 import { InFlightChain } from "../../components/game";
@@ -14,6 +14,7 @@ import { TableModals } from "./components/TableModals";
 import { useTableAnimations } from "./hooks/useTableAnimations";
 import { useTableSelection } from "./hooks/useTableSelection";
 import { useTableActions } from "./hooks/useTableActions";
+import { useVisualViewport } from "./hooks/useVisualViewport";
 import { dispatchGameEventChoreography } from "./utils/gameEventChoreography";
 import {
   computeTableViewModel,
@@ -42,6 +43,24 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
   bindMatchReset,
 }) => {
   const { t } = useI18n();
+  const tableRootRef = useRef<HTMLDivElement | null>(null);
+  const [isRotateHintDismissed, setIsRotateHintDismissed] = useState(false);
+  useVisualViewport(tableRootRef);
+
+  useEffect(() => {
+    const syncOrientationReset = () => {
+      if (window.matchMedia?.("(orientation: portrait)").matches) {
+        setIsRotateHintDismissed(false);
+      }
+    };
+    window.addEventListener("orientationchange", syncOrientationReset);
+    window.addEventListener("resize", syncOrientationReset);
+    return () => {
+      window.removeEventListener("orientationchange", syncOrientationReset);
+      window.removeEventListener("resize", syncOrientationReset);
+    };
+  }, []);
+
   const { state, isMock, isWsConnected } = session;
   const animations = useTableAnimations(state.myPlayerId, state.arenaChain);
 
@@ -212,7 +231,32 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
       : null;
 
   return (
-    <div className="game-table">
+    <div ref={tableRootRef} className="game-table">
+      {!isRotateHintDismissed && (
+        <div
+          className="game-table__rotate-hint"
+          role="dialog"
+          aria-modal="false"
+          aria-label={t("table.rotatePortraitTitle")}
+        >
+          <div className="game-table__rotate-hint-card">
+            <div className="game-table__rotate-hint-title">
+              {t("table.rotatePortraitTitle")}
+            </div>
+            <p className="game-table__rotate-hint-desc">
+              {t("table.rotatePortraitDesc")}
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsRotateHintDismissed(true)}
+              className="game-table__btn game-table__btn--secondary game-table__rotate-hint-btn"
+            >
+              {t("table.rotatePortraitDismiss")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {ui.errorNotice && (
         <div className="game-table__error-toast" role="alert">
           {ui.errorNotice}

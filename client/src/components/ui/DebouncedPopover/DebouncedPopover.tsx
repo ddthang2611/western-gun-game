@@ -89,16 +89,19 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
   }, [clearTimer]);
 
   const isRecentTouch = () => Date.now() - lastTouchAtRef.current < 800;
+  const isTouchOnlyEnv = () =>
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(hover: none) and (pointer: coarse)").matches);
 
   const handleMouseEnter = (e: React.MouseEvent) => {
-    if (isRecentTouch()) return;
+    if (isRecentTouch() || isTouchOnlyEnv()) return;
     clearTimer();
     initialPosRef.current = { x: e.clientX, y: e.clientY };
     scheduleOpen();
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (isRecentTouch() || !initialPosRef.current || isVisible) return;
+    if (isRecentTouch() || isTouchOnlyEnv() || !initialPosRef.current || isVisible) return;
     const dx = Math.abs(e.clientX - initialPosRef.current.x);
     const dy = Math.abs(e.clientY - initialPosRef.current.y);
 
@@ -236,9 +239,13 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
       }
     };
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", handleClose);
+    window.addEventListener("orientationchange", handleClose);
     document.addEventListener("pointerdown", onDocPointerDown, true);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", handleClose);
+      window.removeEventListener("orientationchange", handleClose);
       document.removeEventListener("pointerdown", onDocPointerDown, true);
     };
   }, [isVisible, handleClose]);
@@ -275,7 +282,7 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
       onClickCapture={handleClickCapture}
       onContextMenu={handleContextMenu}
       onFocus={() => {
-        if (isRecentTouch()) return;
+        if (isRecentTouch() || isTouchOnlyEnv()) return;
         clearTimer();
         scheduleOpen();
       }}

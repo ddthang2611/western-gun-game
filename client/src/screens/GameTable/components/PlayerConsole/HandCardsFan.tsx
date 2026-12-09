@@ -50,22 +50,36 @@ export const HandCardsFan: React.FC<HandCardsFanProps> = ({
         return;
       }
 
+      const isCoarse = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+      const minVisiblePx = Math.min(38, Math.floor(cardWidth * 0.58));
+      const maxOverlap = isCoarse
+        ? Math.max(0, Math.floor(cardWidth - minVisiblePx))
+        : Math.floor(cardWidth * 0.68);
       const overlap = -Math.min(
-        Math.floor(cardWidth * 0.68),
+        maxOverlap,
         Math.ceil((totalWidth - availableWidth) / Math.max(1, cardCount - 1))
       );
       fanEl.style.setProperty("--hand-overlap", `${overlap}px`);
     };
 
     updateOverlap();
+    window.addEventListener("resize", updateOverlap);
+    window.addEventListener("orientationchange", updateOverlap);
 
     if (typeof ResizeObserver === "undefined") {
-      return;
+      return () => {
+        window.removeEventListener("resize", updateOverlap);
+        window.removeEventListener("orientationchange", updateOverlap);
+      };
     }
 
     const observer = new ResizeObserver(updateOverlap);
     observer.observe(fanEl);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateOverlap);
+      window.removeEventListener("orientationchange", updateOverlap);
+    };
   }, [cardCount]);
 
   return (

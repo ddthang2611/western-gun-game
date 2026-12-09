@@ -1,5 +1,6 @@
 @use "../../../styles/variables" as *;
 @use "../../../styles/mixins" as *;
+@use "../../../styles/breakpoints" as bp;
 
 @keyframes seatNearDeathPulse {
   0%,
@@ -49,11 +50,16 @@
   transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   box-sizing: border-box;
 
+  // Priority 2: active turn in lime-green and yellow
   &--active-turn {
-    border: 2.5px solid #ef4444;
-    box-shadow: 0 0 18px rgba(239, 68, 68, 0.72), inset 0 0 12px rgba(239, 68, 68, 0.22);
+    border: 2.5px solid #a3e635;
+    box-shadow:
+      0 0 16px rgba(134, 239, 172, 0.5),
+      0 0 8px rgba(250, 204, 21, 0.4),
+      inset 0 0 12px rgba(190, 242, 100, 0.18);
   }
 
+  // Priority 1: near-death red warning overrides active turn
   &--near-death {
     border: 2.5px solid #ef4444;
     animation: seatNearDeathPulse 0.9s ease-in-out infinite;
@@ -64,8 +70,10 @@
     box-shadow: 0 0 12px rgba(22, 163, 74, 0.6);
     cursor: pointer;
 
-    &:hover {
-      transform: translateY(-2px);
+    @include bp.hover-fine {
+      &:hover {
+        transform: translateY(-2px);
+      }
     }
   }
 
@@ -221,8 +229,10 @@
     cursor: pointer;
     transition: transform 0.15s ease;
 
-    &:hover {
-      transform: scale(1.02);
+    @include bp.hover-fine {
+      &:hover {
+        transform: scale(1.02);
+      }
     }
   }
 
@@ -399,5 +409,163 @@
   &__equip-name {
     min-width: 0;
     @include text-truncate;
+  }
+
+  @include bp.tier-p2 {
+    padding: 4px 5px;
+    gap: 5px;
+
+    &__judgements {
+      left: -4px;
+      top: 28px;
+      gap: 4px;
+
+      .ui-badge--diamond {
+        width: 22px;
+        height: 22px;
+        font-size: 11px;
+      }
+    }
+
+    &__header {
+      min-height: 20px;
+      padding-bottom: 2px;
+      padding-right: 40px;
+    }
+
+    &__hand-count {
+      top: 3px;
+      right: 5px;
+      height: 18px;
+    }
+
+    &__hand-fan {
+      width: 18px;
+      height: 14px;
+    }
+
+    &__hand-num {
+      font-size: 11px;
+    }
+
+    &__body {
+      gap: 3px;
+    }
+
+    &__green-list {
+      grid-auto-rows: minmax(15px, 1fr);
+      gap: 2px;
+    }
+
+    &__equip-row {
+      padding: 0 3px;
+    }
+  }
+
+  @include bp.tier-p1 {
+    padding: 3px 4px;
+    gap: 4px;
+
+    &__judgements {
+      left: 2px;
+      top: 18px;
+      gap: 2px;
+
+      .ui-badge--diamond {
+        width: 16px;
+        height: 16px;
+        font-size: 9px;
+      }
+    }
+
+    &__main-pane {
+      gap: 2px;
+    }
+
+    &__header {
+      min-height: 16px;
+      padding-bottom: 1px;
+      padding-right: 30px;
+    }
+
+    &__player-meta {
+      gap: 2px;
+
+      .ui-badge--tag {
+        padding: 1px 3px;
+        font-size: 7.5px;
+      }
+    }
+
+    &__hand-count {
+      top: 2px;
+      right: 4px;
+      height: 15px;
+      gap: 2px;
+    }
+
+    &__hand-fan {
+      width: 14px;
+      height: 12px;
+    }
+
+    &__mini-card {
+      width: 6px;
+      height: 9px;
+
+      &--center {
+        left: 4px;
+      }
+
+      &--right {
+        left: 8px;
+      }
+    }
+
+    &__hand-num {
+      font-size: 10.5px;
+    }
+
+    &__body {
+      gap: 3px;
+    }
+
+    &__character-columns {
+      gap: 2px;
+    }
+
+    &__side-meta {
+      gap: 1px;
+      justify-content: center;
+    }
+
+    &__distance {
+      font-size: 8.5px;
+      padding: 0 3px;
+    }
+
+    &__equip-rows {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(2, var(--seat-equip-row-h, 11px));
+      gap: 2px;
+    }
+
+    &__equip-placeholder-icon {
+      width: 10px;
+      height: 10px;
+    }
+
+    &__green-pane {
+      padding-left: 3px;
+    }
+
+    &__green-list {
+      grid-auto-rows: minmax(11px, 1fr);
+      gap: 1.5px;
+    }
+
+    &__equip-row {
+      padding: 0 2px;
+    }
   }
 }

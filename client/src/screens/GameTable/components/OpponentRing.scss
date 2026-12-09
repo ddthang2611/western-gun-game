@@ -1,17 +1,42 @@
+@use "../../../styles/breakpoints" as bp;
+
 .game-table {
   &__opponents-arena {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "top"
+      "center";
+    column-gap: 14px;
+    row-gap: 10px;
+    align-items: center;
     width: 100%;
     flex: 1;
+    min-height: 0;
+
+    &[data-has-wings="true"] {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "top top top"
+        "left center right";
+    }
+  }
+
+  &__opponents-seats {
+    display: contents;
   }
 
   &__opponents-wing {
     display: flex;
     gap: 10px;
 
+    &:empty {
+      display: none;
+    }
+
     &--top {
+      grid-area: top;
       justify-content: space-evenly;
       align-items: flex-start;
       width: 100%;
@@ -28,20 +53,17 @@
     }
 
     &--left {
+      grid-area: left;
       flex-direction: column-reverse;
+    }
+
+    &--right {
+      grid-area: right;
     }
   }
 
-  &__opponents-middle {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 14px;
-    flex: 1;
-    width: 100%;
-  }
-
   &__center-stage {
+    grid-area: center;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -50,21 +72,20 @@
     min-height: var(--center-min-h, 150px);
     width: 100%;
     padding: 0 8px;
+    box-sizing: border-box;
   }
 
-  @media (min-width: 2100px) and (min-height: 1100px) {
+  @include bp.tier-l3-wide {
     &__opponents-arena {
-      gap: 14px;
-    }
-
-    &__opponents-middle {
-      gap: 18px;
+      column-gap: 18px;
+      row-gap: 14px;
     }
   }
 
-  @media (max-height: 860px) and (min-width: 1025px) {
+  @include bp.tier-l2 {
     &__opponents-arena {
-      gap: 6px;
+      column-gap: 8px;
+      row-gap: 6px;
     }
 
     &__opponents-wing {
@@ -76,25 +97,85 @@
     }
   }
 
-  @media (max-width: 640px) {
-    &__opponents-middle {
+  // Portrait mode: unified opponent grid above pinned Card Arena
+  @include bp.portrait-all {
+    &__opponents-arena,
+    &__opponents-arena[data-has-wings="true"] {
+      display: flex;
       flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 6px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    &__opponents-seats {
+      flex: 1 1 0;
+      min-height: 0;
+      width: 100%;
+      display: grid;
+      align-content: start;
       gap: 8px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px;
+      box-sizing: border-box;
     }
 
     &__opponents-wing {
-      &--left,
-      &--right {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: center;
-        width: 100%;
+      display: contents;
+
+      &:empty {
+        display: none;
       }
     }
 
     &__center-stage {
-      order: 3;
-      padding: 4px 0;
+      flex: 0 0 auto;
+      padding: 0 4px;
+      min-height: var(--center-min-h, 124px);
+    }
+  }
+
+  @include bp.tier-p3 {
+    &__opponents-seats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+  }
+
+  @include bp.tier-p2 {
+    &__opponents-seats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    &__opponents-arena[data-opponent-count="5"] &__opponents-seats,
+    &__opponents-arena[data-opponent-count="6"] &__opponents-seats,
+    &__opponents-arena[data-opponent-count="7"] &__opponents-seats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+  }
+
+  @include bp.tier-p1 {
+    &__opponents-arena,
+    &__opponents-arena[data-has-wings="true"] {
+      gap: 4px;
+    }
+
+    &__opponents-seats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      padding: 1px;
+    }
+
+    &__center-stage {
+      padding: 0 2px;
     }
   }
 }

@@ -1,5 +1,6 @@
 @use "../../../../styles/variables" as *;
 @use "../../../../styles/mixins" as *;
+@use "../../../../styles/breakpoints" as bp;
 
 @keyframes consoleNearDeathPulse {
   0%,
@@ -26,12 +27,18 @@
     gap: 10px;
     border-top: 1px solid $western-border-wood;
     z-index: 10;
+    flex-shrink: 0;
 
+    // Priority 2: active turn in lime-green and yellow
     &--active-turn {
-      border-top: 2.5px solid #ef4444;
-      box-shadow: 0 -4px 20px rgba(239, 68, 68, 0.45), inset 0 2px 12px rgba(239, 68, 68, 0.18);
+      border-top: 2.5px solid #a3e635;
+      box-shadow:
+        0 -4px 18px rgba(134, 239, 172, 0.45),
+        0 -2px 8px rgba(250, 204, 21, 0.35),
+        inset 0 2px 12px rgba(190, 242, 100, 0.16);
     }
 
+    // Priority 1: near-death red warning overrides active turn
     &--near-death {
       border-top: 2.5px solid #ef4444;
       animation: consoleNearDeathPulse 0.9s ease-in-out infinite;
@@ -123,6 +130,8 @@
     justify-content: safe center;
     gap: 8px;
     overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
     padding: 10px 10px 10px;
 
     .game-card {
@@ -138,8 +147,10 @@
         transform: translateY(-4px);
       }
 
-      &--playable:hover {
-        transform: translateY(-4px);
+      @include bp.hover-fine {
+        &--playable:hover {
+          transform: translateY(-4px);
+        }
       }
     }
   }
@@ -158,8 +169,10 @@
       }
     }
 
-    &:hover {
-      z-index: 55;
+    @include bp.hover-fine {
+      &:hover {
+        z-index: 55;
+      }
     }
 
     &.game-table__hand-card-wrapper--selected {
@@ -222,8 +235,10 @@
       box-shadow: 0 0 10px rgba(74, 222, 128, 0.42);
       cursor: pointer;
 
-      &:hover {
-        background-color: rgba(34, 197, 94, 0.44);
+      @include bp.hover-fine {
+        &:hover {
+          background-color: rgba(34, 197, 94, 0.44);
+        }
       }
     }
 
@@ -293,7 +308,7 @@
     padding-left: 2px;
   }
 
-  @media (min-width: 2100px) and (min-height: 1100px) {
+  @include bp.tier-l3-wide {
     &__equip-slot {
       font-size: 13.5px;
       padding: 4px 12px;
@@ -309,100 +324,130 @@
     }
   }
 
-  @media (max-width: 1366px) and (min-width: 1025px) {
-    &__equip-icon {
-      width: 18px;
-      height: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
+  @include bp.tier-l2 {
     &__player-console {
-      width: 100%;
-      flex-direction: row;
-      flex-wrap: nowrap;
-      align-items: center;
-      justify-content: space-between;
-      overflow-x: hidden;
-      padding: 4px 8px;
-      gap: 6px;
-    }
-
-    &__console-hand {
-      flex: 1 1 0;
-      width: auto;
-      min-width: 0;
-      order: 0;
+      padding: 2px 10px 6px;
+      gap: 8px;
     }
 
     &__hand-fan {
-      padding: 8px 6px;
-      gap: 6px;
+      padding: 8px 10px 6px;
+    }
 
-      .game-card {
-        width: clamp(64px, 8vw, 84px);
-      }
+    &__equip-slot {
+      padding: 2px 7px;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    &__equip-icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    &__green-slot {
+      font-size: 10px;
+      padding: 2px 4px;
+    }
+  }
+
+  // Portrait B6: two-row grid (Hand fan on top, Equip 2x3 + Green + Characters below)
+  @include bp.portrait-all {
+    &__player-console {
+      display: grid;
+      grid-template-columns: var(--equip-col-w, 160px) minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        "hand hand hand"
+        "equip green chars";
+      align-items: center;
+      padding: 4px max(8px, calc((100% - var(--table-stage-max-w, 100%)) / 2 + 8px)) 6px;
+      gap: 6px;
+      overflow: hidden;
+    }
+
+    &__console-hand {
+      grid-area: hand;
+      width: 100%;
+      min-width: 0;
+    }
+
+    &__hand-fan {
+      padding: 6px 6px 4px;
+      gap: 6px;
+    }
+
+    &__console-equipments {
+      grid-area: equip;
+      width: var(--equip-col-w, 160px);
+      height: var(--equip-col-h, 100px);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 3px;
+      padding: 2px;
+    }
+
+    &__equip-slot {
+      padding: 2px 5px;
+      gap: 4px;
+      font-size: 10.5px;
+    }
+
+    &__equip-icon {
+      width: 15px;
+      height: 15px;
     }
 
     &__console-green {
-      flex: 0 0 auto;
-      width: clamp(128px, 19vw, 178px);
-      height: clamp(116px, 16vw, 146px);
-      max-height: none;
+      grid-area: green;
+      width: 100%;
+      min-width: 0;
+      height: var(--green-col-h, 100px);
       padding: 2px;
     }
 
     &__green-grid {
-      height: 100%;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 2px;
+      grid-auto-rows: minmax(18px, 1fr);
+      gap: 3px;
     }
 
     &__green-slot {
-      min-height: 0;
       padding: 1px 4px;
       font-size: 10px;
     }
 
     &__console-characters {
-      flex-shrink: 0;
+      grid-area: chars;
       padding: 2px 4px;
       gap: 4px;
+    }
 
-      .char-portrait--console {
-        width: var(--character-portrait-w, 78px);
+    &__character-columns-player {
+      gap: 4px;
+    }
+  }
+
+  @include bp.tier-p1 {
+    &__player-console {
+      padding: 3px 6px 4px;
+      gap: 4px;
+    }
+
+    &__hand-fan {
+      padding: 5px 4px 3px;
+      gap: 4px;
+
+      .game-card {
+        &--selected,
+        &--discard-cost {
+          transform: translateY(-3px);
+        }
       }
     }
 
     &__console-equipments {
-      width: clamp(114px, 16vw, 152px);
-      height: clamp(116px, 16vw, 146px);
       gap: 2px;
-      padding: 2px;
-    }
-
-    &__equip-slot {
-      min-height: 0;
-      padding: 2px 5px;
-      gap: 4px;
-      font-size: 10px;
-    }
-
-    &__equip-icon {
-      width: 14px;
-      height: 14px;
-    }
-  }
-
-  @media (max-width: 640px) {
-    &__player-console {
-      padding: 4px 6px;
-      gap: 4px;
-    }
-
-    &__console-equipments {
-      width: 84px;
-      height: 102px;
+      padding: 1px;
     }
 
     &__equip-slot {
@@ -412,13 +457,17 @@
     }
 
     &__equip-icon {
-      width: 12px;
-      height: 12px;
+      width: 13px;
+      height: 13px;
     }
 
     &__console-green {
-      width: 96px;
-      height: 102px;
+      padding: 1px;
+    }
+
+    &__green-grid {
+      grid-auto-rows: minmax(16px, 1fr);
+      gap: 2px;
     }
 
     &__green-slot {
@@ -426,41 +475,17 @@
       font-size: 9px;
     }
 
-    &__console-heroes {
-      padding: 2px;
+    &__console-characters {
+      padding: 1px 2px;
+      gap: 3px;
 
-      .char-portrait--console {
-        width: 54px;
+      &:has(.game-table__character-card:nth-child(2)) .char-portrait--console {
+        width: calc(var(--character-portrait-w, 52px) * 0.84);
       }
     }
 
-    &__hand-fan {
-      justify-content: flex-start;
-      padding: 8px 6px 6px;
-      gap: 4px;
-
-      .game-card {
-        width: 56px;
-
-        &--selected {
-          transform: translateY(-3px);
-        }
-
-        &--playable:hover {
-          transform: translateY(-3px);
-        }
-      }
-    }
-  }
-
-  @media (max-height: 820px) and (min-width: 1025px) {
-    &__player-console {
-      padding: 2px 10px 6px;
-      gap: 8px;
-    }
-
-    &__hand-fan {
-      padding: 10px 12px 8px;
+    &__character-columns-player {
+      gap: 3px;
     }
   }
 }

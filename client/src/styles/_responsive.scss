@@ -1,7 +1,8 @@
-// Responsive dimension tokens for GameTable across phone, tablet, FHD, and 32-inch displays
+@use "./breakpoints" as bp;
 
+// Responsive dimension tokens across portrait and landscape display tiers
 .game-table {
-  // Baseline: 24-inch 1920x1080 desktop
+  // Baseline L3: 24-inch 1920x1080 landscape desktop
   --seat-w: 286px;
   --seat-h: 268px;
   --seat-body-h: 150px;
@@ -10,11 +11,14 @@
   --seat-name-size: 12.5px;
   --seat-slot-size: 10px;
   --sidebar-w: clamp(250px, 18.5vw, 305px);
+  --sidebar-strip-h: 56px;
   --pile-card-w: 96px;
   --log-min-h: 224px;
   --log-max-h: 270px;
+  --log-btn-w: 56px;
   --center-min-h: 150px;
   --arena-chain-h: 196px;
+  --arena-card-w: clamp(106px, 7.6vw, 128px);
   --hand-card-w: clamp(102px, 7.2vw, 118px);
   --character-portrait-w: clamp(110px, 7.8vw, 128px);
   --equip-col-w: clamp(192px, 14.5vw, 220px);
@@ -23,10 +27,11 @@
   --green-col-h: clamp(164px, 12vw, 186px);
   --action-btn-h: 42px;
   --action-btn-w: 152px;
+  --topbar-h: 46px;
   --table-stage-max-w: 100%;
 
-  // 32-inch QHD (2560x1440) and 4K (3840x2160) displays
-  @media (min-width: 2100px) and (min-height: 1100px) {
+  // L3 Wide: 32-inch QHD (2560x1440) and 4K (3840x2160) landscape
+  @include bp.tier-l3-wide {
     --seat-w: clamp(320px, 14.5vw, 384px);
     --seat-h: clamp(296px, 22.5dvh, 350px);
     --seat-body-h: clamp(168px, 13dvh, 204px);
@@ -40,6 +45,7 @@
     --log-max-h: 380px;
     --center-min-h: 190px;
     --arena-chain-h: 236px;
+    --arena-card-w: 136px;
     --hand-card-w: clamp(128px, 6.2vw, 158px);
     --character-portrait-w: clamp(134px, 6.6vw, 164px);
     --equip-col-w: clamp(228px, 13.5vw, 272px);
@@ -51,85 +57,150 @@
     --table-stage-max-w: 2480px;
   }
 
-  // High-res tablets (2500x1600 @ DPR 2.0 => 1250x800) and compact laptops
-  @media (min-width: 1025px) and (max-width: 1480px),
-    (min-width: 1025px) and (max-height: 860px) {
-    --seat-w: clamp(216px, 18.8vw, 256px);
-    --seat-h: clamp(192px, 24.5dvh, 228px);
-    --seat-body-h: clamp(96px, 12.2dvh, 122px);
-    --seat-green-w: clamp(68px, 5.8vw, 78px);
+  // L2: Tablet landscape (1250x800, 1024x768) and compact laptops
+  @include bp.tier-l2 {
+    --seat-w: clamp(188px, 18.2vw, 256px);
+    --seat-h: clamp(184px, 24dvh, 228px);
+    --seat-body-h: clamp(92px, 11.8dvh, 122px);
+    --seat-green-w: clamp(64px, 5.6vw, 78px);
     --seat-equip-row-h: 18px;
     --seat-name-size: 11.5px;
     --seat-slot-size: 9.5px;
-    --sidebar-w: clamp(214px, 17.5vw, 252px);
+    --sidebar-w: clamp(196px, 17.5vw, 252px);
     --pile-card-w: 76px;
     --log-min-h: 180px;
     --log-max-h: 230px;
     --center-min-h: 112px;
-    --arena-chain-h: clamp(124px, 16.5dvh, 164px);
-    --hand-card-w: clamp(86px, 6.8vw, 102px);
-    --character-portrait-w: clamp(92px, 7.2vw, 110px);
-    --equip-col-w: clamp(164px, 13.5vw, 186px);
-    --equip-col-h: clamp(148px, 19dvh, 176px);
-    --green-col-w: clamp(176px, 15vw, 212px);
-    --green-col-h: clamp(138px, 17.5dvh, 166px);
+    --arena-chain-h: clamp(120px, 16dvh, 164px);
+    --arena-card-w: clamp(84px, 6.6vw, 104px);
+    --hand-card-w: clamp(82px, 6.8vw, 102px);
+    --character-portrait-w: clamp(86px, 7.2vw, 110px);
+    --equip-col-w: clamp(152px, 13.5vw, 186px);
+    --equip-col-h: clamp(144px, 19dvh, 176px);
+    --green-col-w: clamp(164px, 15vw, 212px);
+    --green-col-h: clamp(134px, 17.5dvh, 166px);
     --action-btn-h: 36px;
     --action-btn-w: 132px;
   }
 
-  // Split-screen, tablet portrait, and phone landscape
-  @media (max-width: 1024px) {
-    --seat-w: clamp(218px, 29.5vw, 268px);
-    --seat-h: 224px;
-    --seat-body-h: 120px;
-    --seat-green-w: 74px;
+  // L1: Landscape phone fallback if notice dismissed
+  @include bp.tier-l1 {
+    --seat-w: clamp(158px, 20vw, 210px);
+    --seat-h: clamp(136px, 31dvh, 168px);
+    --seat-body-h: 68px;
+    --seat-green-w: 58px;
+    --seat-equip-row-h: 14px;
+    --seat-name-size: 10.5px;
+    --seat-slot-size: 8.5px;
+    --sidebar-w: clamp(164px, 19vw, 204px);
+    --pile-card-w: 56px;
+    --center-min-h: 72px;
+    --arena-chain-h: 92px;
+    --arena-card-w: 62px;
+    --hand-card-w: 58px;
+    --character-portrait-w: 54px;
+    --equip-col-w: 132px;
+    --equip-col-h: 98px;
+    --green-col-w: 144px;
+    --green-col-h: 98px;
+    --action-btn-h: 32px;
+    --action-btn-w: 104px;
+  }
+
+  // P3: Large tablet portrait, vertical PC monitor, tall split-window
+  @include bp.tier-p3 {
+    --topbar-h: 48px;
+    --seat-w: 100%;
+    --seat-h: clamp(164px, 13.8dvh, 192px);
+    --seat-body-h: clamp(78px, 6.8dvh, 96px);
+    --seat-green-w: 78px;
     --seat-equip-row-h: 18px;
-    --seat-name-size: 12px;
+    --seat-name-size: 12.5px;
     --seat-slot-size: 9.5px;
     --sidebar-w: 100%;
-    --pile-card-w: 84px;
-    --log-min-h: 170px;
-    --log-max-h: 230px;
-    --center-min-h: 124px;
-    --arena-chain-h: 152px;
-    --hand-card-w: 80px;
-    --character-portrait-w: 78px;
-    --equip-col-w: 156px;
-    --equip-col-h: auto;
+    --sidebar-strip-h: 84px;
+    --pile-card-w: 50px;
+    --log-btn-w: 74px;
+    --center-min-h: 168px;
+    --arena-chain-h: 176px;
+    --arena-card-w: 108px;
+    --hand-card-w: 104px;
+    --character-portrait-w: 76px;
+    --equip-col-w: clamp(176px, 23vw, 224px);
+    --equip-col-h: 116px;
     --green-col-w: auto;
-    --green-col-h: 132px;
-    --action-btn-h: 42px;
-    --action-btn-w: 128px;
+    --green-col-h: 116px;
+    --action-btn-h: 44px;
+    --action-btn-w: 138px;
+    --table-stage-max-w: 1080px;
   }
 
-  // Short landscape phones
-  @media (max-height: 540px) and (max-width: 1024px) {
-    --seat-w: clamp(196px, 28vw, 236px);
-    --seat-h: 184px;
-    --seat-body-h: 92px;
+  // P2: Tablet portrait & unfolded foldables (541px..900px portrait)
+  @include bp.tier-p2 {
+    --topbar-h: 44px;
+    --seat-w: 100%;
+    --seat-h: clamp(122px, 13.5dvh, 152px);
+    --seat-body-h: clamp(54px, 6dvh, 72px);
     --seat-green-w: 66px;
-    --seat-equip-row-h: 16px;
-    --arena-chain-h: 118px;
-    --hand-card-w: 68px;
-    --character-portrait-w: 68px;
-    --action-btn-h: 34px;
+    --seat-equip-row-h: 15px;
+    --seat-name-size: 11.5px;
+    --seat-slot-size: 9px;
+    --sidebar-w: 100%;
+    --sidebar-strip-h: 72px;
+    --pile-card-w: 44px;
+    --log-btn-w: 64px;
+    --center-min-h: 136px;
+    --arena-chain-h: 142px;
+    --arena-card-w: 88px;
+    --hand-card-w: 88px;
+    --character-portrait-w: 64px;
+    --equip-col-w: clamp(150px, 24vw, 196px);
+    --equip-col-h: 98px;
+    --green-col-w: auto;
+    --green-col-h: 98px;
+    --action-btn-h: 42px;
+    --action-btn-w: 122px;
   }
 
-  // Phone portrait
-  @media (max-width: 640px) {
-    --seat-w: min(100%, 312px);
-    --seat-h: 236px;
-    --seat-body-h: 126px;
-    --seat-green-w: 78px;
-    --seat-equip-row-h: 19px;
-    --pile-card-w: 78px;
-    --arena-chain-h: 146px;
-    --hand-card-w: 74px;
-    --character-portrait-w: 74px;
-    --equip-col-w: 148px;
-    --equip-col-h: auto;
-    --green-col-h: 126px;
-    --action-btn-h: 42px;
-    --action-btn-w: 108px;
+  // P1: Phone portrait (<= 540px)
+  @include bp.tier-p1 {
+    --topbar-h: 38px;
+    --seat-w: 100%;
+    --seat-h: 94px;
+    --seat-body-h: 38px;
+    --seat-green-w: 44px;
+    --seat-equip-row-h: 11px;
+    --seat-name-size: 10.5px;
+    --seat-slot-size: 8px;
+    --sidebar-w: 100%;
+    --sidebar-strip-h: 56px;
+    --pile-card-w: 34px;
+    --log-btn-w: 52px;
+    --center-min-h: 88px;
+    --arena-chain-h: 92px;
+    --arena-card-w: 58px;
+    --hand-card-w: 72px;
+    --character-portrait-w: 52px;
+    --equip-col-w: clamp(96px, 28vw, 134px);
+    --equip-col-h: 82px;
+    --green-col-w: auto;
+    --green-col-h: 82px;
+    --action-btn-h: 38px;
+    --action-btn-w: 104px;
+  }
+
+  // Compact P1 for short portrait screens (e.g. 375x667)
+  @media (max-width: 540px) and (max-height: 700px) {
+    --seat-h: 84px;
+    --seat-body-h: 32px;
+    --sidebar-strip-h: 50px;
+    --pile-card-w: 30px;
+    --center-min-h: 74px;
+    --arena-chain-h: 78px;
+    --arena-card-w: 50px;
+    --hand-card-w: 62px;
+    --character-portrait-w: 46px;
+    --equip-col-h: 74px;
+    --green-col-h: 74px;
   }
 }

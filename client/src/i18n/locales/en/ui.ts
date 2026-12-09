@@ -271,6 +271,9 @@ export const UI_EN: Record<string, string> = {
   "table.skillBtn.jose": "Jose (Blue -> +2)",
   "table.skillBtn.doc": "Doc Shot (2 Cards)",
   "table.characterCopied": "Copied: {name}",
+  "table.rotatePortraitTitle": "Portrait Mode Recommended",
+  "table.rotatePortraitDesc": "Rotate your device to portrait orientation for the full game table.",
+  "table.rotatePortraitDismiss": "Continue anyway",
 
   "modals.combatLog.title": "Match Chronicle",
   "modals.combatLog.empty": "No actions recorded yet.",

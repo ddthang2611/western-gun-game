@@ -99,6 +99,7 @@ export const TargetingArrow: React.FC<TargetingArrowProps> = ({
 
     updateArrow();
     window.addEventListener("resize", updateArrow);
+    window.addEventListener("orientationchange", updateArrow);
     window.addEventListener("scroll", updateArrow, true);
 
     let observer: ResizeObserver | null = null;
@@ -113,6 +114,7 @@ export const TargetingArrow: React.FC<TargetingArrowProps> = ({
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", updateArrow);
+      window.removeEventListener("orientationchange", updateArrow);
       window.removeEventListener("scroll", updateArrow, true);
     };
   }, [isActive, sourcePlayerId, targetPlayerId, myPlayerId, hasSourceSelection, isSkillOrigin]);
