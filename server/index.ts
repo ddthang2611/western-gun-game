@@ -7,8 +7,15 @@ import express from "express";
 import cors from "cors";
 import { WebSocketServer } from "ws";
 import { CONFIG } from "./config";
-import { getRuntimeDatabase, isDatabaseUnlocked, unlockCatalogDatabase } from "./db/database";
+import {
+  getCatalogAssetBlob,
+  getRuntimeDatabase,
+  hasCatalogVaultFile,
+  isDatabaseUnlocked,
+  unlockCatalogDatabase,
+} from "./db/database";
 import { CatalogRepository } from "./db/catalog_repository";
+import { SessionRepository } from "./db/session_repository";
 import { LobbyManager } from "./ws/lobby_handler";
 import { TunnelManager } from "./tunnel/tunnel_manager";
 import { getExpansionCatalog } from "./engine/events/expansion_config";
@@ -36,6 +43,7 @@ async function startServer() {
   // Initialize Runtime Database
   try {
     getRuntimeDatabase();
+    SessionRepository.getInstance().pruneStaleSessions(30);
   } catch (err: any) {
     console.error("Runtime database initialization failure:", err.message);
   }
@@ -108,8 +116,55 @@ async function startServer() {
 
   app.use(express.json({ limit: "16kb" }));
 
-  // Static assets & Client build
-  app.use("/assets", express.static(CONFIG.ASSETS_DIR));
+  // Serve unlocked assets from RAM vault or local fallback
+  const localAssetsStatic = fs.existsSync(CONFIG.ASSETS_DIR)
+    ? express.static(CONFIG.ASSETS_DIR)
+    : null;
+  app.use("/assets", (req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      return res.status(405).end();
+    }
+
+    let decodedSubPath = "";
+    try {
+      decodedSubPath = decodeURIComponent(req.path || "/");
+    } catch {
+      return res.status(400).end();
+    }
+
+    if (
+      decodedSubPath.includes("..") ||
+      decodedSubPath.includes("\\") ||
+      decodedSubPath.includes("\0")
+    ) {
+      return res.status(403).end();
+    }
+
+    if (!isDatabaseUnlocked()) {
+      return res.status(423).json({
+        code: "DATABASE_LOCKED",
+        error: "Database is locked. Please unlock first.",
+      });
+    }
+
+    const normalizedSub = path.posix.normalize(decodedSubPath).replace(/^\/+/, "");
+    if (!normalizedSub || normalizedSub.startsWith("..")) {
+      return res.status(404).end();
+    }
+
+    const blob = getCatalogAssetBlob(`assets/${normalizedSub}`);
+    if (blob) {
+      res.setHeader("Content-Type", blob.mimeType);
+      res.setHeader("Cache-Control", "private, max-age=3600");
+      return res.send(blob.content);
+    }
+
+    if (!hasCatalogVaultFile() && localAssetsStatic) {
+      return localAssetsStatic(req, res, next);
+    }
+    return res.status(404).end();
+  });
+
   app.use(express.static(CONFIG.CLIENT_DIST));
 
   // Health check & Server Status

@@ -243,6 +243,24 @@ export class SessionRepository {
     ).run(revokedHash, now, playerId);
   }
 
+  // Delete player session record permanently
+  public deletePlayerSession(playerId: string): boolean {
+    const db = getRuntimeDatabase();
+    const res = db.prepare("DELETE FROM player_sessions WHERE player_id = ?").run(playerId);
+    return res.changes > 0;
+  }
+
+  // Prune offline sessions past retention window
+  public pruneStaleSessions(maxAgeDays = 30): number {
+    const db = getRuntimeDatabase();
+    const safeDays = Math.max(1, Math.floor(maxAgeDays));
+    const cutoffIso = new Date(Date.now() - safeDays * 24 * 60 * 60 * 1000).toISOString();
+    const res = db
+      .prepare("DELETE FROM player_sessions WHERE is_online = 0 AND last_seen < ?")
+      .run(cutoffIso);
+    return res.changes;
+  }
+
   public getPlayerByToken(sessionToken: string): PlayerSessionRow | undefined {
     if (!sessionToken || typeof sessionToken !== "string") return undefined;
     const db = getRuntimeDatabase();

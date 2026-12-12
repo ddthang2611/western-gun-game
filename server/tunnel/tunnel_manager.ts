@@ -81,7 +81,7 @@ export class TunnelManager {
     if (!isWindows) {
       fs.chmodSync(localBinPath, 0o755);
     }
-    console.log(`[Tunnel] Successfully downloaded cloudflared to ${localBinPath}`);
+    console.log(`[Tunnel] Successfully downloaded cloudflared to bin/${binName}`);
     return localBinPath;
   }
 

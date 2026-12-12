@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import { promisify } from "util";
 import { CONFIG } from "../config";
+import { decryptVaultBufferAsync, decryptVaultBufferSync } from "./vault_crypto";
 
 const scryptAsync = promisify(crypto.scrypt);
 
@@ -22,6 +23,11 @@ export function onCatalogUnlocked(listener: () => void): void {
 
 export function isDatabaseUnlocked(): boolean {
   return isCatalogUnlocked;
+}
+
+// Check whether encrypted vault exists
+export function hasCatalogVaultFile(): boolean {
+  return fs.existsSync(CONFIG.VAULT_PATH);
 }
 
 function readCatalogSecretMetadata(): { salt: string; storedHash: string } | null {
@@ -43,13 +49,50 @@ function readCatalogSecretMetadata(): { salt: string; storedHash: string } | nul
   }
 }
 
+function notifyUnlockListeners(): void {
+  for (const listener of catalogUnlockListeners) {
+    listener();
+  }
+}
+
 function openUnlockedCatalog(): void {
   if (!isCatalogUnlocked || !catalogDbInstance) {
     catalogDbInstance = new Database(CONFIG.DB_PATH, { readonly: true, fileMustExist: true });
     isCatalogUnlocked = true;
-    for (const listener of catalogUnlockListeners) {
-      listener();
-    }
+    notifyUnlockListeners();
+  }
+}
+
+function openUnlockedCatalogFromBuffer(sqliteBuffer: Buffer): void {
+  if (!isCatalogUnlocked || !catalogDbInstance) {
+    catalogDbInstance = new Database(sqliteBuffer);
+    isCatalogUnlocked = true;
+    notifyUnlockListeners();
+  }
+}
+
+// Read cached asset blob from unlocked RAM database
+export function getCatalogAssetBlob(
+  assetPath: string
+): { mimeType: string; content: Buffer } | null {
+  if (!isCatalogUnlocked || !catalogDbInstance) {
+    return null;
+  }
+  const normalized = assetPath.replace(/^\/+/, "").replace(/\\/g, "/");
+  if (!normalized || normalized.includes("..")) {
+    return null;
+  }
+  try {
+    const row = catalogDbInstance
+      .prepare("SELECT mime_type, content FROM asset_blobs WHERE asset_path = ?")
+      .get(normalized) as { mime_type: string; content: Buffer } | undefined;
+    if (!row) return null;
+    return {
+      mimeType: row.mime_type || "application/octet-stream",
+      content: Buffer.isBuffer(row.content) ? row.content : Buffer.from(row.content),
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -62,6 +105,20 @@ function verifySecretHash(computedBuf: Buffer, storedHash: string): boolean {
 export async function unlockCatalogDatabaseAsync(
   secretKey: string
 ): Promise<{ success: boolean; message: string }> {
+  if (hasCatalogVaultFile()) {
+    if (!secretKey) {
+      return { success: false, message: "Invalid secret key. Access denied." };
+    }
+    try {
+      const vaultBuffer = await fs.promises.readFile(CONFIG.VAULT_PATH);
+      const sqliteBuffer = await decryptVaultBufferAsync(vaultBuffer, secretKey);
+      openUnlockedCatalogFromBuffer(sqliteBuffer);
+      return { success: true, message: "Database unlocked successfully." };
+    } catch {
+      return { success: false, message: "Invalid secret key. Access denied." };
+    }
+  }
+
   if (!fs.existsSync(CONFIG.DB_PATH)) {
     return { success: false, message: "Catalog database unavailable." };
   }
@@ -89,6 +146,20 @@ export async function unlockCatalogDatabaseAsync(
 export function unlockCatalogDatabase(
   secretKey: string
 ): { success: boolean; message: string } {
+  if (hasCatalogVaultFile()) {
+    if (!secretKey) {
+      return { success: false, message: "Invalid secret key. Access denied." };
+    }
+    try {
+      const vaultBuffer = fs.readFileSync(CONFIG.VAULT_PATH);
+      const sqliteBuffer = decryptVaultBufferSync(vaultBuffer, secretKey);
+      openUnlockedCatalogFromBuffer(sqliteBuffer);
+      return { success: true, message: "Database unlocked successfully." };
+    } catch {
+      return { success: false, message: "Invalid secret key. Access denied." };
+    }
+  }
+
   if (!fs.existsSync(CONFIG.DB_PATH)) {
     return { success: false, message: "Catalog database unavailable." };
   }

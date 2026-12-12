@@ -1,0 +1,89 @@
+Western Gun Game
+Copyright (c) 2026 ddthang2611
+Licensed under the MIT License. See the LICENSE file in the root directory for full license terms.
+
+================================================================================
+THIRD-PARTY SOFTWARE AND ASSET NOTICES
+================================================================================
+
+This project integrates or declares the following third-party components. Each
+component remains subject to its respective copyright holders and license terms.
+
+1. Direct Server Runtime Dependencies
+--------------------------------------------------------------------------------
+- better-sqlite3 (https://github.com/WiseLibs/better-sqlite3)
+  Copyright (c) Joshua Wise
+  License: MIT
+
+- cors (https://github.com/expressjs/cors)
+  Copyright (c) Troy Goode
+  License: MIT
+
+- dotenv (https://github.com/motdotla/dotenv)
+  Copyright (c) Scott Motte
+  License: BSD-2-Clause
+
+- express (https://github.com/expressjs/express)
+  Copyright (c) TJ Holowaychuk and Express Contributors
+  License: MIT
+
+- ws (https://github.com/websockets/ws)
+  Copyright (c) Einar Otto Stangvik and contributors
+  License: MIT
+
+2. Direct Client Runtime Dependencies
+--------------------------------------------------------------------------------
+- react (https://github.com/facebook/react)
+  Copyright (c) Meta Platforms, Inc. and affiliates
+  License: MIT
+
+- react-dom (https://github.com/facebook/react)
+  Copyright (c) Meta Platforms, Inc. and affiliates
+  License: MIT
+
+3. Key Build and Development Toolchain Dependencies
+--------------------------------------------------------------------------------
+- typescript (https://github.com/microsoft/TypeScript)
+  Copyright (c) Microsoft Corporation
+  License: Apache-2.0
+
+- vite (https://github.com/vitejs/vite)
+  Copyright (c) Evan You and Vite contributors
+  License: MIT
+
+- sass / sass-embedded (https://github.com/sass/dart-sass)
+  Copyright (c) Google Inc. and Sass contributors
+  License: MIT
+
+- lightningcss (https://github.com/parcel-bundler/lightningcss)
+  Copyright (c) Devon Govett
+  License: MPL-2.0
+  Note: Used unmodified as a build-time CSS bundler dependency; not modified or
+  distributed as part of original application source files.
+
+- caniuse-lite (https://github.com/browserslist/caniuse-lite)
+  Copyright (c) Alexis Deveria and contributors
+  License: CC-BY-4.0
+  Note: Used solely as a build-time browser compatibility data dependency.
+
+4. Optional External Runtime Binary (Downloaded Separately When Enabled)
+--------------------------------------------------------------------------------
+- cloudflared (https://github.com/cloudflare/cloudflared)
+  Copyright (c) Cloudflare, Inc.
+  License: Apache-2.0
+  Note: Not bundled in this source repository. When tunnel mode is enabled
+  (--tunnel or ENABLE_TUNNEL=true), the server may locate an installed binary or
+  download the official Cloudflare release binary into the gitignored bin/ folder.
+
+5. Game Assets, Fonts, and Intellectual Property Notice
+--------------------------------------------------------------------------------
+- System and Fallback Fonts: The client UI uses local system font stacks and
+  does not load third-party web fonts from remote CDNs.
+- Visual Assets: Card templates, effect icons, character portraits, and UI
+  graphics include original and AI-assisted visual compositions curated under
+  human creative direction.
+- Non-Commercial Fan and Educational Scope: This repository is a non-commercial
+  software engineering and educational project. Game rules and Wild West themes
+  are inspired by classic tabletop card games. All third-party trademarks,
+  character names, and titles belong to their respective owners and must be
+  independently cleared or replaced prior to any public commercial release.

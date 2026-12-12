@@ -4,11 +4,16 @@ import type {
   PendingReactionInfo,
 } from "../../client/src/types/game";
 
+function makeCardArt(label: string, accent: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="290" viewBox="0 0 200 290"><rect width="200" height="290" rx="12" fill="#efe2c6"/><rect x="10" y="10" width="180" height="270" rx="8" fill="#faf2df" stroke="${accent}" stroke-width="4"/><text x="100" y="150" text-anchor="middle" fill="#2b211a" font-family="sans-serif" font-size="18" font-weight="700">${label}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 export const mockPendingReaction: PendingReactionInfo = {
   id: "mock_reaction_bang_01",
   type: "BANG_DEFENSE",
   sourcePlayerId: "opp_2",
-  sourcePlayerName: "Jesse Jones",
+  sourcePlayerName: "Opponent B",
   targetPlayerId: "me",
   sourceCard: {
     id: "mock_src_bang",
@@ -16,23 +21,23 @@ export const mockPendingReaction: PendingReactionInfo = {
     border: "brown",
     rank: "A",
     suit: "spades",
-    desc: "Shoot a target within weapon range. Requires Missed! to evade.",
-    image: "/assets/images/cards/001_base_bang_A_spades.png",
+    desc: "Placeholder attack card requiring defense.",
+    image: makeCardArt("BANG!", "#9e4d32"),
   },
   requiredCard: "MISSED",
   requiredCount: 1,
   currentCount: 0,
   canUseBarrel: true,
-  canUseJourdonnais: true,
+  canUseJourdonnais: false,
   barrelChecked: false,
   jourdonnaisChecked: false,
 };
 
 export const mockGeneralStore: GeneralStoreInfo = {
   originPlayerId: "opp_2",
-  originPlayerName: "Jesse Jones",
+  originPlayerName: "Opponent B",
   currentPickerId: "me",
-  currentPickerName: "Sheriff You",
+  currentPickerName: "Player You",
   draftOrder: ["me", "opp_2", "opp_3", "opp_4"],
   currentPickerIndex: 0,
   pool: [
@@ -42,8 +47,8 @@ export const mockGeneralStore: GeneralStoreInfo = {
       border: "brown",
       rank: "K",
       suit: "hearts",
-      desc: "Standard shot within weapon range.",
-      image: "/assets/images/cards/024_base_bang_K_hearts.png",
+      desc: "Placeholder attack card.",
+      image: makeCardArt("BANG!", "#9e4d32"),
     },
     {
       id: "gs_beer",
@@ -51,8 +56,8 @@ export const mockGeneralStore: GeneralStoreInfo = {
       border: "brown",
       rank: "6",
       suit: "hearts",
-      desc: "Recover 1 life point.",
-      image: "/assets/images/cards/038_base_beer_6_hearts.png",
+      desc: "Placeholder recovery card.",
+      image: makeCardArt("BEER", "#b47b38"),
     },
     {
       id: "gs_panic",
@@ -60,22 +65,13 @@ export const mockGeneralStore: GeneralStoreInfo = {
       border: "brown",
       rank: "Q",
       suit: "hearts",
-      desc: "Steal 1 card from a player at distance 1.",
-      image: "/assets/images/cards/049_base_panic_Q_hearts.png",
-    },
-    {
-      id: "gs_cat_balou",
-      name: "CAT BALOU",
-      border: "brown",
-      rank: "K",
-      suit: "hearts",
-      desc: "Force any player to discard 1 card.",
-      image: "/assets/images/cards/044_base_cat_balou_K_hearts.png",
+      desc: "Placeholder range-1 card.",
+      image: makeCardArt("PANIC!", "#7e5a3c"),
     },
   ],
 };
 
 export const mockGameOver: GameOverInfo = {
   winner: "SHERIFF_AND_DEPUTIES",
-  message: "All Outlaws and Renegades have been eliminated. Law returns to Tombstone.",
+  message: "Sample sandbox match completed.",
 };

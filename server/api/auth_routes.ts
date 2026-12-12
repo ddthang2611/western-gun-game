@@ -126,3 +126,24 @@ authRouter.post("/logout", (req: Request, res: Response) => {
   res.setHeader("Set-Cookie", buildSessionCookie("", 0, isHttpsRequest(req)));
   return res.json({ success: true });
 });
+
+// Erase authenticated player session data
+authRouter.delete("/me", (req: Request, res: Response) => {
+  const cookies = parseCookies(req.headers.cookie);
+  const token = cookies.session_token;
+  if (!token) {
+    return res.status(401).json({ success: false, message: "Authentication required." });
+  }
+
+  const repo = SessionRepository.getInstance();
+  const player = repo.getPlayerByToken(token);
+  if (!player) {
+    res.setHeader("Set-Cookie", buildSessionCookie("", 0, isHttpsRequest(req)));
+    return res.status(401).json({ success: false, message: "Session not found." });
+  }
+
+  LobbyManager.getInstance().disconnectPlayerSockets(player.player_id, "Account erased.");
+  repo.deletePlayerSession(player.player_id);
+  res.setHeader("Set-Cookie", buildSessionCookie("", 0, isHttpsRequest(req)));
+  return res.json({ success: true });
+});

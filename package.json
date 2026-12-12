@@ -1,7 +1,8 @@
 {
   "name": "western-gun-game",
   "version": "1.0.0",
-  "description": "",
+  "description": "Authoritative multiplayer Western tactical card game",
+  "license": "MIT",
   "main": "dist/index.js",
   "scripts": {
     "setup": "npm install && npm --prefix client install",
@@ -13,6 +14,7 @@
     "server:tunnel": "tsx server/index.ts --tunnel",
     "server:start": "tsx server/index.ts",
     "db:seed": "tsx scripts/seed_db.ts",
+    "vault:pack": "tsx scripts/pack_vault.ts",
     "client:dev": "npm --prefix client run dev",
     "client:build": "npm --prefix client run build",
     "test": "tsx scripts/test_engine_comprehensive.ts"

@@ -76,8 +76,13 @@ plan
 /plan
 .data
 data/*
-!data/western_gun.db
 !data/mock/
+assets
+/assets/
+/client/public/assets
+data/*.vault
+data/*.db*
+data/*.tar.gz
 
 # ==========================================
 # FILE hỗ trợ AI dựng resouces

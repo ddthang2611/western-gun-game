@@ -8,7 +8,7 @@ Authoritative multiplayer Western tactical card duel (3 to 8 players) featuring 
 
 - **Web Client (`client/`)**: React + Vite + TypeScript SPA with segmented `EN | VI` language switching, optional bilingual card tooltips, responsive table console, Card Arena flight animations, and `/dev-test` UI sandbox.
 - **Authoritative Server (`server/`)**: Express HTTP API + WebSocket server running deterministic turn phases, Fog-of-War snapshot filtering, sequential `ArenaChainManager` resolution, and Fog-of-War structured combat logs.
-- **Encrypted Catalog DB (`data/western_gun.db`)**: SQLite database (via `better-sqlite3`) containing 56 card templates (120 cards across Base & Dodge City), 31 characters, 4 roles, 28 events, 14 symbol grammar definitions, and bilingual (`_en` / `_vi`) descriptions.
+- **Encrypted Data Vault (`data/western_gun.vault`)**: AES-256-GCM encrypted in-memory SQLite + asset bundle (not committed to this public repository). On unlock with `DB_SECRET_KEY`, the server decrypts into RAM and serves catalog data and `/assets/*` strictly from memory without extracting plaintext files to disk.
 - **Runtime Persistence (`data/western_gun_runtime.db`)**: Stores player PIN sessions (`HttpOnly`, `SameSite=Strict` cookies), room lobby state, and match recovery snapshots.
 - **Cloudflare Tunnel (`bin/cloudflared`)**: Optional outbound Quick Tunnel exposing local port `2611` at `https://*.trycloudflare.com` with zero router configuration.
 
@@ -44,7 +44,7 @@ npm run setup
 cp .env.example .env
 ```
 
-3. Build client bundle, compile server TypeScript (`dist/`), and seed `data/western_gun.db`:
+3. Place your encrypted data vault at `data/western_gun.vault` (or local `data/western_gun.db` when seeding locally), then build the client and server:
 
 ```bash
 npm run build
@@ -57,9 +57,15 @@ npm start
 ```
 
 Startup flow:
-1. Unlocks `data/western_gun.db` using `DB_SECRET_KEY` from `.env` (or prompts via console / Auth UI if unset).
+1. Decrypts `data/western_gun.vault` directly into RAM using `DB_SECRET_KEY` from `.env` (or prompts via console / Auth UI if unset).
 2. Binds HTTP and WebSocket server on `0.0.0.0:2611`.
 3. Starts `cloudflared` (when enabled) and prints local, LAN, and public `https://*.trycloudflare.com` URLs.
+
+### Mobile Hosting on Android (Termux)
+
+- Install toolchain packages before running `npm run setup`: `pkg install nodejs python clang make cloudflared`
+- Copy `data/western_gun.vault` into `data/` over SSH (`scp` / `rsync` using a read-only SSH key account).
+- Enable `termux-wake-lock` while hosting to prevent Android from suspending active match sockets.
 
 ### Joining a Match
 
@@ -111,12 +117,17 @@ Allow inbound TCP port `2611` on the host firewall if LAN clients cannot reach `
 | `npm run server:dev` | Run server in watch mode via `tsx` |
 | `npm run client:dev` | Run Vite dev server for `client/` |
 | `npm run client:build` | Type-check and build `client/dist/` |
-| `npm run db:seed` | Rebuild `data/western_gun.db` from `assets/cards_manifest.json` |
+| `npm run db:seed` | Rebuild `data/western_gun.db` from local assets when present |
+| `npm run vault:pack` | Pack `data/western_gun.db` and `assets/` into `data/western_gun.vault` |
 | `npm test` | Run engine comprehensive test suite (`scripts/test_engine_comprehensive.ts`) |
 | `npm --prefix client run lint` | Run ESLint on `client/` |
 
 ---
 
-## 5. Disclaimer
+## 5. License, Privacy & Contact
 
-Non-commercial fan and educational software engineering project. Tabletop card mechanics and Wild West themes are inspired by classic Western board games. All third-party trademarks belong to their respective owners.
+- **License**: Distributed under the [MIT License](LICENSE) for engine source code only.
+- **Third-Party Notices**: Dependency notices are listed in [NOTICE](NOTICE).
+- **Privacy & Compliance**: Data handling, cookie controls, erasure API (`DELETE /api/auth/me`), and Vietnamese statutory alignment are documented in [PRIVACY.md](PRIVACY.md).
+- **Data Pack Requests & Takedown Contact**: For non-commercial trial access to the external data vault or prompt copyright/takedown inquiries, please contact the repository maintainer directly via GitHub (`@ddthang2611`).
+- **Disclaimer**: Non-commercial fan and educational software engineering project. This public repository contains engine code only and no proprietary third-party game assets.

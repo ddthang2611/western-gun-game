@@ -21,6 +21,10 @@ export const CONFIG = {
   HOST: process.env.HOST || fileConfig.server?.host || "0.0.0.0",
   PORT: Number(process.env.PORT || fileConfig.server?.port || 2611),
   DB_PATH: path.resolve(BASE_DIR, process.env.DB_PATH || fileConfig.database?.path || "./data/western_gun.db"),
+  VAULT_PATH: path.resolve(
+    BASE_DIR,
+    process.env.VAULT_PATH || fileConfig.database?.vault_path || "./data/western_gun.vault"
+  ),
   RUNTIME_DB_PATH: path.resolve(
     BASE_DIR,
     process.env.RUNTIME_DB_PATH || fileConfig.database?.runtime_path || "./data/western_gun_runtime.db"
