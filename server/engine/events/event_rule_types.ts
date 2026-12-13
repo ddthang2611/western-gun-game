@@ -62,6 +62,14 @@ export interface EventCapabilities {
   canSniperCombo: boolean;
   allowsDeadManRevive: boolean;
   allowsGhostTown: boolean;
+  negatesEquipment: boolean;
+  suppressesSkills: boolean;
+  drawsFromDiscardPile: boolean;
+  disablesBeerRescue: boolean;
+  forbidsBeer: boolean;
+  forbidsTurnBang: boolean;
+  forbidsInPlayCards: boolean;
+  effectiveSuitOverride: Suit | null;
 }
 
 export interface EventRuleHandler {

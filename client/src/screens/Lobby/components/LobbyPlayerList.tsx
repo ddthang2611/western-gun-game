@@ -96,18 +96,8 @@ export const LobbyPlayerList: React.FC<LobbyPlayerListProps> = ({
                 )}
               </div>
               <div className="lobby-screen__player-actions">
-                {p.isHost ? (
-                  <span className="lobby-screen__status-tag lobby-screen__status-tag--ready">
-                    {t("lobby.hostBadge")}
-                  </span>
-                ) : isBot || p.isReady ? (
-                  <span className="lobby-screen__status-tag lobby-screen__status-tag--ready">
-                    {t("lobby.ready")}
-                  </span>
-                ) : (
-                  <span className="lobby-screen__status-tag lobby-screen__status-tag--not-ready">
-                    {t("lobby.notReady")}
-                  </span>
+                {!p.isHost && (isBot || p.isReady) && (
+                  <span className="lobby-screen__ready-text">{t("lobby.ready")}</span>
                 )}
 
                 {isHost && !p.isHost && status === "waiting" && (

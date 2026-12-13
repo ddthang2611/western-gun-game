@@ -146,6 +146,8 @@
 
   // Portrait hierarchy: single DOM stacked top-to-bottom within locked viewport
   @include bp.portrait-all {
+    overscroll-behavior: none;
+
     &__main {
       flex-direction: column;
       padding: 6px 8px;

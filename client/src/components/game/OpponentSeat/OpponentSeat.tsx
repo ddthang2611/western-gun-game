@@ -19,6 +19,7 @@ export interface OpponentSeatProps {
   player: Player;
   isCurrentTurn?: boolean;
   isNearDeath?: boolean;
+  equipmentNegated?: boolean;
   isTargetSelected?: boolean;
   isTargetable?: boolean;
   isInRange?: boolean;
@@ -32,6 +33,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
   player,
   isCurrentTurn = false,
   isNearDeath = false,
+  equipmentNegated = false,
   isTargetSelected = false,
   isTargetable = false,
   isInRange = true,
@@ -61,13 +63,14 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
       )
     : player.hasDynamite;
 
+  const isGhost = Boolean(player.isGhost);
   const isDead =
     player.isDead !== undefined
       ? Boolean(player.isDead)
-      : !isNearDeath && player.hp <= 0;
-  const isNearDeathActive = !isDead && (isNearDeath || player.hp <= 0);
+      : !isNearDeath && !isGhost && player.hp <= 0;
+  const isNearDeathActive = !isDead && !isGhost && (isNearDeath || player.hp <= 0);
   const canSelect = !isDead && isTargetable && isInRange;
-  const isDimmed = !isDead && !isNearDeathActive && isTargetable && !isInRange;
+  const isDimmed = !isDead && !isNearDeathActive && !isGhost && isTargetable && !isInRange;
 
   const distanceEquipSig = useMemo(() => {
     const hideouts = getExtraEquipments(player.equipments)
@@ -114,6 +117,8 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
 
   const seatClasses = [
     "opponent-seat",
+    isGhost ? "opponent-seat--ghost" : "",
+    equipmentNegated ? "opponent-seat--equip-negated" : "",
     isNearDeathActive
       ? "opponent-seat--near-death"
       : isCurrentTurn && !isDead
@@ -182,6 +187,11 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
             {player.isSheriff && (
               <Badge variant="warning" shape="tag">
                 {t("table.sheriffTag")}
+              </Badge>
+            )}
+            {isGhost && (
+              <Badge variant="info" shape="tag">
+                {t("table.ghostTag")}
               </Badge>
             )}
             <span className="opponent-seat__player-name">{player.name}</span>

@@ -169,6 +169,22 @@
     white-space: nowrap;
   }
 
+  &__mine-note {
+    margin-top: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: rgba(180, 83, 9, 0.25);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fde68a;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  &__sidebar-event-row {
+    display: none;
+  }
+
   &__box-title {
     font-size: 11.5px;
     font-weight: bold;
@@ -204,6 +220,10 @@
       color: $western-text-muted;
       font-size: 14px;
     }
+  }
+
+  &__role-peek-btn {
+    display: none;
   }
 
   &__role-count {
@@ -302,26 +322,47 @@
       align-items: center;
       justify-content: center;
 
-      &--secret-role {
+      &--log {
         flex: 1 1 0;
         min-width: 0;
         order: 2;
+        height: 100%;
+        min-height: 44px;
+        padding: 3px 7px;
         flex-direction: column;
-        justify-content: center;
-        gap: 2px;
-        padding: 4px 10px;
+        align-items: stretch;
+        justify-content: flex-start;
+        position: relative;
       }
 
-      &--log {
-        flex: 0 0 auto;
+      &--secret-role {
+        flex: 0 1 auto;
+        min-width: 78px;
+        max-width: 112px;
         order: 3;
-        width: auto;
-        min-width: var(--log-btn-w, 56px);
-        min-height: 44px;
-        padding: 4px 8px;
-        align-items: center;
+        flex-direction: column;
         justify-content: center;
+        align-items: center;
+        gap: 1px;
+        padding: 3px 5px;
+        overflow: hidden;
       }
+    }
+
+    &__role-caption {
+      margin-top: 0;
+      font-size: 7.5px;
+      letter-spacing: 0.4px;
+    }
+
+    &__role-name {
+      margin-top: 0;
+      max-width: 100%;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     &__deck-stats {
@@ -336,8 +377,84 @@
     }
 
     &__deck-stat-label,
-    &__log-list {
+    &__mine-note {
       display: none;
+    }
+
+    &__log-list {
+      display: flex;
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: hidden;
+      padding-right: 0;
+      font-size: 8.5px;
+      font-weight: 400;
+      line-height: 1.25;
+      gap: 0;
+
+      .combat-log__player-name {
+        font-weight: 600;
+        color: #f5de8a;
+      }
+    }
+
+    &__log-entry {
+      flex-shrink: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    &__sidebar-event-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    &__sidebar-event-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      max-width: 100%;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid $western-border-gold;
+      background-color: rgba(20, 14, 10, 0.72);
+      color: $western-text-gold;
+      font-size: 10px;
+      font-weight: 700;
+
+      &--final {
+        border-color: #ef4444;
+        color: #fecaca;
+      }
+    }
+
+    &__sidebar-event-name {
+      max-width: 110px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &__sidebar-event-count {
+      color: $western-text-muted;
+      font-size: 9.5px;
+      flex-shrink: 0;
+    }
+
+    &__sidebar-dir-chip {
+      padding: 1px 4px;
+      border-radius: 3px;
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      background-color: rgba(120, 53, 15, 0.5);
+      color: #fde68a;
+      font-size: 9px;
+      font-weight: 800;
+      flex-shrink: 0;
     }
 
     &__pile-card {
@@ -353,44 +470,49 @@
     }
 
     &__roles-grid {
+      display: flex;
       width: 100%;
       justify-content: center;
-      gap: 10px;
-      font-size: 11px;
+      gap: 6px;
+      font-size: 9px;
+      font-weight: 600;
     }
 
     &__role-caption {
       margin-top: 0;
-      font-size: 9.5px;
+      font-size: 7.5px;
     }
 
     &__role-name {
       margin-top: 0;
-      font-size: 13.5px;
+      font-size: 10px;
     }
 
     &__log-header {
-      flex-direction: column;
-      justify-content: center;
-      gap: 2px;
-      margin-bottom: 0;
-      width: auto;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 1px;
+      width: 100%;
     }
 
     &__log-icon {
-      display: block;
+      display: none;
     }
 
     &__box-title--inline {
       border-bottom: none;
       padding-bottom: 0;
-      font-size: 10px;
-      letter-spacing: 0.5px;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
     }
 
     &__log-expand {
       text-decoration: none;
-      font-size: 10px;
+      font-size: 8.5px;
+      font-weight: 600;
       line-height: 1;
     }
   }
@@ -401,43 +523,48 @@
     }
 
     &__sidebar-box {
-      padding: 2px 6px;
+      padding: 2px 5px;
 
       &--secret-role {
-        padding: 2px 6px;
-        gap: 1px;
+        padding: 2px 4px;
+        min-width: 72px;
+        max-width: 104px;
+        gap: 2px;
       }
 
       &--log {
-        padding: 2px 6px;
+        padding: 2px 5px;
       }
     }
 
     &__deck-stats {
-      gap: 5px;
+      gap: 4px;
     }
 
     &__pile-count {
-      font-size: 8.5px;
+      font-size: 8px;
+      font-weight: 700;
       padding: 1px 3px;
     }
 
-    &__role-caption {
-      display: none;
+    &__roles-grid {
+      gap: 3px;
+      font-size: 7px;
     }
 
-    &__roles-grid {
-      gap: 6px;
-      font-size: 10px;
+    &__role-caption {
+      font-size: 6.5px;
     }
 
     &__role-name {
-      font-size: 12px;
-      letter-spacing: 0.5px;
+      font-size: 8.5px;
     }
 
-    &__box-title--inline {
-      display: none;
+    &__log-list {
+      font-size: 8px;
+      font-weight: 400;
+      line-height: 1.24;
+      gap: 0;
     }
   }
 }

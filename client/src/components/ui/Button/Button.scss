@@ -82,4 +82,29 @@
     box-shadow: none;
     border-color: transparent;
   }
+
+  @media (max-width: 640px) {
+    font-weight: 600;
+
+    &--small {
+      min-width: 70px;
+      min-height: 26px;
+      padding: 3px 9px;
+      font-size: 10.5px;
+    }
+
+    &--medium {
+      min-width: 82px;
+      min-height: 30px;
+      padding: 5px 12px;
+      font-size: 11px;
+    }
+
+    &--large {
+      min-width: 110px;
+      min-height: 34px;
+      padding: 6px 14px;
+      font-size: 12px;
+    }
+  }
 }

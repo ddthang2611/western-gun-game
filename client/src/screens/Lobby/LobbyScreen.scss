@@ -4,8 +4,12 @@
 
 .lobby-screen {
   width: 100%;
-  min-height: 100dvh;
-  padding: 24px;
+  min-height: var(--app-vh, 100dvh);
+  padding:
+    max(20px, env(safe-area-inset-top, 0px))
+    max(20px, env(safe-area-inset-right, 0px))
+    max(20px, env(safe-area-inset-bottom, 0px))
+    max(20px, env(safe-area-inset-left, 0px));
   @include western-backdrop(
     "bg_western_town",
     linear-gradient(180deg var(--in-oklab), rgba(18, 12, 8, 0.68) 0%, rgba(12, 8, 6, 0.88) 100%)
@@ -13,6 +17,13 @@
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: $western-text-main;
   box-sizing: border-box;
+
+  &--in-room {
+    height: var(--app-vh, 100dvh);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
 
   &__container {
     max-width: 1100px;
@@ -22,13 +33,21 @@
     @media (min-width: 2100px) {
       max-width: 1320px;
     }
+
+    &--in-room {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
   }
 
   &__header {
     @include flex-between;
-    margin-bottom: 20px;
+    flex: 0 0 auto;
+    margin-bottom: 16px;
     border-bottom: 2px solid $western-border-wood;
-    padding-bottom: 12px;
+    padding-bottom: 10px;
   }
 
   &__title-group {
@@ -229,8 +248,14 @@
 
   &__grid {
     display: grid;
-    grid-template-columns: 2fr 1fr;
+    grid-template-columns: 1.55fr 1fr;
     gap: 20px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    align-content: start;
+    scrollbar-width: thin;
 
     @media (max-width: 768px) {
       grid-template-columns: 1fr;
@@ -382,81 +407,69 @@
   &__player-meta {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
   &__player-name {
     font-weight: 600;
-    font-size: 14px;
+    font-size: 13.5px;
     color: $western-text-main;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
   }
 
   &__host-badge {
-    font-size: 10.5px;
+    font-size: 9.5px;
     background-color: $western-text-gold;
     color: #1a1512;
     font-weight: bold;
-    padding: 1px 6px;
+    padding: 1px 5px;
     border-radius: 4px;
+    line-height: 1.3;
     white-space: nowrap;
-    width: 60px;
-    flex: 0 0 60px;
+    flex: 0 0 auto;
     text-align: center;
     box-sizing: border-box;
   }
 
   &__bot-badge {
-    font-size: 10.5px;
+    font-size: 9.5px;
     background-color: #334155;
     color: #cbd5e1;
     border: 1px solid #475569;
     font-weight: 700;
-    padding: 1px 6px;
+    padding: 1px 5px;
     border-radius: 4px;
+    line-height: 1.3;
     white-space: nowrap;
-    width: 54px;
-    flex: 0 0 54px;
+    flex: 0 0 auto;
     text-align: center;
     box-sizing: border-box;
   }
 
   &__me-badge {
-    font-size: 10.5px;
+    font-size: 9.5px;
     background-color: #3b82f6;
     color: #fff;
-    padding: 1px 6px;
+    padding: 1px 5px;
     border-radius: 4px;
+    line-height: 1.3;
     white-space: nowrap;
-    width: 54px;
-    flex: 0 0 54px;
+    flex: 0 0 auto;
     text-align: center;
     box-sizing: border-box;
   }
 
-  &__status-tag {
-    font-size: 12px;
-    font-weight: bold;
-    padding: 3px 8px;
-    border-radius: 4px;
+  &__ready-text {
+    font-size: 11px;
+    font-weight: 700;
+    color: $western-success;
     white-space: nowrap;
-    width: 98px;
-    flex: 0 0 98px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: center;
-    box-sizing: border-box;
-
-    &--ready {
-      background-color: rgba(34, 197, 94, 0.15);
-      color: $western-success;
-      border: 1px solid $western-success;
-    }
-
-    &--not-ready {
-      background-color: rgba(239, 68, 68, 0.15);
-      color: $western-danger;
-      border: 1px solid $western-danger;
-    }
+    flex-shrink: 0;
   }
 
   &__header-actions {
@@ -492,25 +505,25 @@
   }
 
   &__offline-badge {
-    width: 92px;
-    flex: 0 0 92px;
+    flex: 0 0 auto;
     overflow: hidden;
     text-overflow: ellipsis;
     text-align: center;
     box-sizing: border-box;
-    font-size: 10.5px;
+    font-size: 9.5px;
     background-color: #4b5563;
     color: #e5e7eb;
-    padding: 1px 6px;
+    padding: 1px 5px;
     border-radius: 4px;
     font-weight: bold;
     white-space: nowrap;
   }
 
   &__kick-btn {
-    width: 86px;
-    flex: 0 0 86px;
-    height: 28px;
+    width: auto;
+    min-width: 60px;
+    flex: 0 0 auto;
+    height: 26px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -518,7 +531,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     box-sizing: border-box;
-    padding: 0 8px;
+    padding: 0 10px;
     border-radius: 4px;
     border: 1px solid $western-danger-dark;
     background-color: rgba(153, 27, 27, 0.35);
@@ -551,10 +564,35 @@
   }
 
   &__expansions-list {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
     margin-top: 4px;
+  }
+
+  &__expansion-group-label {
+    grid-column: 1 / -1;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: $western-text-gold;
+    margin-top: 4px;
+
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  &__expansion-note {
+    grid-column: 1 / -1;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: #fde68a;
+    background-color: rgba(120, 53, 15, 0.3);
+    border: 1px solid rgba(217, 119, 6, 0.45);
+    border-radius: 4px;
+    padding: 5px 8px;
   }
 
   &__expansion-row {
@@ -563,13 +601,32 @@
     border-radius: 4px;
     background-color: $western-bg-table;
     border: 1px solid $western-border-subtle;
+    min-width: 0;
+    gap: 6px;
+
+    &--core {
+      cursor: default;
+    }
   }
 
   &__expansion-left {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
+
+    input[type="checkbox"] {
+      flex-shrink: 0;
+      margin: 0;
+    }
+  }
+
+  &__expansion-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    font-size: 12.5px;
   }
 
   &__expansion-badge {
@@ -661,7 +718,36 @@
   &__settings-form {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
+  }
+
+  &__settings-row-2col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+  }
+
+  &__checkbox-box {
+    min-height: 38px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background-color: $western-bg-table;
+    border: 1px solid $western-border-wood;
+    box-sizing: border-box;
+    font-size: 13px;
+
+    input[type="checkbox"] {
+      flex-shrink: 0;
+      margin: 0;
+    }
+
+    span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
   }
 
   &__checkbox-row {
@@ -679,12 +765,16 @@
   }
 
   &__select {
-    padding: 10px 12px;
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    box-sizing: border-box;
+    padding: 0 10px;
     background-color: $western-bg-table;
     border: 1px solid $western-border-wood;
     border-radius: 6px;
     color: $western-text-main;
-    font-size: 14px;
+    font-size: 13.5px;
     outline: none;
 
     &:focus {
@@ -693,7 +783,10 @@
   }
 
   &__action-bar {
-    margin-top: 24px;
+    flex: 0 0 auto;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(201, 147, 59, 0.25);
     display: flex;
     justify-content: flex-end;
     align-items: center;
@@ -824,44 +917,178 @@
   }
 
   @media (max-width: 640px) {
-    padding: 12px;
+    padding:
+      max(10px, env(safe-area-inset-top, 0px))
+      max(10px, env(safe-area-inset-right, 0px))
+      max(10px, env(safe-area-inset-bottom, 0px))
+      max(10px, env(safe-area-inset-left, 0px));
+
+    &__input {
+      font-size: 16px;
+    }
+
+    &__select {
+      font-size: 13px;
+    }
 
     &__auth-card,
     &__create-card {
-      margin: 16px auto;
-      padding: 20px 16px;
+      margin: 12px auto;
+      padding: 16px 14px;
     }
 
     &__header {
-      flex-wrap: wrap;
-      gap: 10px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+    }
+
+    &__title-group {
+      width: 100%;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    &__badge-icon {
+      width: 22px;
+      height: 22px;
     }
 
     &__title {
-      font-size: 19px;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    &__connection-badge {
+      width: auto;
+      flex: 0 0 auto;
+      height: 26px;
+      padding: 0 9px;
+      font-size: 11.5px;
+    }
+
+    &__header-actions {
+      width: 100%;
+      justify-content: space-between;
+      gap: 8px;
+
+      .wg-lang-switcher__pills {
+        height: 30px;
+        box-sizing: border-box;
+      }
+
+      .wg-lang-switcher__btn {
+        height: 100%;
+        padding: 0;
+      }
+    }
+
+    &__dev-link {
+      width: auto;
+      flex: 0 0 auto;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid $western-border-wood;
+      background-color: $western-bg-table;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    &__logout-btn {
+      width: auto;
+      min-width: 82px;
+      flex: 0 0 auto;
+      height: 30px;
+      margin-left: auto;
+    }
+
+    &__grid {
+      gap: 12px;
+      padding-bottom: 4px;
+    }
+
+    &__panel {
+      padding: 12px;
+      gap: 10px;
+    }
+
+    &__panel-header {
+      gap: 8px;
+    }
+
+    &__header-actions-group {
+      width: 100%;
+      gap: 8px;
+    }
+
+    &__bot-action-btn {
+      flex: 1 1 0;
+      width: 0;
+      min-width: 0;
+      height: 30px;
+      font-size: 12px;
+    }
+
+    &__player-list {
+      gap: 6px;
+    }
+
+    &__player-item,
+    &__empty-seat {
+      min-height: 36px;
+      padding: 6px 10px;
+      gap: 8px;
+    }
+
+    &__player-actions {
+      gap: 6px;
+    }
+
+    &__kick-btn {
+      min-width: 52px;
+      height: 22px;
+      padding: 0 8px;
+      font-size: 10.5px;
     }
 
     &__action-bar {
+      margin-top: 8px;
+      padding-top: 8px;
       flex-direction: column;
       align-items: stretch;
-      gap: 10px;
+      gap: 8px;
     }
 
     &__start-group {
       width: 100%;
       flex-direction: column;
       align-items: stretch;
-      gap: 8px;
+      gap: 6px;
     }
 
     &__start-hint {
       text-align: center;
+      font-size: 12px;
+    }
+
+    &__btn {
+      height: 38px;
+      font-size: 13.5px;
     }
 
     &__start-group .lobby-screen__btn,
     &__btn--start {
       width: 100%;
       flex: 1 1 auto;
+      height: 40px;
     }
 
     &__secondary-actions {
@@ -869,12 +1096,13 @@
       display: flex;
       align-items: center;
       flex-wrap: nowrap;
-      gap: 10px;
+      gap: 8px;
 
       .lobby-screen__btn {
         flex: 1 1 0;
         width: 0;
         min-width: 0;
+        height: 36px;
       }
     }
   }

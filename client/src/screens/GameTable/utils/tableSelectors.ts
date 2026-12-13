@@ -2,9 +2,11 @@ import type {
   Card,
   Character,
   EquipmentSlot,
+  EventCapabilities,
   GreenCard,
   InFlightCard,
   Player,
+  PlayerCapabilitySummary,
   TableState,
 } from "../../../types/game";
 import type { BlueCardInPlayItem, CardPickerAction } from "../../../components/game";
@@ -126,6 +128,10 @@ export interface TableViewModel {
   isSniperBangSelected: boolean;
   selectedTargetPlayer: Player | undefined;
   canRicochetEquip: boolean;
+  eventCaps: EventCapabilities;
+  myIsGhost: boolean;
+  forcedPlayCard: Card | undefined;
+  blockedCardErrorKey: string | null;
   myBlueCardsInPlay: BlueCardInPlayItem[];
   displayInFlightCards: InFlightCard[];
   activeSkillHint: string | null;
@@ -229,6 +235,70 @@ export function deriveBaseTableContext(params: {
   };
 }
 
+// Resolve event capabilities with effectCode fallback
+export function resolveEventCapabilities(state: TableState): EventCapabilities {
+  if (state.eventCapabilities) {
+    return state.eventCapabilities;
+  }
+  const code = state.activeEvent?.effectCode;
+  return {
+    canRicochet: code === "EVENT_FOC_RICOCHET",
+    canSniperCombo: code === "EVENT_FOC_SNIPER",
+    allowsDeadManRevive:
+      code === "EVENT_FOC_DEAD_MAN" && !state.deadManReviveUsed,
+    allowsGhostTown: code === "EVENT_HN_GHOST_TOWN",
+    negatesEquipment: code === "EVENT_FOC_LASSO",
+    suppressesSkills: code === "EVENT_HN_HANGOVER",
+    drawsFromDiscardPile: code === "EVENT_FOC_ABANDONED_MINE",
+    disablesBeerRescue: code === "EVENT_HN_THE_REVEREND",
+    forbidsBeer: code === "EVENT_HN_THE_REVEREND",
+    forbidsTurnBang: code === "EVENT_HN_THE_SERMON",
+    forbidsInPlayCards: code === "EVENT_FOC_THE_JUDGE",
+    effectiveSuitOverride:
+      code === "EVENT_HN_BLESSING"
+        ? "hearts"
+        : code === "EVENT_HN_CURSE"
+        ? "spades"
+        : null,
+  };
+}
+
+// Check active event card-play block
+export function getEventCardPlayRestrictionKey(
+  card: Card | undefined,
+  params: {
+    isMyTurn: boolean;
+    currentPhase: number;
+    eventCaps: EventCapabilities;
+    capabilities?: PlayerCapabilitySummary;
+    effectiveSkillCharacters: Character[];
+  }
+): string | null {
+  if (!card || params.currentPhase === 3) return null;
+  if (params.eventCaps.forbidsBeer && card.name === "BEER") {
+    return "table.errors.eventForbidsBeer";
+  }
+  if (
+    params.eventCaps.forbidsTurnBang &&
+    params.isMyTurn &&
+    params.currentPhase === 2 &&
+    isBangCardForCapabilities(
+      card,
+      params.capabilities,
+      params.effectiveSkillCharacters
+    )
+  ) {
+    return "table.errors.eventForbidsTurnBang";
+  }
+  if (
+    params.eventCaps.forbidsInPlayCards &&
+    (card.border === "blue" || card.border === "green")
+  ) {
+    return "table.errors.eventForbidsInPlay";
+  }
+  return null;
+}
+
 // Compute derived table view state
 export function computeTableViewModel({
   state,
@@ -328,13 +398,28 @@ export function computeTableViewModel({
       requiresExtraHandDiscard(selectedCard.name, state.cardRulesCatalog) &&
       state.currentPhase !== 3
   );
-  const isSniperActive = state.activeEvent?.effectCode === "EVENT_FOC_SNIPER";
-  const isRicochetActive = state.activeEvent?.effectCode === "EVENT_FOC_RICOCHET";
+  const eventCaps = resolveEventCapabilities(state);
+  const myIsGhost = Boolean(!isMock && (state.myIsGhost || myPlayer?.isGhost));
+  const forcedPlayCardId = !isMock
+    ? state.myForcedPlayCardId ?? myPlayer?.forcedPlayCardId ?? null
+    : null;
+  const forcedPlayCard = forcedPlayCardId
+    ? activeHand.find((c) => c.id === forcedPlayCardId)
+    : undefined;
+  const isSniperActive = eventCaps.canSniperCombo;
+  const isRicochetActive = eventCaps.canRicochet;
   const isBangSelected = isBangCardForCapabilities(
     selectedCard,
     state.myCapabilities,
     effectiveSkillCharacters
   );
+  const blockedCardErrorKey = getEventCardPlayRestrictionKey(selectedCard, {
+    isMyTurn,
+    currentPhase: state.currentPhase,
+    eventCaps,
+    capabilities: state.myCapabilities,
+    effectiveSkillCharacters,
+  });
   const isSniperBangSelected = Boolean(
     isSniperActive && selectedCard && isBangSelected && state.currentPhase !== 3
   );
@@ -378,6 +463,9 @@ export function computeTableViewModel({
     discardCostIds,
     isSniperBangSelected,
     canRicochetEquip,
+    blockedCardErrorKey,
+    forcedPlayCardName:
+      !isMock && isMyTurn && state.currentPhase === 2 ? forcedPlayCard?.name : undefined,
     cardRulesCatalog: state.cardRulesCatalog,
     t,
   });
@@ -447,6 +535,10 @@ export function computeTableViewModel({
     isSniperBangSelected,
     selectedTargetPlayer,
     canRicochetEquip,
+    eventCaps,
+    myIsGhost,
+    forcedPlayCard,
+    blockedCardErrorKey,
     myBlueCardsInPlay,
     displayInFlightCards,
     activeSkillHint,

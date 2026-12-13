@@ -130,4 +130,38 @@
     color: $western-text-dim;
     font-style: italic;
   }
+
+  @media (max-width: 640px) {
+    &__zones {
+      gap: 6px;
+    }
+
+    &__zone {
+      min-height: 68px;
+      padding: 6px 8px;
+      gap: 5px;
+    }
+
+    &__zone-title {
+      font-size: 9.5px;
+    }
+
+    &__card-list {
+      gap: 6px;
+    }
+
+    &__hand-card {
+      width: 54px;
+    }
+
+    &__hand-card-index {
+      font-size: 9.5px;
+      padding: 1px 4px;
+    }
+
+    &__judgement-btn {
+      padding: 4px 8px;
+      font-size: 10.5px;
+    }
+  }
 }

@@ -18,11 +18,11 @@ import { CardRegistry } from "../cards/card_registry";
 export const ARENA_FLIGHT_MS = 720;
 export const ARENA_BATCH_STAGGER_MS = 480;
 export const ARENA_STEP_BUFFER_MS = 120;
-export const ARENA_STEP_READ_PAUSE_MS = 220;
-export const ARENA_CHECK_READ_PAUSE_MS = 750;
-export const ARENA_HOLD_SIMPLE_MS = 1200;
-export const ARENA_HOLD_CHAIN_MS = 1700;
-export const ARENA_HOLD_NO_NEW_CARD_MS = 850;
+export const ARENA_STEP_READ_PAUSE_MS = 380;
+export const ARENA_CHECK_READ_PAUSE_MS = 1300;
+export const ARENA_HOLD_SIMPLE_MS = 2400;
+export const ARENA_HOLD_CHAIN_MS = 2850;
+export const ARENA_HOLD_NO_NEW_CARD_MS = 1900;
 export const ARENA_PLACEMENT_RETURN_MS = 680;
 
 export interface ArenaEntryDraft {
@@ -241,8 +241,10 @@ export class ArenaChainManager {
         ? ARENA_HOLD_CHAIN_MS
         : ARENA_HOLD_SIMPLE_MS;
 
+    const chainLengthExtra =
+      chain.entries.length > 4 ? Math.min(1200, (chain.entries.length - 4) * 140) : 0;
     const placementExtra = hasPlacement ? 120 : 0;
-    chain.settleUntil = now + flightMs + holdMs + placementExtra;
+    chain.settleUntil = now + flightMs + holdMs + chainLengthExtra + placementExtra;
   }
 
   // Clear Card Arena once settling window completes

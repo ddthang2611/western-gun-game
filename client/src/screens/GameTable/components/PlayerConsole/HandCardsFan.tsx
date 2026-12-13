@@ -8,6 +8,7 @@ export interface HandCardsFanProps {
   selectedCardIds?: string[];
   discardCardIds?: string[];
   concealedCardIds?: string[];
+  forcedPlayCardId?: string | null;
   onSelectCard: (card: Card) => void;
 }
 
@@ -17,6 +18,7 @@ export const HandCardsFan: React.FC<HandCardsFanProps> = ({
   selectedCardIds,
   discardCardIds,
   concealedCardIds,
+  forcedPlayCardId,
   onSelectCard,
 }) => {
   const fanRef = useRef<HTMLDivElement | null>(null);
@@ -51,9 +53,11 @@ export const HandCardsFan: React.FC<HandCardsFanProps> = ({
       }
 
       const isCoarse = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
-      const minVisiblePx = Math.min(38, Math.floor(cardWidth * 0.58));
       const maxOverlap = isCoarse
-        ? Math.max(0, Math.floor(cardWidth - minVisiblePx))
+        ? Math.min(
+            Math.floor(cardWidth * 0.35),
+            Math.max(0, Math.floor(cardWidth - 44))
+          )
         : Math.floor(cardWidth * 0.68);
       const overlap = -Math.min(
         maxOverlap,
@@ -93,6 +97,7 @@ export const HandCardsFan: React.FC<HandCardsFanProps> = ({
           const isSelected =
             selectedCardId === card.id || Boolean(selectedCardIds?.includes(card.id));
           const isDiscardCost = Boolean(discardCardIds?.includes(card.id));
+          const isForcedPlay = Boolean(forcedPlayCardId && forcedPlayCardId === card.id);
           const isRightmost = idx === visibleHand.length - 1;
           return (
             <div
@@ -101,6 +106,7 @@ export const HandCardsFan: React.FC<HandCardsFanProps> = ({
               className={[
                 "game-table__hand-card-wrapper",
                 isSelected || isDiscardCost ? "game-table__hand-card-wrapper--selected" : "",
+                isForcedPlay ? "game-table__hand-card-wrapper--forced" : "",
               ]
                 .filter(Boolean)
                 .join(" ")}

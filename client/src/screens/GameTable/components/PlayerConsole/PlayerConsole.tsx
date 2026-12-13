@@ -19,8 +19,11 @@ export interface PlayerConsoleProps {
   concealedCardIds?: string[];
   concealedInPlayCardIds?: string[];
   selectedGreenCardId?: string | null;
+  forcedPlayCardId?: string | null;
   isCurrentTurn?: boolean;
   isNearDeath?: boolean;
+  isGhost?: boolean;
+  equipmentNegated?: boolean;
   isLocked?: boolean;
   onSelectCard: (card: Card) => void;
   onTriggerGreenCard: (card: GreenCard) => void;
@@ -39,8 +42,11 @@ export const PlayerConsole: React.FC<PlayerConsoleProps> = ({
   concealedCardIds,
   concealedInPlayCardIds,
   selectedGreenCardId,
+  forcedPlayCardId,
   isCurrentTurn = false,
   isNearDeath = false,
+  isGhost = false,
+  equipmentNegated = false,
   isLocked = false,
   onSelectCard,
   onTriggerGreenCard,
@@ -48,7 +54,9 @@ export const PlayerConsole: React.FC<PlayerConsoleProps> = ({
   return (
     <footer
       className={`game-table__player-console${
-        isNearDeath
+        isGhost ? " game-table__player-console--ghost" : ""
+      }${equipmentNegated ? " game-table__player-console--equip-negated" : ""}${
+        isNearDeath && !isGhost
           ? " game-table__player-console--near-death"
           : isCurrentTurn
           ? " game-table__player-console--active-turn"
@@ -68,6 +76,7 @@ export const PlayerConsole: React.FC<PlayerConsoleProps> = ({
         selectedCardIds={selectedCardIds}
         discardCardIds={discardCardIds}
         concealedCardIds={concealedCardIds}
+        forcedPlayCardId={forcedPlayCardId}
         onSelectCard={(card) => {
           if (!isLocked) onSelectCard(card);
         }}

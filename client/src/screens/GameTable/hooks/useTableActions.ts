@@ -179,6 +179,7 @@ export function useTableActions({
     t,
     vm.activeHand,
     vm.isActionLocked,
+    vm.forcedPlayCard,
     vm.isArenaLocked,
     vm.isTurnLocked,
   ]);
@@ -284,18 +285,30 @@ export function useTableActions({
       return;
     }
 
-    if (!isMock) {
-      if (vm.isActionLocked) {
-        showError(t("table.errors.phase2CardsOnly"));
-        return;
+    if (vm.isActionLocked) {
+      showError(t("table.errors.phase2CardsOnly"));
+      return;
+    }
+    if (vm.blockedCardErrorKey) {
+      showError(t(vm.blockedCardErrorKey));
+      return;
+    }
+    if (
+      !isMock &&
+      state.currentPhase === 2 &&
+      vm.forcedPlayCard &&
+      vm.selectedCard.id !== vm.forcedPlayCard.id
+    ) {
+      showError(t("table.errors.forcedPlayCard", { card: vm.forcedPlayCard.name }));
+      return;
+    }
+    if (!isMock && vm.selectedCard.border === "green") {
+      if (sendLiveCommand("PLAY_CARD", { cardId: vm.selectedCard.id })) {
+        handleCancelSelection();
       }
-      if (vm.selectedCard.border === "green") {
-        if (sendLiveCommand("PLAY_CARD", { cardId: vm.selectedCard.id })) {
-          handleCancelSelection();
-        }
-        return;
-      }
-      if (isManipulationCard(vm.selectedCard.name, state.cardRulesCatalog)) {
+      return;
+    }
+    if (!isMock && isManipulationCard(vm.selectedCard.name, state.cardRulesCatalog)) {
         if (!selectedTargetId) {
           showError(t("table.errors.selectTargetCard", { card: vm.selectedCard.name }));
           return;
@@ -318,6 +331,7 @@ export function useTableActions({
         return;
       }
       if (
+        !isMock &&
         (isTargetedSingleCard(vm.selectedCard.name, state.cardRulesCatalog) ||
           isBangCardForCapabilities(
             vm.selectedCard,
@@ -329,17 +343,18 @@ export function useTableActions({
         showError(t("table.errors.selectTargetCard", { card: vm.selectedCard.name }));
         return;
       }
-      if (
-        sendLiveCommand("PLAY_CARD", {
-          cardId: vm.selectedCard.id,
-          targetPlayerId: selectedTargetId || undefined,
-          discardCardIds: discardCostIds.length > 0 ? discardCostIds : undefined,
-        })
-      ) {
-        handleCancelSelection();
+      if (!isMock) {
+        if (
+          sendLiveCommand("PLAY_CARD", {
+            cardId: vm.selectedCard.id,
+            targetPlayerId: selectedTargetId || undefined,
+            discardCardIds: discardCostIds.length > 0 ? discardCostIds : undefined,
+          })
+        ) {
+          handleCancelSelection();
+        }
+        return;
       }
-      return;
-    }
 
     if (isManipulationCard(vm.selectedCard.name, state.cardRulesCatalog)) {
       if (!selectedTargetId) {
@@ -380,12 +395,17 @@ export function useTableActions({
     sendLiveCommand,
     setCardPickerConfig,
     showError,
+    state.cardRulesCatalog,
     state.currentPhase,
+    state.myCapabilities,
     state.myPlayerId,
     state.players,
     t,
     triggerVfx,
+    vm.blockedCardErrorKey,
     vm.effectiveSkillCharacters,
+    vm.excessCardsCount,
+    vm.forcedPlayCard,
     vm.isActionLocked,
     vm.isArenaLocked,
     vm.isMyTurn,
@@ -407,6 +427,10 @@ export function useTableActions({
       return;
     }
     if (!isMock && !vm.isMyTurn) return;
+    if (!isMock && state.currentPhase === 2 && vm.forcedPlayCard) {
+      showError(t("table.errors.forcedPlayCard", { card: vm.forcedPlayCard.name }));
+      return;
+    }
 
     if (!isMock) {
       if (sendLiveCommand("END_TURN", {})) {
@@ -423,7 +447,9 @@ export function useTableActions({
     isWsConnected,
     sendLiveCommand,
     showError,
+    state.currentPhase,
     t,
+    vm.forcedPlayCard,
     vm.isArenaLocked,
     vm.isMyTurn,
     vm.isTurnLocked,

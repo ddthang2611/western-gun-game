@@ -166,13 +166,27 @@ export class EventRuleRegistry {
 
   // Export snapshot event capabilities
   public static getCapabilities(state?: RuleStateView): EventCapabilities {
-    const rule = this.getRule(state?.activeEvent?.effectCode);
+    const code = state?.activeEvent?.effectCode;
+    const rule = this.getRule(code);
     return {
       canRicochet: Boolean(rule?.allowsRicochetTarget),
       canSniperCombo: Boolean(rule?.allowsSniperCombo),
       allowsDeadManRevive:
         rule?.deadPlayerEntryPolicy === "DEAD_MAN" && !state?.deadManReviveUsed,
       allowsGhostTown: rule?.deadPlayerEntryPolicy === "GHOST_TOWN",
+      negatesEquipment: Boolean(rule?.negatesEquipment),
+      suppressesSkills: Boolean(rule?.suppressesSkills),
+      drawsFromDiscardPile: Boolean(rule?.drawsFromDiscardPile),
+      disablesBeerRescue: Boolean(rule?.disablesBeerRescue),
+      forbidsBeer: code === "EVENT_HN_THE_REVEREND",
+      forbidsTurnBang: code === "EVENT_HN_THE_SERMON",
+      forbidsInPlayCards: code === "EVENT_FOC_THE_JUDGE",
+      effectiveSuitOverride:
+        code === "EVENT_HN_BLESSING"
+          ? "hearts"
+          : code === "EVENT_HN_CURSE"
+          ? "spades"
+          : null,
     };
   }
 }

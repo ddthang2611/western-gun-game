@@ -7,6 +7,31 @@ import { CONFIG } from "../config";
 
 const MAX_DOWNLOAD_REDIRECTS = 5;
 const DOWNLOAD_TIMEOUT_MS = 30000;
+const TUNNEL_STARTUP_TIMEOUT_MS = 25000;
+const TUNNEL_ATTEMPT_PROTOCOLS: ReadonlyArray<"auto" | "http2"> = [
+  "auto",
+  "http2",
+  "http2",
+  "auto",
+];
+const TUNNEL_RETRY_BACKOFF_MS = [1500, 3000, 5000];
+const MAX_CAPTURED_LINES = 40;
+const MAX_LOG_TAIL_LINES = 8;
+const MAX_TUNNEL_LOG_BYTES = 1024 * 1024;
+
+interface TunnelLogRecord {
+  ts: string;
+  event: string;
+  attempt?: number;
+  maxAttempts?: number;
+  protocol?: string;
+  port?: number;
+  exitCode?: number | null;
+  signal?: NodeJS.Signals | null;
+  url?: string;
+  reason?: string;
+  tail?: string[];
+}
 
 function isPrivateLanIpv4(host: string): boolean {
   const parts = host.split(".");
@@ -26,6 +51,10 @@ export class TunnelManager {
   private tunnelProcess: ChildProcess | null = null;
   private activeUrl: string | null = null;
   private startupTimeout: NodeJS.Timeout | null = null;
+  private retryTimeout: NodeJS.Timeout | null = null;
+  private retryCancel: (() => void) | null = null;
+  private startupPromise: Promise<string> | null = null;
+  private stopping = false;
 
   public static getInstance(): TunnelManager {
     if (!TunnelManager.instance) {
@@ -36,6 +65,63 @@ export class TunnelManager {
 
   public getActiveUrl(): string | null {
     return this.activeUrl;
+  }
+
+  public getLogFilePath(): string {
+    return path.join(CONFIG.LOGS_DIR, "tunnel.log");
+  }
+
+  // Append structured tunnel lifecycle log
+  private writeTunnelLog(record: Omit<TunnelLogRecord, "ts">): void {
+    try {
+      fs.mkdirSync(CONFIG.LOGS_DIR, { recursive: true });
+      const logPath = this.getLogFilePath();
+      if (fs.existsSync(logPath) && fs.statSync(logPath).size >= MAX_TUNNEL_LOG_BYTES) {
+        const prevPath = path.join(CONFIG.LOGS_DIR, "tunnel.prev.log");
+        fs.renameSync(logPath, prevPath);
+      }
+      const line = JSON.stringify({
+        ts: new Date().toISOString(),
+        ...record,
+      });
+      fs.appendFileSync(logPath, `${line}\n`, "utf8");
+    } catch {}
+  }
+
+  // Extract most informative cloudflared failure line
+  private summarizeFailureTail(lines: string[]): string {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i];
+      if (/\bERR\b|failed|error|429|502|503|timeout|denied|refused/i.test(line)) {
+        return line.slice(0, 220);
+      }
+    }
+    return lines.length > 0 ? lines[lines.length - 1].slice(0, 220) : "";
+  }
+
+  // Interruptible backoff delay with jitter
+  private waitBeforeRetry(baseMs: number): Promise<void> {
+    const delayMs = baseMs + crypto.randomInt(0, 600);
+    return new Promise((resolve, reject) => {
+      if (this.stopping) {
+        reject(new Error("Tunnel startup cancelled."));
+        return;
+      }
+      this.retryCancel = () => {
+        this.retryCancel = null;
+        reject(new Error("Tunnel startup cancelled."));
+      };
+      this.retryTimeout = setTimeout(() => {
+        this.retryTimeout = null;
+        this.retryCancel = null;
+        if (this.stopping) {
+          reject(new Error("Tunnel startup cancelled."));
+          return;
+        }
+        resolve();
+      }, delayMs);
+      this.retryTimeout.unref?.();
+    });
   }
 
   // Locate cloudflared binary or download to bin/
@@ -197,26 +283,124 @@ export class TunnelManager {
     });
   }
 
-  // Launches Quick Tunnel proxying to local server port
+  // Launch Quick Tunnel with retries and protocol fallback
   public async startTunnel(port: number): Promise<string> {
     if (this.activeUrl) return this.activeUrl;
+    if (this.startupPromise) return this.startupPromise;
 
-    const binPath = await this.ensureBinary();
+    this.stopping = false;
+    const run = (async () => {
+      const binPath = await this.ensureBinary();
+      const maxAttempts = TUNNEL_ATTEMPT_PROTOCOLS.length;
+      let lastError: Error | null = null;
+
+      for (let i = 0; i < maxAttempts; i++) {
+        if (this.stopping) {
+          throw new Error("Tunnel startup cancelled.");
+        }
+        const attempt = i + 1;
+        const protocol = TUNNEL_ATTEMPT_PROTOCOLS[i];
+        if (attempt > 1) {
+          console.log(
+            `- Cloudflare:     Retrying Quick Tunnel (${attempt}/${maxAttempts}, protocol=${protocol})...`
+          );
+        }
+
+        try {
+          const url = await this.spawnTunnelAttempt(
+            binPath,
+            port,
+            protocol,
+            attempt,
+            maxAttempts
+          );
+          return url;
+        } catch (err: unknown) {
+          lastError = err instanceof Error ? err : new Error(String(err));
+          if (this.stopping) {
+            throw lastError;
+          }
+          if (attempt < maxAttempts) {
+            const backoffMs =
+              TUNNEL_RETRY_BACKOFF_MS[Math.min(i, TUNNEL_RETRY_BACKOFF_MS.length - 1)];
+            await this.waitBeforeRetry(backoffMs);
+          }
+        }
+      }
+
+      this.writeTunnelLog({
+        event: "TUNNEL_EXHAUSTED",
+        maxAttempts,
+        port,
+        reason: lastError?.message || "Unknown tunnel initialization error",
+      });
+      throw lastError || new Error("Failed to initialize Cloudflare Quick Tunnel.");
+    })();
+
+    this.startupPromise = run.finally(() => {
+      if (this.startupPromise === run) {
+        this.startupPromise = null;
+      }
+    });
+    return this.startupPromise;
+  }
+
+  // Spawn one cloudflared Quick Tunnel attempt
+  private spawnTunnelAttempt(
+    binPath: string,
+    port: number,
+    protocol: "auto" | "http2",
+    attempt: number,
+    maxAttempts: number
+  ): Promise<string> {
+    const args = ["tunnel", "--url", `http://127.0.0.1:${port}`, "--no-autoupdate"];
+    if (protocol !== "auto") {
+      args.push("--protocol", protocol);
+    }
+
+    this.writeTunnelLog({
+      event: "ATTEMPT_START",
+      attempt,
+      maxAttempts,
+      protocol,
+      port,
+    });
 
     return new Promise((resolve, reject) => {
-      const child = spawn(binPath, ["tunnel", "--url", `http://localhost:${port}`, "--no-autoupdate"], {
+      const child = spawn(binPath, args, {
         stdio: ["ignore", "pipe", "pipe"],
       });
 
       this.tunnelProcess = child;
-      let resolved = false;
+      let settled = false;
+      const capturedLines: string[] = [];
 
-      this.startupTimeout = setTimeout(() => {
-        if (!resolved) {
-          this.stopTunnel();
-          reject(new Error("Timeout (25s) waiting for Cloudflare Tunnel public URL."));
+      const recordOutput = (data: Buffer) => {
+        const text = data.toString("utf8");
+        for (const rawLine of text.split(/\r?\n/)) {
+          const clean = rawLine.trim();
+          if (!clean) continue;
+          capturedLines.push(clean);
+          if (capturedLines.length > MAX_CAPTURED_LINES) {
+            capturedLines.shift();
+          }
         }
-      }, 25000);
+        const match = text.match(/https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/);
+        if (match && !settled) {
+          settled = true;
+          clearStartupTimer();
+          this.activeUrl = match[0];
+          this.writeTunnelLog({
+            event: "ATTEMPT_READY",
+            attempt,
+            maxAttempts,
+            protocol,
+            port,
+            url: this.activeUrl,
+          });
+          resolve(this.activeUrl);
+        }
+      };
 
       const clearStartupTimer = () => {
         if (this.startupTimeout) {
@@ -225,46 +409,114 @@ export class TunnelManager {
         }
       };
 
-      const handleOutput = (data: Buffer) => {
-        const text = data.toString();
-        const match = text.match(/https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/);
-        if (match && !resolved) {
-          resolved = true;
-          clearStartupTimer();
-          this.activeUrl = match[0];
-          resolve(this.activeUrl);
+      const terminateChild = () => {
+        try {
+          child.kill("SIGTERM");
+        } catch {}
+        if (this.tunnelProcess === child) {
+          this.tunnelProcess = null;
         }
       };
 
-      child.stderr.on("data", handleOutput);
-      child.stdout.on("data", handleOutput);
+      this.startupTimeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          terminateChild();
+          const detail = this.summarizeFailureTail(capturedLines);
+          const reason = detail
+            ? `Timeout (${TUNNEL_STARTUP_TIMEOUT_MS / 1000}s): ${detail}`
+            : `Timeout (${TUNNEL_STARTUP_TIMEOUT_MS / 1000}s) waiting for Cloudflare Tunnel public URL.`;
+          this.writeTunnelLog({
+            event: "ATTEMPT_TIMEOUT",
+            attempt,
+            maxAttempts,
+            protocol,
+            port,
+            reason,
+            tail: capturedLines.slice(-MAX_LOG_TAIL_LINES),
+          });
+          reject(new Error(reason));
+        }
+      }, TUNNEL_STARTUP_TIMEOUT_MS);
+      this.startupTimeout.unref?.();
+
+      child.stderr.on("data", recordOutput);
+      child.stdout.on("data", recordOutput);
 
       child.on("error", (err) => {
         clearStartupTimer();
-        this.tunnelProcess = null;
+        if (this.tunnelProcess === child) {
+          this.tunnelProcess = null;
+        }
         this.activeUrl = null;
-        if (!resolved) {
-          resolved = true;
+        this.writeTunnelLog({
+          event: "ATTEMPT_ERROR",
+          attempt,
+          maxAttempts,
+          protocol,
+          port,
+          reason: err.message,
+          tail: capturedLines.slice(-MAX_LOG_TAIL_LINES),
+        });
+        if (!settled) {
+          settled = true;
           reject(err);
         }
       });
 
-      child.on("close", (code) => {
+      child.on("close", (code, signal) => {
         clearStartupTimer();
-        this.tunnelProcess = null;
+        if (this.tunnelProcess === child) {
+          this.tunnelProcess = null;
+        }
+        const wasActive = Boolean(this.activeUrl);
         this.activeUrl = null;
-        if (!resolved) {
-          resolved = true;
-          reject(new Error(`Cloudflared exited prematurely with code: ${code}`));
+
+        if (!settled) {
+          settled = true;
+          const detail = this.summarizeFailureTail(capturedLines);
+          const reason = detail
+            ? `Cloudflared exited with code ${code} (${detail})`
+            : `Cloudflared exited prematurely with code: ${code}`;
+          this.writeTunnelLog({
+            event: "ATTEMPT_EXIT",
+            attempt,
+            maxAttempts,
+            protocol,
+            port,
+            exitCode: code,
+            signal,
+            reason,
+            tail: capturedLines.slice(-MAX_LOG_TAIL_LINES),
+          });
+          reject(new Error(reason));
+        } else if (wasActive && !this.stopping) {
+          this.writeTunnelLog({
+            event: "TUNNEL_CLOSED_UNEXPECTEDLY",
+            attempt,
+            protocol,
+            port,
+            exitCode: code,
+            signal,
+            tail: capturedLines.slice(-MAX_LOG_TAIL_LINES),
+          });
         }
       });
     });
   }
 
   public stopTunnel(): void {
+    this.stopping = true;
     if (this.startupTimeout) {
       clearTimeout(this.startupTimeout);
       this.startupTimeout = null;
+    }
+    if (this.retryTimeout) {
+      clearTimeout(this.retryTimeout);
+      this.retryTimeout = null;
+    }
+    if (this.retryCancel) {
+      this.retryCancel();
     }
     if (this.tunnelProcess) {
       try {

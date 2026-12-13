@@ -22,17 +22,17 @@ export const DEFAULT_EXPANSION_CATALOG: ExpansionOptionInfo[] = [
     id: "high_noon",
     label: "High Noon",
     kind: "event_pack",
-    active: false,
+    active: true,
     defaultEnabled: false,
-    hostToggleable: false,
+    hostToggleable: true,
   },
   {
     id: "fistful_of_cards",
     label: "Fistful of Cards",
     kind: "event_pack",
-    active: false,
+    active: true,
     defaultEnabled: false,
-    hostToggleable: false,
+    hostToggleable: true,
   },
 ];
 

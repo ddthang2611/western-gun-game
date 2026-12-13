@@ -7,13 +7,16 @@ export function useVisualViewport(targetRef?: React.RefObject<HTMLElement | null
 
     const applyHeight = () => {
       const vv = window.visualViewport;
-      const height = Math.round(vv?.height || window.innerHeight);
+      const height = Math.floor(vv?.height || window.innerHeight);
       if (height <= 0) return;
 
       const value = `${height}px`;
       document.documentElement.style.setProperty("--app-vh", value);
       if (targetRef?.current) {
         targetRef.current.style.setProperty("--app-vh", value);
+      }
+      if (window.scrollY !== 0) {
+        window.scrollTo(0, 0);
       }
     };
 

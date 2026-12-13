@@ -96,7 +96,7 @@ const handleCardsDrawn: EventHandler = (p, ctx) => {
       ctx.enqueueFlight(DRAW_PILE_ANCHOR, targetAnchor, {
         faceDown: true,
         durationMs: DRAW_FLIGHT_MS,
-        startScale: 0.72,
+        startScale: 0.65,
         endScale: 0.9,
         fadeOutAtEnd: true,
       });
@@ -117,7 +117,7 @@ const handlePhaseChanged: EventHandler = (p, ctx) => {
       ctx.enqueueFlight(DRAW_PILE_ANCHOR, targetAnchor, {
         faceDown: true,
         durationMs: DRAW_FLIGHT_MS,
-        startScale: 0.72,
+        startScale: 0.65,
         endScale: 0.9,
         fadeOutAtEnd: true,
       });
@@ -161,6 +161,33 @@ const GAME_EVENT_HANDLERS: Record<string, EventHandler> = {
   },
   EVENT_THE_DOCTOR_HEAL: (_p, ctx) => {
     ctx.triggerVfx("heal", undefined, true);
+  },
+  EVENT_DEAD_MAN_REVIVED: (p, ctx) => {
+    const pid = asStr(p.playerId);
+    if (!pid) return;
+    ctx.triggerVfx("heal", pid, false, pid);
+    handleCardsDrawn({ playerId: pid, deckDrawnCount: Number(p.drawnCount ?? 2) }, ctx);
+  },
+  EVENT_GHOST_TOWN_ENTER: (p, ctx) => {
+    const pid = asStr(p.playerId);
+    if (!pid) return;
+    ctx.triggerVfx("draw", pid, false, pid);
+  },
+  EVENT_BLOOD_BROTHERS_RESOLVED: (p, ctx) => {
+    const fromId = asStr(p.fromPlayerId);
+    const targetId = asStr(p.targetPlayerId);
+    if (!targetId) return;
+    ctx.triggerVfx("heal", targetId, false, fromId || targetId);
+  },
+  EVENT_HIGH_NOON_DAMAGE: (p, ctx) => {
+    const pid = asStr(p.playerId);
+    if (!pid) return;
+    ctx.triggerVfx("dynamite", pid, false, pid);
+  },
+  EVENT_VENDETTA_EXTRA_TURN: (p, ctx) => {
+    const pid = asStr(p.playerId);
+    if (!pid) return;
+    ctx.triggerVfx("draw", pid, false, pid);
   },
 
   PHASE_CHANGED: handlePhaseChanged,

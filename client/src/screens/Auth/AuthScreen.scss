@@ -2,7 +2,8 @@
 @use "../../styles/mixins" as *;
 
 .auth-screen {
-  min-height: 100dvh;
+  min-height: var(--app-vh, 100dvh);
+  box-sizing: border-box;
   @include western-backdrop(
     "bg_western_town",
     linear-gradient(180deg var(--in-oklab), rgba(18, 12, 8, 0.56) 0%, rgba(12, 8, 6, 0.84) 100%)
@@ -11,22 +12,17 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding:
+    max(16px, env(safe-area-inset-top, 0px))
+    max(16px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: $western-text-main;
 
   &__card {
     width: 100%;
     max-width: 460px;
-
-    @media (min-width: 2100px) {
-      max-width: 520px;
-    }
-
-    @media (max-width: 640px) {
-      padding: 20px 16px;
-      gap: 14px;
-    }
     background-color: rgba(34, 24, 18, 0.91);
     backdrop-filter: blur(8px);
     border: 2px solid $western-border-gold;
@@ -38,6 +34,15 @@
     display: flex;
     flex-direction: column;
     gap: 18px;
+
+    @media (min-width: 2100px) {
+      max-width: 520px;
+    }
+
+    @media (max-width: 640px) {
+      padding: 20px 16px;
+      gap: 14px;
+    }
   }
 
   &__header {
@@ -140,6 +145,10 @@
 
     &:focus {
       border-color: $western-border-gold;
+    }
+
+    @media (max-width: 640px) {
+      font-size: 16px;
     }
 
     &--pin {

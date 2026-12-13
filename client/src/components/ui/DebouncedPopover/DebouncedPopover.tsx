@@ -12,7 +12,7 @@ export interface DebouncedPopoverProps {
   className?: string;
 }
 
-const TOUCH_HOLD_MS = 150;
+const TOUCH_HOLD_MS = 280;
 const TOUCH_DRAG_PX = 12;
 
 export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
@@ -176,7 +176,7 @@ export const DebouncedPopover: React.FC<DebouncedPopoverProps> = ({
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
-    if (isRecentTouch()) {
+    if (isRecentTouch() || isTouchOnlyEnv()) {
       e.preventDefault();
     }
   };

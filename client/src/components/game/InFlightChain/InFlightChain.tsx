@@ -1,6 +1,11 @@
 import React, { useLayoutEffect, useRef } from "react";
 import type { ArenaOutcomeTag, InFlightCard } from "../../../types/game";
 import { useI18n } from "../../../i18n";
+import {
+  computeArenaCardWidth,
+  computeArenaFanLayout,
+  resolveArenaBaseCardWidth,
+} from "../../../utils/arenaLayout";
 import { CardView } from "../CardView/CardView";
 import "./InFlightChain.scss";
 
@@ -28,33 +33,50 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
   const safeCards = cards || [];
   const cardCount = safeCards.length;
 
-  // Keep enough left edge visible across phone portrait and desktop card sizes
+  // Fit arena widths across players
   useLayoutEffect(() => {
     const fan = fanRef.current;
     if (!fan) return;
 
+    const chainEl = fan.parentElement;
     const updateOverlap = () => {
+      const baseCardW = resolveArenaBaseCardWidth(chainEl);
+      const isCompact = window.innerWidth <= 640 || baseCardW <= 68;
+      const slotCardW = computeArenaCardWidth(baseCardW, cardCount, isCompact);
+      fan.style.setProperty("--arena-slot-w", `${slotCardW}px`);
+
       if (cardCount <= 1) {
         fan.style.setProperty("--chain-overlap", "0px");
         return;
       }
-      const cardEl = fan.querySelector<HTMLElement>(".game-card");
-      const cardWidth = cardEl
-        ? cardEl.offsetWidth || cardEl.getBoundingClientRect().width
-        : 106;
-      const ratio = cardCount > 8 ? 0.68 : 0.56;
-      const maxOverlap = Math.min(cardCount > 8 ? 84 : 62, Math.floor(cardWidth * ratio));
-      const overlap = Math.min(
-        maxOverlap,
-        Math.floor((maxOverlap * (cardCount - 1)) / Math.max(cardCount, 2))
+
+      const chainStyle = chainEl ? getComputedStyle(chainEl) : null;
+      const fanStyle = getComputedStyle(fan);
+      const padX =
+        (parseFloat(chainStyle?.paddingLeft || "0") || 0) +
+        (parseFloat(chainStyle?.paddingRight || "0") || 0) +
+        (parseFloat(fanStyle.paddingLeft || "0") || 0) +
+        (parseFloat(fanStyle.paddingRight || "0") || 0);
+      const availableW = chainEl ? Math.max(0, chainEl.clientWidth - padX) : undefined;
+      const { overlapPx } = computeArenaFanLayout(slotCardW, cardCount, availableW);
+      fan.style.setProperty(
+        "--chain-overlap",
+        overlapPx > 0 ? `-${overlapPx}px` : "0px"
       );
-      fan.style.setProperty("--chain-overlap", `-${overlap}px`);
     };
 
     updateOverlap();
     window.addEventListener("resize", updateOverlap);
     window.addEventListener("orientationchange", updateOverlap);
+    const observer =
+      typeof ResizeObserver !== "undefined" && chainEl
+        ? new ResizeObserver(updateOverlap)
+        : null;
+    if (observer && chainEl) {
+      observer.observe(chainEl);
+    }
     return () => {
+      observer?.disconnect();
       window.removeEventListener("resize", updateOverlap);
       window.removeEventListener("orientationchange", updateOverlap);
     };

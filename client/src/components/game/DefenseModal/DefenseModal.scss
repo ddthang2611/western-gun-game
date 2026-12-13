@@ -75,4 +75,31 @@
     color: $western-text-muted;
     font-style: italic;
   }
+
+  @media (max-width: 640px) {
+    &__source,
+    &__ricochet-target {
+      gap: 8px;
+    }
+
+    &__source-meta,
+    &__ricochet-meta {
+      font-size: 11px;
+    }
+
+    &__section-label {
+      font-size: 10.5px;
+      margin-bottom: 5px;
+    }
+
+    &__hint {
+      font-size: 10.5px;
+      padding: 5px 8px;
+      margin-bottom: 6px;
+    }
+
+    &__card-list {
+      gap: 6px;
+    }
+  }
 }

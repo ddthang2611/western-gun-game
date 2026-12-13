@@ -39,6 +39,7 @@ export default defineConfig({
   customLogger: logger,
   plugins: [react(), copyPublicWithoutAssetsSymlink()],
   build: {
+    assetsDir: 'bundle',
     copyPublicDir: false,
     sourcemap: false,
   },

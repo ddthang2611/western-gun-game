@@ -101,9 +101,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     );
   }
 
+  const isInRoom = Boolean(lobbyState?.roomExists && me);
+
   return (
-    <div className="lobby-screen">
-      <div className="lobby-screen__container">
+    <div className={`lobby-screen${isInRoom ? " lobby-screen--in-room" : ""}`}>
+      <div
+        className={`lobby-screen__container${
+          isInRoom ? " lobby-screen__container--in-room" : ""
+        }`}
+      >
         <header className="lobby-screen__header">
           <div className="lobby-screen__title-group">
             <img

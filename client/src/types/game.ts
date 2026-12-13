@@ -67,6 +67,21 @@ export interface ActiveEventInfo {
   image?: string;
 }
 
+export interface EventCapabilities {
+  canRicochet: boolean;
+  canSniperCombo: boolean;
+  allowsDeadManRevive: boolean;
+  allowsGhostTown: boolean;
+  negatesEquipment: boolean;
+  suppressesSkills: boolean;
+  drawsFromDiscardPile: boolean;
+  disablesBeerRescue: boolean;
+  forbidsBeer: boolean;
+  forbidsTurnBang: boolean;
+  forbidsInPlayCards: boolean;
+  effectiveSuitOverride: Suit | null;
+}
+
 export interface Player {
   id: string;
   name: string;
@@ -520,6 +535,9 @@ export interface TableState {
   pendingElGringoPick?: PendingElGringoPickInfo | null;
   gameOver?: GameOverInfo | null;
   activeEvent?: ActiveEventInfo | null;
+  eventDeckCount?: number;
+  deadManReviveUsed?: boolean;
+  eventCapabilities?: EventCapabilities;
   matchPaused?: boolean;
   turnTimer?: {
     remainingMs: number;

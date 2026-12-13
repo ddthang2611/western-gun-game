@@ -80,9 +80,28 @@
   }
 
   @media (max-width: 640px) {
+    &__timer {
+      font-size: 11.5px;
+      padding: 2px 8px;
+    }
+
+    &__section-title {
+      font-size: 10.5px;
+      margin-bottom: 5px;
+    }
+
     &__grid {
-      grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+      gap: 6px;
+      padding: 4px 2px 6px;
+    }
+
+    &__candidate-card {
+      padding: 4px;
+    }
+
+    &__preview-hp-label {
+      font-size: 10.5px;
     }
   }
 }

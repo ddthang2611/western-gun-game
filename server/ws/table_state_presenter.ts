@@ -6,6 +6,7 @@ import { DistanceCalculator } from "../engine/board/distance_calculator";
 import { CardRegistry } from "../engine/cards/card_registry";
 import { SkillRegistry } from "../engine/cards/skill_registry";
 import { SkillHooks } from "../engine/interact/skill_hooks";
+import type { EventCapabilities } from "../engine/events/event_rule_types";
 import type { StructuredLogEntry } from "./combat_log_formatter";
 import type { CardRuleCatalog, PlayerCapabilitySummary } from "./protocol";
 
@@ -43,6 +44,8 @@ export interface TableStatePayload extends Record<string, unknown> {
   structuredCombatLog: StructuredLogEntry[];
   cardRulesCatalog: CardRuleCatalog;
   myCapabilities: PlayerCapabilitySummary;
+  deadManReviveUsed?: boolean;
+  eventCapabilities?: EventCapabilities;
   matchPaused: boolean;
   turnTimer: { remainingMs: number; durationMs: number; isPaused?: boolean } | null;
 }
@@ -329,6 +332,8 @@ export function buildTableState(
     topDiscard: mapClientCard(snapshot.topDiscardCard),
     activeEvent: snapshot.activeEvent,
     eventDeckCount: snapshot.eventDeckCount,
+    deadManReviveUsed: Boolean(snapshot.deadManReviveUsed),
+    eventCapabilities: snapshot.eventCapabilities,
     is3PlayerVariant: snapshot.is3PlayerVariant,
     expansions: snapshot.expansions,
     dualCharacterMode: snapshot.dualCharacterMode,

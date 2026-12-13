@@ -56,4 +56,28 @@
     gap: 12px;
     padding: 8px 0;
   }
+
+  @media (max-width: 640px) {
+    &__list {
+      gap: 6px;
+    }
+
+    &__option {
+      padding: 7px 10px;
+    }
+
+    &__option-title {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    &__option-desc {
+      font-size: 10.5px;
+    }
+
+    &__cards-row {
+      gap: 8px;
+      padding: 4px 0;
+    }
+  }
 }

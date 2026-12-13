@@ -353,8 +353,8 @@ export function useTableAnimations(
             cardImage: normImg(entry.card.image),
             label: entry.card.name,
             durationMs: ARENA_FLIGHT_MS,
-            startScale: isSmallOrigin ? 0.55 : 0.9,
-            endScale: 1,
+            startScale: isSmallOrigin ? 0.72 : 1.05,
+            endScale: 1.38,
             fadeOutAtEnd: false,
             arenaQueueIndex: arenaQueueIndex >= 0 ? arenaQueueIndex : idx,
             arenaQueueTotal,
@@ -374,7 +374,7 @@ export function useTableAnimations(
               entry.actorPlayerId
             );
           }
-          const readPauseMs = entry.kind === "CHECK_RESULT" ? 750 : 220;
+          const readPauseMs = entry.kind === "CHECK_RESULT" ? 1050 : 380;
           scheduleTimeout(() => {
             setPendingReadPauseCount((c) => Math.max(0, c - 1));
           }, readPauseMs);

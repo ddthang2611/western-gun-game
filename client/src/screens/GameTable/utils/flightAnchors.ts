@@ -16,7 +16,7 @@ export interface VfxBeam {
 
 export const ARENA_FLIGHT_MS = 720;
 export const ARENA_BATCH_STAGGER_MS = 480;
-export const ARENA_EXIT_MS = 260;
+export const ARENA_EXIT_MS = 340;
 export const PLACEMENT_RETURN_MS = 680;
 
 export const ARENA_ANCHOR = '[data-flight-anchor="card-arena"], .inflight-chain';

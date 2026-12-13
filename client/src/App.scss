@@ -2,7 +2,7 @@
 
 .app-shell {
   width: 100%;
-  min-height: 100dvh;
+  min-height: var(--app-vh, 100dvh);
   position: relative;
 }
 

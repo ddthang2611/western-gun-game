@@ -1,5 +1,11 @@
 import React from "react";
-import type { RoleType, Card, Suit, StructuredLogEntry } from "../../../types/game";
+import type {
+  ActiveEventInfo,
+  Card,
+  RoleType,
+  StructuredLogEntry,
+  Suit,
+} from "../../../types/game";
 import {
   CardTooltipContent,
   splitPlainLogByPlayers,
@@ -20,6 +26,10 @@ export interface TableSidebarProps {
   deckCount?: number;
   discardCount?: number;
   topDiscard?: Card;
+  activeEvent?: ActiveEventInfo | null;
+  eventDeckCount?: number;
+  direction?: 1 | -1;
+  drawsFromDiscardPile?: boolean;
   onOpenCombatLog?: () => void;
 }
 
@@ -39,9 +49,13 @@ export const TableSidebar: React.FC<TableSidebarProps> = ({
   deckCount = 80,
   discardCount = 0,
   topDiscard,
+  activeEvent,
+  eventDeckCount,
+  direction = 1,
+  drawsFromDiscardPile = false,
   onOpenCombatLog,
 }) => {
-  const { t, tCard, tRole, tLogSegments } = useI18n();
+  const { t, tCard, tEvent, tRole, tLogSegments } = useI18n();
   const displayLogs =
     structuredCombatLog && structuredCombatLog.length > 0
       ? structuredCombatLog
@@ -120,6 +134,11 @@ export const TableSidebar: React.FC<TableSidebarProps> = ({
             <span className="game-table__deck-stat-label">{t("table.discardShort")}</span>
           </div>
         </div>
+        {drawsFromDiscardPile && (
+          <div className="game-table__mine-note">
+            {t("table.eventAbandonedMineNote")}
+          </div>
+        )}
       </div>
 
       <button
@@ -177,6 +196,51 @@ export const TableSidebar: React.FC<TableSidebarProps> = ({
         >
           {myRole ? tRole(myRole).toUpperCase() : t("table.assigningRole")}
         </div>
+        {(activeEvent || direction === -1) && (
+          <div className="game-table__sidebar-event-row">
+            {activeEvent && (() => {
+              const evLoc = tEvent(activeEvent);
+              const evTitle = evLoc.primary.name || activeEvent.name;
+              const packLabel =
+                activeEvent.pack === "fistful" || activeEvent.pack === "fistful_of_cards"
+                  ? "Fistful of Cards"
+                  : "High Noon";
+              return (
+                <DebouncedPopover
+                  title={`${packLabel}: ${evTitle}`}
+                  content={
+                    <CardTooltipContent
+                      typeLabel={t("popover.type.event")}
+                      primaryDesc={evLoc.primary.desc || activeEvent.desc}
+                      secondaryTitle={evLoc.secondary?.name}
+                      secondaryDesc={evLoc.secondary?.desc}
+                    />
+                  }
+                  delayMs={200}
+                  touchMode="tap"
+                >
+                  <span
+                    className={`game-table__sidebar-event-chip${
+                      activeEvent.isFinalCard ? " game-table__sidebar-event-chip--final" : ""
+                    }`}
+                  >
+                    <span className="game-table__sidebar-event-name">{evTitle}</span>
+                    {typeof eventDeckCount === "number" && (
+                      <span className="game-table__sidebar-event-count">
+                        ({eventDeckCount})
+                      </span>
+                    )}
+                  </span>
+                </DebouncedPopover>
+              );
+            })()}
+            {direction === -1 && (
+              <span className="game-table__sidebar-dir-chip">
+                {t("table.directionReverse")}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </aside>
   );

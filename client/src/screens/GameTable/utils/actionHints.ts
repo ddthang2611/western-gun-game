@@ -29,6 +29,8 @@ export interface ComputeActionHintParams {
   discardCostIds: string[];
   isSniperBangSelected: boolean;
   canRicochetEquip: boolean;
+  blockedCardErrorKey?: string | null;
+  forcedPlayCardName?: string;
   cardRulesCatalog?: CardRuleCatalog;
   t?: (key: string, params?: Record<string, string | number>, fallback?: string) => string;
 }
@@ -46,11 +48,17 @@ export function computeActionHint({
   discardCostIds,
   isSniperBangSelected,
   canRicochetEquip,
+  blockedCardErrorKey,
+  forcedPlayCardName,
   cardRulesCatalog,
   t,
 }: ComputeActionHintParams): string | null {
   const tr = (key: string, params: Record<string, string | number>, fallback: string) =>
     t ? t(key, params, fallback) : fallback;
+
+  if (blockedCardErrorKey) {
+    return tr(blockedCardErrorKey, {}, "Card restricted by active event.");
+  }
 
   if (skillMode === "CHUCK_WENGAM_SACRIFICE") {
     return tr(
@@ -162,6 +170,13 @@ export function computeActionHint({
       "table.hints.ricochet",
       {},
       "Ricochet: Click Play to shoot HP, or Ricochet Equip to shoot a card in play."
+    );
+  }
+  if (forcedPlayCardName) {
+    return tr(
+      "table.forcedPlayHint",
+      { card: forcedPlayCardName },
+      `Law of the West: play ${forcedPlayCardName} first!`
     );
   }
   return null;

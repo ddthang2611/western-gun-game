@@ -35,4 +35,19 @@
     border-bottom: 1px solid rgba(90, 66, 50, 0.3);
     padding-bottom: 4px;
   }
+
+  @media (max-width: 640px) {
+    &__list {
+      height: min(48dvh, 360px);
+      min-height: 180px;
+      padding: 8px 10px;
+      font-size: 10.5px;
+      line-height: 1.45;
+      gap: 4px;
+
+      .combat-log__player-name {
+        font-weight: 600;
+      }
+    }
+  }
 }

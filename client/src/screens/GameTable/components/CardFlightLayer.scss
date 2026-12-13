@@ -7,12 +7,12 @@
 
   &__card {
     position: fixed;
-    width: clamp(104px, 7.6vw, 122px);
+    width: var(--flight-card-w, var(--arena-card-w, clamp(96px, 7.2vw, 118px)));
     aspect-ratio: 250 / 389;
-    border-radius: 9px;
+    border-radius: clamp(5px, 0.7vw, 9px);
     overflow: hidden;
     background: transparent;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.58);
     will-change: transform, opacity;
   }
 

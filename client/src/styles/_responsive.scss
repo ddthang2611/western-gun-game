@@ -96,7 +96,7 @@
     --pile-card-w: 56px;
     --center-min-h: 72px;
     --arena-chain-h: 92px;
-    --arena-card-w: 62px;
+    --arena-card-w: 54px;
     --hand-card-w: 58px;
     --character-portrait-w: 54px;
     --equip-col-w: 132px;
@@ -139,19 +139,19 @@
   @include bp.tier-p2 {
     --topbar-h: 44px;
     --seat-w: 100%;
-    --seat-h: clamp(122px, 13.5dvh, 152px);
-    --seat-body-h: clamp(54px, 6dvh, 72px);
+    --seat-h: clamp(134px, 14.5dvh, 158px);
+    --seat-body-h: clamp(72px, 8dvh, 92px);
     --seat-green-w: 66px;
     --seat-equip-row-h: 15px;
     --seat-name-size: 11.5px;
     --seat-slot-size: 9px;
     --sidebar-w: 100%;
-    --sidebar-strip-h: 72px;
-    --pile-card-w: 44px;
+    --sidebar-strip-h: 64px;
+    --pile-card-w: 40px;
     --log-btn-w: 64px;
-    --center-min-h: 136px;
-    --arena-chain-h: 142px;
-    --arena-card-w: 88px;
+    --center-min-h: 130px;
+    --arena-chain-h: 138px;
+    --arena-card-w: 82px;
     --hand-card-w: 88px;
     --character-portrait-w: 64px;
     --equip-col-w: clamp(150px, 24vw, 196px);
@@ -164,43 +164,55 @@
 
   // P1: Phone portrait (<= 540px)
   @include bp.tier-p1 {
-    --topbar-h: 38px;
+    --topbar-h: 34px;
     --seat-w: 100%;
-    --seat-h: 94px;
-    --seat-body-h: 38px;
-    --seat-green-w: 44px;
-    --seat-equip-row-h: 11px;
-    --seat-name-size: 10.5px;
-    --seat-slot-size: 8px;
+    --seat-h: 112px;
+    --seat-body-h: 70px;
+    --seat-green-w: 48px;
+    --seat-equip-row-h: 10px;
+    --seat-name-size: 8.5px;
+    --seat-slot-size: 6px;
     --sidebar-w: 100%;
-    --sidebar-strip-h: 56px;
-    --pile-card-w: 34px;
-    --log-btn-w: 52px;
-    --center-min-h: 88px;
-    --arena-chain-h: 92px;
-    --arena-card-w: 58px;
-    --hand-card-w: 72px;
-    --character-portrait-w: 52px;
-    --equip-col-w: clamp(96px, 28vw, 134px);
-    --equip-col-h: 82px;
+    --sidebar-strip-h: 54px;
+    --pile-card-w: 28px;
+    --log-btn-w: 50px;
+    --center-min-h: 84px;
+    --arena-chain-h: 90px;
+    --arena-card-w: 56px;
+    --hand-card-w: 60px;
+    --character-portrait-w: 50px;
+    --equip-col-w: clamp(94px, 27vw, 128px);
+    --equip-col-h: 72px;
     --green-col-w: auto;
-    --green-col-h: 82px;
-    --action-btn-h: 38px;
-    --action-btn-w: 104px;
+    --green-col-h: 72px;
+    --action-btn-h: 28px;
+    --action-btn-w: 88px;
   }
 
-  // Compact P1 for short portrait screens (e.g. 375x667)
-  @media (max-width: 540px) and (max-height: 700px) {
-    --seat-h: 84px;
-    --seat-body-h: 32px;
-    --sidebar-strip-h: 50px;
-    --pile-card-w: 30px;
-    --center-min-h: 74px;
-    --arena-chain-h: 78px;
+  // Compact P1 for short portrait screens (e.g. Redmi Note 8 392x662)
+  @media (max-width: 540px) and (max-height: 690px) {
+    --topbar-h: 32px;
+    --seat-h: 106px;
+    --seat-body-h: 58px;
+    --sidebar-strip-h: 48px;
+    --pile-card-w: 25px;
+    --center-min-h: 72px;
+    --arena-chain-h: 76px;
     --arena-card-w: 50px;
-    --hand-card-w: 62px;
+    --hand-card-w: 54px;
     --character-portrait-w: 46px;
-    --equip-col-h: 74px;
-    --green-col-h: 74px;
+    --equip-col-h: 62px;
+    --green-col-h: 62px;
+    --action-btn-h: 28px;
+  }
+
+  @media (max-width: 540px) and (max-height: 690px) {
+    &:has(.game-table__opponents-arena[data-opponent-count="5"]),
+    &:has(.game-table__opponents-arena[data-opponent-count="6"]),
+    &:has(.game-table__opponents-arena[data-opponent-count="7"]) {
+      --seat-h: 90px;
+      --seat-body-h: 52px;
+      --seat-equip-row-h: 8.5px;
+    }
   }
 }

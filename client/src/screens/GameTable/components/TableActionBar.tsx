@@ -22,6 +22,7 @@ export interface TableActionBarProps {
   isMyTurn?: boolean;
   isLocked?: boolean;
   isArenaLocked?: boolean;
+  skillsSuppressed?: boolean;
   hasBlockingPrompt?: boolean;
   excessCardsCount?: number;
   phase3DiscardCount?: number;
@@ -58,6 +59,7 @@ export const TableActionBar: React.FC<TableActionBarProps> = ({
   isMyTurn = true,
   isLocked = false,
   isArenaLocked = false,
+  skillsSuppressed = false,
   hasBlockingPrompt = false,
   excessCardsCount = 0,
   phase3DiscardCount = 0,
@@ -119,9 +121,11 @@ export const TableActionBar: React.FC<TableActionBarProps> = ({
   const isPhase3Discard = !isMock && isMyTurn && currentPhase === 3;
   const isActionPhase = isMock || currentPhase === 2 || isPhase3Discard;
   const canActInTurn = !isInteractionBlocked && isMyTurn && isActionPhase;
-  const canUseSkill = !isInteractionBlocked && isMyTurn && (isMock || currentPhase === 2);
+  const canUseSkill =
+    !isInteractionBlocked && !skillsSuppressed && isMyTurn && (isMock || currentPhase === 2);
   const canUseSidAnytime =
     !isInteractionBlocked &&
+    !skillsSuppressed &&
     !hasBlockingPrompt &&
     (myHp ?? 0) > 0 &&
     (myHp ?? 0) < (myMaxHp ?? 0);

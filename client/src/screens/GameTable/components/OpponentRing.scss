@@ -20,11 +20,24 @@
       grid-template-areas:
         "top top top"
         "left center right";
+
+      &[data-has-top="false"] {
+        grid-template-rows: minmax(0, 1fr);
+        grid-template-areas: "left center right";
+      }
     }
   }
 
   &__opponents-seats {
     display: contents;
+  }
+
+  &__opponents-slot {
+    display: contents;
+  }
+
+  &__ring-direction {
+    display: none;
   }
 
   &__opponents-wing {
@@ -101,6 +114,7 @@
   @include bp.portrait-all {
     &__opponents-arena,
     &__opponents-arena[data-has-wings="true"] {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: stretch;
@@ -116,14 +130,54 @@
       min-height: 0;
       width: 100%;
       display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      --ring-gap: 8px;
       align-content: start;
-      gap: 8px;
+      gap: var(--ring-gap);
       overflow-y: auto;
       overflow-x: hidden;
       overscroll-behavior: contain;
       -webkit-overflow-scrolling: touch;
       padding: 2px;
       box-sizing: border-box;
+    }
+
+    &__opponents-slot {
+      display: block;
+      min-width: 0;
+      grid-row: var(--portrait-row);
+      grid-column: var(--portrait-col);
+
+      &[data-portrait-span="true"] {
+        justify-self: center;
+        width: calc((100% - var(--ring-gap, 8px)) / 2);
+      }
+    }
+
+    &__ring-direction {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      align-self: center;
+      flex: 0 0 auto;
+      height: 13px;
+      margin: -3px 0 -4px;
+      padding: 0 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(201, 147, 59, 0.35);
+      background-color: rgba(20, 14, 10, 0.78);
+      color: #d4a34b;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      position: relative;
+      z-index: 4;
+
+      &--reverse {
+        border-color: rgba(245, 158, 11, 0.65);
+        background-color: rgba(120, 53, 15, 0.55);
+        color: #fde68a;
+      }
     }
 
     &__opponents-wing {
@@ -138,39 +192,30 @@
       flex: 0 0 auto;
       padding: 0 4px;
       min-height: var(--center-min-h, 124px);
+      position: relative;
     }
   }
 
   @include bp.tier-p3 {
     &__opponents-seats {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
+      --ring-gap: 10px;
     }
   }
 
   @include bp.tier-p2 {
     &__opponents-seats {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    &__opponents-arena[data-opponent-count="5"] &__opponents-seats,
-    &__opponents-arena[data-opponent-count="6"] &__opponents-seats,
-    &__opponents-arena[data-opponent-count="7"] &__opponents-seats {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
+      --ring-gap: 8px;
     }
   }
 
   @include bp.tier-p1 {
     &__opponents-arena,
     &__opponents-arena[data-has-wings="true"] {
-      gap: 4px;
+      gap: 3px;
     }
 
     &__opponents-seats {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 5px;
+      --ring-gap: 5px;
       padding: 1px;
     }
 

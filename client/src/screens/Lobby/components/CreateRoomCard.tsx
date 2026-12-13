@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ExpansionOptionInfo } from "../../../types/game";
 import {
-  BASE_EXPANSION_INFO,
   getDefaultSelectedExpansions,
   isExpansionHostToggleable,
   resolveExpansionCatalog,
 } from "../../../constants/expansions";
 import { useI18n } from "../../../i18n";
+import { ExpansionSelectorList } from "./ExpansionSelectorList";
 
 export interface CreateRoomPayload {
   roomName: string;
@@ -95,22 +95,36 @@ export const CreateRoomCard: React.FC<CreateRoomCardProps> = ({
           />
         </div>
 
-        <div className="lobby-screen__form-group">
-          <label htmlFor="lobby-create-table-size" className="lobby-screen__label">
-            {t("lobby.tableSize")}
-          </label>
-          <select
-            id="lobby-create-table-size"
-            value={targetPlayers}
-            onChange={(e) => setTargetPlayers(Number(e.target.value))}
-            className="lobby-screen__select"
-          >
-            {TABLE_SIZE_OPTIONS.map((count) => (
-              <option key={count} value={count}>
-                {t(`lobby.sizeOption${count}`)}
-              </option>
-            ))}
-          </select>
+        <div className="lobby-screen__settings-row-2col">
+          <div className="lobby-screen__form-group">
+            <label htmlFor="lobby-create-table-size" className="lobby-screen__label">
+              {t("lobby.tableSize")}
+            </label>
+            <select
+              id="lobby-create-table-size"
+              value={targetPlayers}
+              onChange={(e) => setTargetPlayers(Number(e.target.value))}
+              className="lobby-screen__select"
+            >
+              {TABLE_SIZE_OPTIONS.map((count) => (
+                <option key={count} value={count}>
+                  {t(`lobby.sizeOption${count}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lobby-screen__form-group">
+            <span className="lobby-screen__label">{t("lobby.botsLabel")}</span>
+            <label className="lobby-screen__checkbox-row lobby-screen__checkbox-box">
+              <input
+                type="checkbox"
+                checked={autoFillBots}
+                onChange={(e) => setAutoFillBots(e.target.checked)}
+              />
+              <span>{t("lobby.autoFillBots")}</span>
+            </label>
+          </div>
         </div>
 
         <div className="lobby-screen__form-group">
@@ -120,68 +134,11 @@ export const CreateRoomCard: React.FC<CreateRoomCardProps> = ({
               {t("lobby.expansionHostControl")}
             </span>
           </div>
-          <div className="lobby-screen__expansions-list">
-            <label className="lobby-screen__expansion-row lobby-screen__checkbox-row lobby-screen__checkbox-row--disabled">
-              <span className="lobby-screen__expansion-left">
-                <input type="checkbox" checked={true} disabled={true} readOnly />
-                <span>{BASE_EXPANSION_INFO.label}</span>
-              </span>
-              <span className="lobby-screen__expansion-badge lobby-screen__expansion-badge--core">
-                {t("lobby.expansionCoreBadge")}
-              </span>
-            </label>
-
-            {catalog.map((exp) => {
-              const canToggle = isExpansionHostToggleable(exp);
-              const isChecked = canToggle && selectedExpansions.includes(exp.id);
-              const badgeKey = !exp.active
-                ? "lobby.expansionLockedBadge"
-                : isChecked
-                ? "lobby.expansionEnabledBadge"
-                : "lobby.expansionOffBadge";
-              const badgeModifier = !exp.active
-                ? "locked"
-                : isChecked
-                ? "active"
-                : "off";
-
-              return (
-                <label
-                  key={exp.id}
-                  className={`lobby-screen__expansion-row lobby-screen__checkbox-row${
-                    !canToggle ? " lobby-screen__checkbox-row--disabled" : ""
-                  }`}
-                >
-                  <span className="lobby-screen__expansion-left">
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      disabled={!canToggle}
-                      onChange={(e) => handleToggleExpansion(exp, e.target.checked)}
-                    />
-                    <span>{exp.label}</span>
-                  </span>
-                  <span
-                    className={`lobby-screen__expansion-badge lobby-screen__expansion-badge--${badgeModifier}`}
-                  >
-                    {t(badgeKey)}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="lobby-screen__form-group">
-          <span className="lobby-screen__label">{t("lobby.botsLabel")}</span>
-          <label className="lobby-screen__checkbox-row">
-            <input
-              type="checkbox"
-              checked={autoFillBots}
-              onChange={(e) => setAutoFillBots(e.target.checked)}
-            />
-            <span>{t("lobby.autoFillBots")}</span>
-          </label>
+          <ExpansionSelectorList
+            catalog={catalog}
+            selectedIds={selectedExpansions}
+            onToggle={handleToggleExpansion}
+          />
         </div>
 
         <button

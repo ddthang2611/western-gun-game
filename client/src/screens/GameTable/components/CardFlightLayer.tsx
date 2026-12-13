@@ -1,4 +1,9 @@
 import React, { useLayoutEffect, useRef } from "react";
+import {
+  computeArenaCardWidth,
+  computeArenaFanLayout,
+  resolveArenaBaseCardWidth,
+} from "../utils/arenaLayout";
 import "./CardFlightLayer.scss";
 
 export interface FlyingCardItem {
@@ -21,6 +26,16 @@ interface FlightNodeProps {
   item: FlyingCardItem;
 }
 
+const resolveFlightCardWidth = (item?: FlyingCardItem): number => {
+  const chainEl = document.querySelector<HTMLElement>(".inflight-chain");
+  const baseCardW = resolveArenaBaseCardWidth(chainEl);
+  if (item?.arenaQueueTotal !== undefined && item.arenaQueueTotal > 0) {
+    const isCompact = window.innerWidth <= 640 || baseCardW <= 68;
+    return computeArenaCardWidth(baseCardW, item.arenaQueueTotal, isCompact);
+  }
+  return baseCardW;
+};
+
 const resolveArenaTailCenter = (
   item?: FlyingCardItem
 ): { x: number; y: number } | null => {
@@ -33,16 +48,6 @@ const resolveArenaTailCenter = (
     ".inflight-chain__fan .inflight-chain__card-slot"
   );
   const firstRect = slots[0]?.getBoundingClientRect();
-  const sampleCardW =
-    firstRect && firstRect.width > 0
-      ? firstRect.width
-      : window.innerWidth <= 540
-      ? 58
-      : window.innerWidth <= 900 && window.innerHeight > window.innerWidth
-      ? 88
-      : window.innerWidth >= 2100 && window.innerHeight >= 1100
-      ? 136
-      : Math.min(128, Math.max(106, window.innerWidth * 0.076));
   const lastSlotRect =
     slots.length > 0 ? slots[slots.length - 1].getBoundingClientRect() : undefined;
   const centerY =
@@ -61,16 +66,11 @@ const resolveArenaTailCenter = (
       ? Math.min(total - 1, Math.max(0, item.arenaQueueIndex))
       : slots.length;
 
-  const ratio = total > 8 ? 0.68 : 0.56;
-  const maxOverlap = Math.min(total > 8 ? 84 : 62, Math.floor(sampleCardW * ratio));
-  const overlap =
-    total > 1
-      ? Math.min(
-          maxOverlap,
-          Math.floor((maxOverlap * (total - 1)) / Math.max(total, 2))
-        )
-      : 0;
-  const formulaStepX = Math.max(20, sampleCardW - overlap);
+  const baseCardW = resolveArenaBaseCardWidth(chainEl);
+  const isCompact = window.innerWidth <= 640 || baseCardW <= 68;
+  const slotCardW = computeArenaCardWidth(baseCardW, total, isCompact);
+  const availableW = Math.max(0, chainRect.width - 16);
+  const { stepX: formulaStepX } = computeArenaFanLayout(slotCardW, total, availableW);
 
   const prevSlotRect =
     slots.length >= 2 ? slots[slots.length - 2].getBoundingClientRect() : undefined;
@@ -103,8 +103,8 @@ const resolveArenaTailCenter = (
   }
 
   const clampedX = Math.max(
-    chainRect.left + sampleCardW * 0.48,
-    Math.min(rawX, chainRect.right - sampleCardW * 0.48)
+    chainRect.left + slotCardW * 0.48,
+    Math.min(rawX, chainRect.right - slotCardW * 0.48)
   );
   return { x: clampedX, y: centerY };
 };
@@ -157,6 +157,8 @@ const FlightNode: React.FC<FlightNodeProps> = ({ item }) => {
     const endScale = item.endScale ?? 1;
     const fadeOutAtEnd = item.fadeOutAtEnd ?? false;
 
+    const flightWidth = resolveFlightCardWidth(item);
+    el.style.setProperty("--flight-card-w", `${flightWidth}px`);
     el.style.left = `${from.x}px`;
     el.style.top = `${from.y}px`;
     el.style.transition = "none";

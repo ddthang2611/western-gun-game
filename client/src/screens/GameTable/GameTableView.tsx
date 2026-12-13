@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
-import type { Character } from "../../types/game";
+import type { ActiveEventInfo, Character } from "../../types/game";
 import { InFlightChain } from "../../components/game";
+import { EventRevealToast } from "./components/EventRevealToast";
 import { TableTopBar } from "./components/TableTopBar";
 import { OpponentRing } from "./components/OpponentRing";
 import { TableSidebar } from "./components/TableSidebar";
@@ -45,6 +46,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
   const { t } = useI18n();
   const tableRootRef = useRef<HTMLDivElement | null>(null);
   const [isRotateHintDismissed, setIsRotateHintDismissed] = useState(false);
+  const [dismissedEventKey, setDismissedEventKey] = useState<string | null>(null);
   useVisualViewport(tableRootRef);
 
   useEffect(() => {
@@ -63,6 +65,22 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
 
   const { state, isMock, isWsConnected } = session;
   const animations = useTableAnimations(state.myPlayerId, state.arenaChain);
+
+  const activeEventKey = state.activeEvent
+    ? `${state.activeEvent.id}:${state.roundNumber ?? 0}`
+    : null;
+  const revealedEventToast: ActiveEventInfo | null =
+    state.activeEvent && activeEventKey && activeEventKey !== dismissedEventKey
+      ? state.activeEvent
+      : null;
+
+  useEffect(() => {
+    if (!activeEventKey) return;
+    const timerId = window.setTimeout(() => {
+      setDismissedEventKey(activeEventKey);
+    }, 2000);
+    return () => window.clearTimeout(timerId);
+  }, [activeEventKey]);
 
   useEffect(() => {
     bindNewHandCards?.(animations.concealHandCards);
@@ -263,6 +281,8 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
         </div>
       )}
 
+      <EventRevealToast event={revealedEventToast} />
+
       {!isMock &&
         (!isWsConnected ||
           state.matchPaused ||
@@ -343,6 +363,10 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
         isMyTurn={vm.isMyTurn}
         activePlayerName={vm.activePlayerName}
         activeEvent={state.activeEvent}
+        eventDeckCount={state.eventDeckCount}
+        direction={state.direction}
+        skillsSuppressed={vm.eventCaps.suppressesSkills}
+        equipmentNegated={vm.eventCaps.negatesEquipment}
         onOpenCharSelect={() => ui.setShowCharSelectModal(true)}
         onDeleteMatch={() => ui.setIsDeleteMatchConfirmOpen(true)}
         onBackToLobby={() => onBackToLobby?.()}
@@ -352,6 +376,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
         <div className="game-table__arena">
           <OpponentRing
             opponents={vm.opponents}
+            direction={state.direction}
             activePlayerId={state.activePlayerId}
             selectedCard={vm.selectedCard}
             selectedGreenCard={vm.selectedGreenCard}
@@ -361,6 +386,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
             weaponRange={vm.activeEquipments.weapon?.range || 1}
             myEquipments={vm.activeEquipments}
             cardRulesCatalog={state.cardRulesCatalog}
+            equipmentNegated={vm.eventCaps.negatesEquipment}
             nearDeathPlayerIds={(state.pendingReactions || [])
               .filter((r) => r.type === "NEAR_DEATH_RESCUE")
               .map((r) => r.targetPlayerId)}
@@ -388,6 +414,10 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
           deckCount={state.deckCount}
           discardCount={state.discardCount}
           topDiscard={state.topDiscard || session.topDiscardFallback}
+          activeEvent={state.activeEvent}
+          eventDeckCount={state.eventDeckCount}
+          direction={state.direction}
+          drawsFromDiscardPile={vm.eventCaps.drawsFromDiscardPile}
           onOpenCombatLog={() => ui.setIsCombatLogModalOpen(true)}
         />
       </main>
@@ -406,6 +436,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
         isMyTurn={vm.isMyTurn}
         isLocked={vm.isTurnLocked}
         isArenaLocked={vm.isArenaLocked}
+        skillsSuppressed={vm.eventCaps.suppressesSkills}
         hasBlockingPrompt={vm.hasBlockingPrompt}
         excessCardsCount={vm.excessCardsCount}
         phase3DiscardCount={selection.phase3DiscardIds.length}
@@ -441,9 +472,13 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
         concealedCardIds={animations.concealedHandCardIds}
         concealedInPlayCardIds={animations.concealedInPlayCardIds}
         selectedGreenCardId={selection.selectedGreenCardId}
+        forcedPlayCardId={vm.forcedPlayCard?.id ?? null}
         isCurrentTurn={vm.isMyTurn && state.matchPhase !== "CHARACTER_SELECT"}
+        isGhost={vm.myIsGhost}
+        equipmentNegated={vm.eventCaps.negatesEquipment}
         isNearDeath={
           !isMock &&
+          !vm.myIsGhost &&
           Boolean(
             vm.myPlayer &&
               !vm.myPlayer.isDead &&

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { GameSocketProvider } from "./hooks/useGameSocket";
 import { disconnectSocket } from "./services/wsClient";
 import { I18nProvider, useI18n } from "./i18n";
+import { useVisualViewport } from "./screens/GameTable/hooks/useVisualViewport";
 import "./App.scss";
 
 const AuthScreen = lazy(() =>
@@ -33,6 +34,7 @@ function isDevTestPath(): boolean {
 
 function AppContent() {
   const { t } = useI18n();
+  useVisualViewport();
   const [currentScreen, setCurrentScreen] = useState<ScreenType>(() =>
     isDevTestPath() ? "dev-test" : "auth"
   );

@@ -41,4 +41,5 @@ export const CONFIG = {
   CLIENT_DIST: path.join(BASE_DIR, "client", "dist"),
   ASSETS_DIR: path.join(BASE_DIR, "assets"),
   BIN_DIR: path.join(BASE_DIR, "bin"),
+  LOGS_DIR: path.join(BASE_DIR, "logs"),
 };

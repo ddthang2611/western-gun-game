@@ -347,8 +347,11 @@ async function startServer() {
         console.log("- Cloudflare:     Initializing Quick Tunnel...");
         const tunnelUrl = await tunnelManager.startTunnel(CONFIG.PORT);
         console.log(`- Cloudflare:     ${tunnelUrl} (Public Internet Access)`);
-      } catch (err: any) {
-        console.warn(`- Cloudflare:     Failed to initialize tunnel (${err.message})`);
+        console.log(`- Tunnel Log:     ${tunnelManager.getLogFilePath()}`);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn(`- Cloudflare:     Failed to initialize tunnel (${message})`);
+        console.warn(`- Tunnel Log:     ${tunnelManager.getLogFilePath()}`);
       }
     }
     console.log("=======================================================");

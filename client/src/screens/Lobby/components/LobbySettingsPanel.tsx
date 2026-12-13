@@ -1,11 +1,8 @@
 import React, { useMemo } from "react";
 import type { ExpansionOptionInfo, GameSettings } from "../../../types/game";
-import {
-  BASE_EXPANSION_INFO,
-  isExpansionHostToggleable,
-  resolveExpansionCatalog,
-} from "../../../constants/expansions";
+import { resolveExpansionCatalog } from "../../../constants/expansions";
 import { useI18n } from "../../../i18n";
+import { ExpansionSelectorList } from "./ExpansionSelectorList";
 import { LobbyInviteLinks } from "./LobbyInviteLinks";
 
 export interface LobbySettingsPanelProps {
@@ -56,46 +53,49 @@ export const LobbySettingsPanel: React.FC<LobbySettingsPanelProps> = ({
 
   return (
     <div className="lobby-screen__panel">
-      <h2 className="lobby-screen__panel-title">{t("lobby.settingsTitle")}</h2>
+      <div className="lobby-screen__panel-header">
+        <div className="lobby-screen__panel-title-group">
+          <h2 className="lobby-screen__panel-title">{t("lobby.settingsTitle")}</h2>
+          <span className="lobby-screen__roster-summary">{t("lobby.singleCharNotice")}</span>
+        </div>
+      </div>
       <div className="lobby-screen__settings-form">
-        <div className="lobby-screen__mode-notice">
-          {t("lobby.singleCharNotice")}
-        </div>
-
-        <div className="lobby-screen__form-group">
-          <label htmlFor="lobby-settings-table-size" className="lobby-screen__label">
-            {t("lobby.tableSize")}
-          </label>
-          <select
-            id="lobby-settings-table-size"
-            value={targetPlayers}
-            disabled={!canEditSettings}
-            onChange={(e) => onChangeTargetPlayers(Number(e.target.value))}
-            className="lobby-screen__select"
-          >
-            {TABLE_SIZE_OPTIONS.map((count) => (
-              <option key={count} value={count} disabled={count < humanCount}>
-                {t(`lobby.sizeOption${count}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="lobby-screen__form-group">
-          <span className="lobby-screen__label">{t("lobby.botsLabel")}</span>
-          <label
-            className={`lobby-screen__checkbox-row${
-              !canEditSettings ? " lobby-screen__checkbox-row--disabled" : ""
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={autoFillBots}
+        <div className="lobby-screen__settings-row-2col">
+          <div className="lobby-screen__form-group">
+            <label htmlFor="lobby-settings-table-size" className="lobby-screen__label">
+              {t("lobby.tableSize")}
+            </label>
+            <select
+              id="lobby-settings-table-size"
+              value={targetPlayers}
               disabled={!canEditSettings}
-              onChange={(e) => onToggleAutoFillBots(e.target.checked)}
-            />
-            <span>{t("lobby.autoFillBots")}</span>
-          </label>
+              onChange={(e) => onChangeTargetPlayers(Number(e.target.value))}
+              className="lobby-screen__select"
+            >
+              {TABLE_SIZE_OPTIONS.map((count) => (
+                <option key={count} value={count} disabled={count < humanCount}>
+                  {t(`lobby.sizeOption${count}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lobby-screen__form-group">
+            <span className="lobby-screen__label">{t("lobby.botsLabel")}</span>
+            <label
+              className={`lobby-screen__checkbox-row lobby-screen__checkbox-box${
+                !canEditSettings ? " lobby-screen__checkbox-row--disabled" : ""
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={autoFillBots}
+                disabled={!canEditSettings}
+                onChange={(e) => onToggleAutoFillBots(e.target.checked)}
+              />
+              <span>{t("lobby.autoFillBots")}</span>
+            </label>
+          </div>
         </div>
 
         <div className="lobby-screen__form-group">
@@ -103,62 +103,12 @@ export const LobbySettingsPanel: React.FC<LobbySettingsPanelProps> = ({
             <span className="lobby-screen__label">{t("lobby.expansions")}</span>
             <span className="lobby-screen__permission-note">{permissionLabel}</span>
           </div>
-          <div className="lobby-screen__expansions-list">
-            <label className="lobby-screen__expansion-row lobby-screen__checkbox-row lobby-screen__checkbox-row--disabled">
-              <span className="lobby-screen__expansion-left">
-                <input type="checkbox" checked={true} disabled={true} readOnly />
-                <span>{BASE_EXPANSION_INFO.label}</span>
-              </span>
-              <span className="lobby-screen__expansion-badge lobby-screen__expansion-badge--core">
-                {t("lobby.expansionCoreBadge")}
-              </span>
-            </label>
-
-            {catalog.map((exp) => {
-              const hostCanTogglePack = isExpansionHostToggleable(exp);
-              const isChecked =
-                exp.active && (settings.expansions || []).includes(exp.id);
-              const isDisabled = !canEditSettings || !hostCanTogglePack;
-              const badgeKey = !exp.active
-                ? "lobby.expansionLockedBadge"
-                : isChecked
-                ? "lobby.expansionEnabledBadge"
-                : "lobby.expansionOffBadge";
-              const badgeModifier = !exp.active
-                ? "locked"
-                : isChecked
-                ? "active"
-                : "off";
-
-              return (
-                <label
-                  key={exp.id}
-                  className={`lobby-screen__expansion-row lobby-screen__checkbox-row${
-                    isDisabled ? " lobby-screen__checkbox-row--disabled" : ""
-                  }`}
-                >
-                  <span className="lobby-screen__expansion-left">
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      disabled={isDisabled}
-                      onChange={(e) => {
-                        if (!isDisabled) {
-                          onToggleExpansion(exp.id, e.target.checked);
-                        }
-                      }}
-                    />
-                    <span>{exp.label}</span>
-                  </span>
-                  <span
-                    className={`lobby-screen__expansion-badge lobby-screen__expansion-badge--${badgeModifier}`}
-                  >
-                    {t(badgeKey)}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+          <ExpansionSelectorList
+            catalog={catalog}
+            selectedIds={settings.expansions || []}
+            disabled={!canEditSettings}
+            onToggle={(exp, enabled) => onToggleExpansion(exp.id, enabled)}
+          />
         </div>
 
         <LobbyInviteLinks

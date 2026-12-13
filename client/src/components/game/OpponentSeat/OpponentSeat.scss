@@ -94,6 +94,17 @@
     cursor: default;
   }
 
+  &--ghost {
+    opacity: 0.78;
+    border: 1.5px dashed rgba(125, 211, 252, 0.72);
+    background-color: rgba(24, 34, 46, 0.9);
+  }
+
+  &--equip-negated &__equip-rows {
+    opacity: 0.42;
+    filter: grayscale(0.75);
+  }
+
   &__judgements {
     position: absolute;
     left: -13px;
@@ -133,7 +144,7 @@
   }
 
   &__player-name {
-    font-weight: 800;
+    font-weight: 600;
     font-size: var(--seat-name-size, 12.5px);
     line-height: 1.2;
     color: $western-text-main;
@@ -189,8 +200,8 @@
   }
 
   &__hand-num {
-    font-size: 12.5px;
-    font-weight: 900;
+    font-size: 12px;
+    font-weight: 700;
     line-height: 1;
     color: #e5e7eb;
   }
@@ -215,9 +226,11 @@
 
     .ui-popover {
       display: flex;
-      flex: 1;
+      flex: 1 1 0;
       min-width: 0;
       height: 100%;
+      align-items: stretch;
+      justify-content: center;
     }
   }
 
@@ -226,6 +239,7 @@
     width: 100%;
     height: 100%;
     min-width: 0;
+    justify-content: center;
     cursor: pointer;
     transition: transform 0.15s ease;
 
@@ -463,12 +477,12 @@
   }
 
   @include bp.tier-p1 {
-    padding: 3px 4px;
+    padding: 2px 4px;
     gap: 4px;
 
     &__judgements {
       left: 2px;
-      top: 18px;
+      top: 16px;
       gap: 2px;
 
       .ui-badge--diamond {
@@ -483,7 +497,7 @@
     }
 
     &__header {
-      min-height: 16px;
+      min-height: 14px;
       padding-bottom: 1px;
       padding-right: 30px;
     }
@@ -523,15 +537,23 @@
     }
 
     &__hand-num {
-      font-size: 10.5px;
+      font-size: 8.5px;
+      font-weight: 600;
     }
 
     &__body {
-      gap: 3px;
+      gap: 4px;
+      flex: 1 1 0;
+      min-height: 0;
+      height: auto;
     }
 
     &__character-columns {
       gap: 2px;
+    }
+
+    &__character-slot {
+      align-items: center;
     }
 
     &__side-meta {
@@ -539,20 +561,32 @@
       justify-content: center;
     }
 
-    &__distance {
+    &__player-name {
       font-size: 8.5px;
-      padding: 0 3px;
+      font-weight: 600;
+    }
+
+    &__distance {
+      font-size: 7.5px;
+      font-weight: 600;
+      padding: 0 2px;
     }
 
     &__equip-rows {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-template-rows: repeat(2, var(--seat-equip-row-h, 11px));
-      gap: 2px;
+      grid-template-rows: repeat(2, var(--seat-equip-row-h, 10px));
+      gap: 1.5px;
+      flex-shrink: 0;
+
+      .ui-popover {
+        min-height: 0;
+        overflow: hidden;
+      }
     }
 
     &__equip-placeholder-icon {
-      width: 10px;
-      height: 10px;
+      width: 9px;
+      height: 9px;
     }
 
     &__green-pane {
@@ -565,7 +599,15 @@
     }
 
     &__equip-row {
-      padding: 0 2px;
+      padding: 0 1px;
+      font-weight: 500;
+      overflow: hidden;
+      line-height: 1;
+
+      &--occupied,
+      &--green-ready {
+        font-weight: 600;
+      }
     }
   }
 }
