@@ -44,6 +44,7 @@ export class BotBeliefTracker {
   private seenCardIds = new Set<string>();
   private seenRedCount = 0;
   private seenBlackCount = 0;
+  private seenHeartsCount = 0;
   private initialized = false;
 
   // Reset tracker for new match
@@ -53,11 +54,21 @@ export class BotBeliefTracker {
     this.seenCardIds.clear();
     this.seenRedCount = 0;
     this.seenBlackCount = 0;
+    this.seenHeartsCount = 0;
     this.initialized = false;
   }
 
   public getBeliefMap(): Map<string, BotRoleBelief> {
     return this.beliefs;
+  }
+
+  // Clone beliefs as plain record
+  public getBeliefRecord(): Record<string, BotRoleBelief> {
+    const out: Record<string, BotRoleBelief> = {};
+    for (const [id, belief] of this.beliefs.entries()) {
+      out[id] = { ...belief };
+    }
+    return out;
   }
 
   public getSwingScores(): Map<string, number> {
@@ -128,11 +139,25 @@ export class BotBeliefTracker {
       return suitA === "hearts" || suitA === "diamonds" ? "RED" : "BLACK";
     }
 
-    // Standard deck split is near 50/50 red vs black
-    const totalPerColor = 40;
+    const deckSize = snapshot.expansions?.includes("dodge_city") ? 120 : 80;
+    const totalPerColor = deckSize / 2;
     const remRed = Math.max(1, totalPerColor - this.seenRedCount);
     const remBlack = Math.max(1, totalPerColor - this.seenBlackCount);
     return remRed >= remBlack ? "RED" : "BLACK";
+  }
+
+  // Estimate unseen heart draw-check probability
+  public getHeartProbability(snapshot: SanitizedGameState): number {
+    const suitA = EventRuleRegistry.getEffectiveSuit(snapshot, PROBE_SPADE_CARD);
+    const suitB = EventRuleRegistry.getEffectiveSuit(snapshot, PROBE_HEART_CARD);
+    if (suitA === "hearts" && suitB === "hearts") return 1;
+    if (suitA === "spades" && suitB === "spades") return 0;
+
+    const deckSize = snapshot.expansions?.includes("dodge_city") ? 120 : 80;
+    const expectedHearts = snapshot.expansions?.includes("dodge_city") ? 30 : 20;
+    const unseenTotal = Math.max(8, deckSize - this.seenCardIds.size);
+    const unseenHearts = Math.max(1, expectedHearts - this.seenHeartsCount);
+    return Math.max(0.08, Math.min(0.55, unseenHearts / unseenTotal));
   }
 
   // Compute remaining hidden role counts from public info
@@ -422,6 +447,7 @@ export class BotBeliefTracker {
       this.seenCardIds.clear();
       this.seenRedCount = 0;
       this.seenBlackCount = 0;
+      this.seenHeartsCount = 0;
       return;
     }
     const candidates: Array<EngineCard | undefined> = [
@@ -443,6 +469,9 @@ export class BotBeliefTracker {
   private trackPublicCard(card: EngineCard): void {
     if (!card?.id || this.seenCardIds.has(card.id)) return;
     this.seenCardIds.add(card.id);
+    if (card.suit === "hearts") {
+      this.seenHeartsCount += 1;
+    }
     if (card.suit === "hearts" || card.suit === "diamonds") {
       this.seenRedCount += 1;
     } else if (card.suit === "spades" || card.suit === "clubs") {

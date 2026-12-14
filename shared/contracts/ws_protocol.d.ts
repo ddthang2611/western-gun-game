@@ -85,6 +85,7 @@ export interface GameSettings {
   expansions: string[];
   targetPlayers: number;
   autoFillBots: boolean;
+  botDifficulty?: "normal" | "hard";
 }
 
 export interface TargetSelectionPayload {

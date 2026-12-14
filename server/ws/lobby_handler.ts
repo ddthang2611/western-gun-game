@@ -36,6 +36,10 @@ export class LobbyManager implements RoomTransport {
     return this.room.getBotIds();
   }
 
+  public getBotDifficulty(): "normal" | "hard" {
+    return this.room.getBotDifficulty();
+  }
+
   public isPlayerOnline(playerId: string): boolean {
     return this.room.isPlayerOnline(playerId);
   }

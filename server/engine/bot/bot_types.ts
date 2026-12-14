@@ -39,6 +39,75 @@ export interface BotDecisionContext {
   swingScores: Map<string, number>;
   turnMemory: BotTurnMemory;
   preferredPeyoteColor: "RED" | "BLACK";
+  heartProbability?: number;
+}
+
+export interface BotSequenceStepTrace {
+  command: PlayerCommand;
+  label: string;
+  stepScore: number;
+  hitProb?: number;
+  killProb?: number;
+}
+
+export interface BotSequenceTrace {
+  steps: BotSequenceStepTrace[];
+  stepScoreSum: number;
+  terminalDelta: number;
+  totalScore: number;
+}
+
+export interface BotDecisionTrace {
+  botId: string;
+  difficulty: BotDifficulty;
+  stateSeq: number;
+  phase: string;
+  computeTimeMs: number;
+  baselineEndTurnScore: number;
+  chosenCommand: PlayerCommand | null;
+  reason: string;
+  beliefs: Record<string, BotRoleBelief>;
+  topSequences: BotSequenceTrace[];
+}
+
+export interface VirtualPlayerSnapshot {
+  hp: number;
+  maxHp: number;
+  handCount: number;
+  weaponRange: number;
+  hasVolcanic: boolean;
+  hasBarrel: boolean;
+  horseDefBonus: number;
+  horseOffBonus: number;
+  readyGreenDefenseCount: number;
+  inPlayCount: number;
+  hasJail: boolean;
+}
+
+export interface VirtualTurnState {
+  hand: EngineCard[];
+  virtualHandCount: number;
+  hp: number;
+  bangUsed: number;
+  bangLimit: number;
+  docHolydayUsed: number;
+  joseDelgadoUsed: number;
+  chuckUsed: number;
+  playedGreenIds: Set<string>;
+  equippedWeaponRange: number;
+  equippedHasVolcanic: boolean;
+  equippedHasBarrel: boolean;
+  offenseDistBonus: number;
+  myEndTurnGreenDefCount: number;
+  myEquipIds: Set<string>;
+  myInPlayNames: Set<string>;
+  virtualTargets: Map<string, VirtualPlayerSnapshot>;
+  jailedTargetIds: Set<string>;
+  removedTargetCardIds: Set<string>;
+  forcedSatisfied: boolean;
+  didStripTarget: boolean;
+  stopExpanding: boolean;
+  pendingLethalDamage: Map<string, number>;
 }
 
 export interface InPlayCardEntry {

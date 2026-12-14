@@ -1,3 +1,4 @@
+import { SkillRegistry } from "../cards/skill_registry";
 import { EngineCard } from "../types/cards";
 import { SanitizedGameState, SanitizedPlayerState } from "../state/fog_of_war";
 import { RoleType } from "../types/state";
@@ -72,13 +73,8 @@ export function computeThreat(
   equipBonus += (player.greenCards?.length || 0) * 0.3;
 
   let heroBonus = 0;
-  if (
-    hasSkill(player, "Willy the Kid", snapshot) ||
-    hasSkill(player, "Slab the Killer", snapshot) ||
-    hasSkill(player, "Bill Noface", snapshot) ||
-    hasSkill(player, "Chuck Wengam", snapshot)
-  ) {
-    heroBonus += 0.55;
+  for (const def of SkillRegistry.getActiveDefinitions(player, snapshot)) {
+    heroBonus += (def.aiMeta?.threatBonus ?? 0) * 0.08;
   }
 
   return (
@@ -418,7 +414,7 @@ function computeStripUnlockBonus(
   if (name === "BARREL" || name === "BIBLE") {
     bonus += 22 + (target.hp <= 2 ? 16 : 0);
   }
-  return ctx.difficulty === "normal" ? bonus * 0.4 : bonus;
+  return bonus;
 }
 
 function clamp(v: number, min: number, max: number): number {

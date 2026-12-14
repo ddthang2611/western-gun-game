@@ -1,5 +1,11 @@
 import { GameEngine } from "../engine/game_engine";
-import { BotDecisionEngine, buildForcedCardFallback, hasSkill } from "../engine/bot/index";
+import {
+  BotDecisionEngine,
+  BotDecisionTrace,
+  BotDifficulty,
+  buildForcedCardFallback,
+  getPhase3HandLimit,
+} from "../engine/bot/index";
 import { DomainEvent, PlayerCommand } from "../engine/types/actions";
 
 export type BotCommandExecutor = (
@@ -7,18 +13,33 @@ export type BotCommandExecutor = (
   command: PlayerCommand
 ) => boolean;
 
+export interface BotRunnerOptions {
+  difficulty?: BotDifficulty | Map<string, BotDifficulty>;
+  thinkDelayMs?: number;
+  onTrace?: (trace: BotDecisionTrace) => void;
+}
+
 export class BotRunner {
-  private static readonly DELAY_THINK_MS = 1400;
+  private static readonly DEFAULT_THINK_DELAY_MS = 1400;
   private static readonly MAX_RETRIES_PER_SEQ = 3;
 
   private readonly bots = new Map<string, BotDecisionEngine>();
+  private readonly lastTraces = new Map<string, BotDecisionTrace>();
   private timer: NodeJS.Timeout | null = null;
   private retryCounts = new Map<string, number>();
+  private thinkDelayMs: number;
+  private onTrace?: (trace: BotDecisionTrace) => void;
 
-  constructor(botPlayerIds: string[]) {
+  constructor(botPlayerIds: string[], options: BotRunnerOptions = {}) {
+    this.thinkDelayMs = Math.max(0, options.thinkDelayMs ?? BotRunner.DEFAULT_THINK_DELAY_MS);
+    this.onTrace = options.onTrace;
+
     for (const botId of botPlayerIds) {
-      // Bots always run at maximum intelligence
-      this.bots.set(botId, new BotDecisionEngine(botId, "hard"));
+      const diff =
+        options.difficulty instanceof Map
+          ? options.difficulty.get(botId) ?? "normal"
+          : options.difficulty ?? "normal";
+      this.bots.set(botId, new BotDecisionEngine(botId, diff));
     }
   }
 
@@ -32,6 +53,26 @@ export class BotRunner {
 
   public isScheduled(): boolean {
     return this.timer !== null;
+  }
+
+  // Update per-step delay dynamically
+  public setThinkDelayMs(delayMs: number): void {
+    this.thinkDelayMs = Math.max(0, delayMs);
+  }
+
+  // Get configured difficulty for bot
+  public getBotDifficulty(botId: string): BotDifficulty | undefined {
+    return this.bots.get(botId)?.difficulty;
+  }
+
+  // Get latest trace per bot
+  public getLastTrace(botId: string): BotDecisionTrace | null {
+    return this.lastTraces.get(botId) ?? null;
+  }
+
+  // List latest traces for all bots
+  public getAllLastTraces(): BotDecisionTrace[] {
+    return Array.from(this.lastTraces.values());
   }
 
   public stop(): void {
@@ -57,6 +98,55 @@ export class BotRunner {
     }
   }
 
+  // Execute single synchronous step for harness stepping
+  public executeImmediateStep(
+    engine: GameEngine,
+    executeCommand: BotCommandExecutor
+  ): { actedBotId: string | null; ok: boolean; trace: BotDecisionTrace | null } {
+    const simState = engine.getState();
+    if (!this.hasBots() || simState.gameOver || simState.matchPhase === "FINISHED") {
+      return { actedBotId: null, ok: false, trace: null };
+    }
+
+    const firstBotId = this.bots.keys().next().value as string | undefined;
+    if (!firstBotId || !simState.players.has(firstBotId)) {
+      return { actedBotId: null, ok: false, trace: null };
+    }
+
+    const probeSnap = engine.getFilteredSnapshot(firstBotId);
+    const expectedActors = BotDecisionEngine.getExpectedActorIds(probeSnap);
+    const activeBotId = expectedActors.find((id) => this.bots.has(id));
+    if (!activeBotId) {
+      return { actedBotId: null, ok: false, trace: null };
+    }
+
+    const bot = this.bots.get(activeBotId);
+    if (!bot) return { actedBotId: null, ok: false, trace: null };
+
+    const snap = engine.getFilteredSnapshot(activeBotId);
+    const { command, trace } = bot.decideNextCommandWithTrace(snap);
+    if (trace) {
+      this.lastTraces.set(activeBotId, trace);
+      this.onTrace?.(trace);
+    }
+    if (!command) {
+      return { actedBotId: activeBotId, ok: false, trace };
+    }
+
+    const ok = executeCommand(activeBotId, command);
+    if (ok) {
+      this.retryCounts.delete(`${snap.stateSeq}:${activeBotId}`);
+      return { actedBotId: activeBotId, ok: true, trace };
+    }
+
+    bot.recordRejection(snap.stateSeq, command);
+    const fallback = this.buildSafeFallback(activeBotId, snap);
+    if (fallback && executeCommand(activeBotId, fallback)) {
+      return { actedBotId: activeBotId, ok: true, trace };
+    }
+    return { actedBotId: activeBotId, ok: false, trace };
+  }
+
   // Schedule next single bot command respecting Arena pacing
   public scheduleNextStep(
     engine: GameEngine,
@@ -76,12 +166,12 @@ export class BotRunner {
     const now = Date.now();
     const chain = simState.arenaChain;
     if (chain?.status === "SETTLING" || simState.pendingPhase0Continuation) {
-      const waitMs = Math.max(120, (chain?.settleUntil || 0) - now + 150);
+      const waitMs = Math.max(20, Math.min(200, (chain?.settleUntil || 0) - now + 60));
       this.armTimer(waitMs, () => this.scheduleNextStep(engine, isPaused, executeCommand));
       return;
     }
     if ((chain?.stepLockUntil || 0) > now) {
-      const waitMs = Math.max(120, (chain.stepLockUntil || 0) - now + 120);
+      const waitMs = Math.max(20, Math.min(200, (chain.stepLockUntil || 0) - now + 50));
       this.armTimer(waitMs, () => this.scheduleNextStep(engine, isPaused, executeCommand));
       return;
     }
@@ -94,7 +184,7 @@ export class BotRunner {
     const activeBotId = expectedActors.find((id) => this.bots.has(id));
     if (!activeBotId) return;
 
-    this.armTimer(BotRunner.DELAY_THINK_MS, () => {
+    this.armTimer(this.thinkDelayMs, () => {
       this.runSingleStep(activeBotId, engine, isPaused, executeCommand);
     });
   }
@@ -132,7 +222,11 @@ export class BotRunner {
     if (!bot) return;
 
     const snap = engine.getFilteredSnapshot(botId);
-    const cmd = bot.decideNextCommand(snap);
+    const { command: cmd, trace } = bot.decideNextCommandWithTrace(snap);
+    if (trace) {
+      this.lastTraces.set(botId, trace);
+      this.onTrace?.(trace);
+    }
     if (!cmd) return;
 
     const retryKey = `${snap.stateSeq}:${botId}`;
@@ -173,7 +267,6 @@ export class BotRunner {
       }
     }
 
-    // Handle activeChain card picks first
     if (snap.pendingLuckyDukePick) {
       if (snap.pendingLuckyDukePick.playerId !== botId) return null;
       const drawn = snap.pendingLuckyDukePick.drawnCards || [];
@@ -264,7 +357,13 @@ export class BotRunner {
         const me = snap.players.find((p) => p.id === botId);
         const eq = me?.equipments;
         const firstBlue =
-          eq?.weapon || eq?.horseDef || eq?.horseOff || eq?.barrel || eq?.extra || eq?.extras?.[0] || me?.judgements?.[0]?.card;
+          eq?.weapon ||
+          eq?.horseDef ||
+          eq?.horseOff ||
+          eq?.barrel ||
+          eq?.extra ||
+          eq?.extras?.[0] ||
+          me?.judgements?.[0]?.card;
         if (firstBlue) {
           return {
             playerId: botId,
@@ -298,6 +397,7 @@ export class BotRunner {
       }
       return { playerId: botId, type: "RESOLVE_TURN_START", payload: { skip: true } };
     }
+
     if (snap.pendingPhase1Choice?.playerId === botId) {
       const p1 = snap.pendingPhase1Choice;
       if (p1.mode === "KIT_CARLSON_PICK") {
@@ -322,11 +422,11 @@ export class BotRunner {
         return { playerId: botId, type: "RESOLVE_PHASE_1", payload: { skip: true } };
       }
     }
+
     if (snap.turnPlayerId === botId) {
       if (snap.currentPhase === 3) {
         const me = snap.players.find((p) => p.id === botId);
-        const hasSeanMallory = hasSkill(me, "Sean Mallory", snap);
-        const handLimit = hasSeanMallory ? 10 : Math.max(0, me?.hp ?? 0);
+        const handLimit = getPhase3HandLimit(me, snap);
         const excess = Math.max(0, (snap.myState?.handCards.length || 0) - handLimit);
         const discardIds = (snap.myState?.handCards || []).slice(0, excess).map((c) => c.id);
         return { playerId: botId, type: "END_TURN", discardCardIds: discardIds };

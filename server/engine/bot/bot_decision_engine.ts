@@ -1,33 +1,39 @@
 import { DomainEvent, PlayerCommand } from "../types/actions";
 import { SanitizedGameState, SanitizedPlayerState } from "../state/fog_of_war";
-import {
-  BotDecisionContext,
-  BotDifficulty,
-  BotTurnMemory,
-} from "./bot_types";
 import { BotBeliefTracker } from "./bot_belief_tracker";
+import { solvePhase3Discard } from "./bot_forced_fallback";
+import { planNormalPhase2Action } from "./bot_normal_planner";
+import {
+  solveCharacterSelect,
+  solvePhase1Choice,
+  solveTurnStartChoice,
+} from "./bot_phase1_turn_solver";
+import { solveActiveChain, solveReaction } from "./bot_reaction_solver";
+import { planHardPhase2Sequence } from "./bot_sequence_planner";
 import {
   buildCommandSignature,
   getAlivePlayers,
   getPlayerById,
 } from "./bot_state_utils";
 import {
-  solveActiveChain,
-  solveCharacterSelect,
-  solvePhase1Choice,
-  solveReaction,
-  solveTurnStartChoice,
-} from "./bot_reaction_solver";
-import {
-  planPhase2Action,
-  solvePhase3Discard,
-} from "./bot_action_planner";
+  BotDecisionContext,
+  BotDecisionTrace,
+  BotDifficulty,
+  BotSequenceTrace,
+  BotTurnMemory,
+} from "./bot_types";
+
+export interface BotCommandWithTrace {
+  command: PlayerCommand | null;
+  trace: BotDecisionTrace | null;
+}
 
 export class BotDecisionEngine {
   public readonly botId: string;
   public readonly difficulty: BotDifficulty;
   private readonly beliefTracker: BotBeliefTracker;
   private readonly turnMemory: BotTurnMemory;
+  private lastTrace: BotDecisionTrace | null = null;
 
   constructor(botId: string, difficulty: BotDifficulty = "hard") {
     this.botId = botId;
@@ -52,6 +58,7 @@ export class BotDecisionEngine {
     this.turnMemory.docHolydayUsed = 0;
     this.turnMemory.joseDelgadoUsed = 0;
     this.turnMemory.rejectedSignatures.clear();
+    this.lastTrace = null;
   }
 
   // Feed public events filtered for this bot
@@ -93,26 +100,32 @@ export class BotDecisionEngine {
     return new Map(this.beliefTracker.getBeliefMap());
   }
 
-  // Produce next legal command for this bot or null if idle
-  public decideNextCommand(snapshot: SanitizedGameState): PlayerCommand | null {
+  // Expose latest decision trace
+  public getLastTrace(): BotDecisionTrace | null {
+    return this.lastTrace;
+  }
+
+  // Decide command and emit structured trace
+  public decideNextCommandWithTrace(snapshot: SanitizedGameState): BotCommandWithTrace {
     if (snapshot.gameOver || snapshot.matchPhase === "FINISHED") {
-      return null;
+      return { command: null, trace: null };
     }
 
+    const t0 = performance.now();
     this.syncTurnMemory(snapshot);
     this.beliefTracker.syncWithSnapshot(snapshot, this.botId);
 
-    // Point 1: Character selection
     if (snapshot.matchPhase === "CHARACTER_SELECT") {
-      return solveCharacterSelect(snapshot, this.botId);
+      const cmd = solveCharacterSelect(snapshot, this.botId);
+      if (!cmd) return { command: null, trace: null };
+      return this.wrapTrace(snapshot, "CHARACTER_SELECT", cmd, "character_select", t0, 0);
     }
 
     const me = getPlayerById(snapshot, this.botId);
-    if (!me || me.isDead) return null;
+    if (!me || me.isDead) return { command: null, trace: null };
 
     const ctx = this.buildContext(snapshot, me);
 
-    // Point 4: Active chain interrupts (Lucky Duke, El Gringo, Brawl, General Store)
     const hasAnyActiveChain = Boolean(
       snapshot.pendingLuckyDukePick ||
         snapshot.pendingElGringoPick ||
@@ -120,42 +133,74 @@ export class BotDecisionEngine {
         snapshot.generalStore
     );
     if (hasAnyActiveChain) {
-      return solveActiveChain(ctx);
+      const cmd = solveActiveChain(ctx);
+      if (!cmd) return { command: null, trace: null };
+      return this.wrapTrace(snapshot, "ACTIVE_CHAIN", cmd, "active_chain", t0, 0);
     }
 
-    // Point 5: Pending reaction interrupts
     if (snapshot.pendingReactionTargets.length > 0 || snapshot.myPendingReaction) {
-      return solveReaction(ctx);
+      const cmd = solveReaction(ctx);
+      if (!cmd) return { command: null, trace: null };
+      return this.wrapTrace(snapshot, "REACTION", cmd, "reaction", t0, 0);
     }
 
-    // Point 2: Turn-start choices (Vera Custer, Blood Brothers)
     if (snapshot.pendingTurnStartChoice) {
-      return solveTurnStartChoice(ctx);
+      const cmd = solveTurnStartChoice(ctx);
+      if (!cmd) return { command: null, trace: null };
+      return this.wrapTrace(snapshot, "TURN_START", cmd, "turn_start_choice", t0, 0);
     }
 
-    // Point 3: Phase 1 choices (Kit Carlson, draw options, Peyote, Ranch)
     if (snapshot.pendingPhase1Choice) {
-      return solvePhase1Choice(ctx);
+      const cmd = solvePhase1Choice(ctx);
+      if (!cmd) return { command: null, trace: null };
+      return this.wrapTrace(snapshot, "PHASE_1", cmd, "phase1_choice", t0, 0);
     }
 
-    // Point 6: Own active turn (Phase 2 or Phase 3)
     if (snapshot.turnPlayerId !== this.botId) {
-      return null;
+      return { command: null, trace: null };
     }
 
     if (snapshot.currentPhase === 3) {
-      return solvePhase3Discard(ctx);
+      const cmd = solvePhase3Discard(ctx);
+      return this.wrapTrace(snapshot, "PHASE_3", cmd, "phase3_discard", t0, 0);
     }
 
     if (snapshot.currentPhase === 2) {
-      const cmd = planPhase2Action(ctx);
-      if (cmd.type !== "END_TURN") {
+      if (this.difficulty === "normal") {
+        const res = planNormalPhase2Action(ctx);
+        if (res.command.type !== "END_TURN") {
+          this.turnMemory.actionsTaken += 1;
+        }
+        const normalTop: BotSequenceTrace[] = res.candidates.slice(0, 5).map((c) => ({
+          steps: [{ command: c.command, label: c.reason, stepScore: c.score }],
+          stepScoreSum: c.score,
+          terminalDelta: 0,
+          totalScore: c.score,
+        }));
+        return this.wrapTrace(snapshot, "PHASE_2_NORMAL", res.command, res.reason, t0, 0, normalTop);
+      }
+
+      const res = planHardPhase2Sequence(ctx);
+      if (res.command.type !== "END_TURN") {
         this.turnMemory.actionsTaken += 1;
       }
-      return cmd;
+      return this.wrapTrace(
+        snapshot,
+        "PHASE_2_HARD",
+        res.command,
+        res.reason,
+        t0,
+        res.baselineEndTurnScore,
+        res.topSequences
+      );
     }
 
-    return null;
+    return { command: null, trace: null };
+  }
+
+  // Produce next legal command for this bot or null if idle
+  public decideNextCommand(snapshot: SanitizedGameState): PlayerCommand | null {
+    return this.decideNextCommandWithTrace(snapshot).command;
   }
 
   // Identify player IDs currently expected to act
@@ -183,6 +228,31 @@ export class BotDecisionEngine {
 
     if (snapshot.turnPlayerId) return [snapshot.turnPlayerId];
     return [];
+  }
+
+  private wrapTrace(
+    snapshot: SanitizedGameState,
+    phase: string,
+    command: PlayerCommand,
+    reason: string,
+    t0: number,
+    baselineEndTurnScore: number,
+    topSequences: BotSequenceTrace[] = []
+  ): BotCommandWithTrace {
+    const trace: BotDecisionTrace = {
+      botId: this.botId,
+      difficulty: this.difficulty,
+      stateSeq: snapshot.stateSeq,
+      phase,
+      computeTimeMs: Math.max(0, performance.now() - t0),
+      baselineEndTurnScore,
+      chosenCommand: command,
+      reason,
+      beliefs: this.beliefTracker.getBeliefRecord(),
+      topSequences,
+    };
+    this.lastTrace = trace;
+    return { command, trace };
   }
 
   private syncTurnMemory(snapshot: SanitizedGameState): void {
@@ -216,6 +286,7 @@ export class BotDecisionEngine {
       swingScores: this.beliefTracker.getSwingScores(),
       turnMemory: this.turnMemory,
       preferredPeyoteColor: this.beliefTracker.getPreferredPeyoteColor(snapshot),
+      heartProbability: this.beliefTracker.getHeartProbability(snapshot),
     };
   }
 }

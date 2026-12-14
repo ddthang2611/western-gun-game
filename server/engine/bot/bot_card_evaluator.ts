@@ -1,4 +1,5 @@
 import { CardRegistry } from "../cards/card_registry";
+import { SkillRegistry } from "../cards/skill_registry";
 import { EngineCard } from "../types/cards";
 import { EngineCharacter, RoleType } from "../types/state";
 import { SanitizedGameState, SanitizedPlayerState } from "../state/fog_of_war";
@@ -15,47 +16,6 @@ import {
   isEquipmentEffective,
 } from "./bot_state_utils";
 
-interface RoleHeroWeights {
-  sheriff: number;
-  deputy: number;
-  outlaw: number;
-  renegade: number;
-}
-
-const HERO_ROLE_TABLE: Record<string, RoleHeroWeights> = {
-  "bart cassidy": { sheriff: 94, deputy: 78, outlaw: 72, renegade: 84 },
-  "el gringo": { sheriff: 88, deputy: 76, outlaw: 78, renegade: 86 },
-  "jourdonnais": { sheriff: 95, deputy: 82, outlaw: 74, renegade: 88 },
-  "paul regret": { sheriff: 92, deputy: 84, outlaw: 80, renegade: 94 },
-  "lucky duke": { sheriff: 86, deputy: 76, outlaw: 74, renegade: 84 },
-  "sid ketchum": { sheriff: 90, deputy: 80, outlaw: 76, renegade: 95 },
-  "willy the kid": { sheriff: 74, deputy: 82, outlaw: 95, renegade: 84 },
-  "slab the killer": { sheriff: 78, deputy: 84, outlaw: 94, renegade: 86 },
-  "suzy lafayette": { sheriff: 84, deputy: 86, outlaw: 88, renegade: 90 },
-  "calamity janet": { sheriff: 86, deputy: 84, outlaw: 86, renegade: 90 },
-  "kit carlson": { sheriff: 84, deputy: 84, outlaw: 82, renegade: 88 },
-  "jesse jones": { sheriff: 82, deputy: 80, outlaw: 86, renegade: 84 },
-  "pedro ramirez": { sheriff: 80, deputy: 78, outlaw: 80, renegade: 82 },
-  "black jack": { sheriff: 82, deputy: 82, outlaw: 84, renegade: 84 },
-  "rose doolan": { sheriff: 78, deputy: 82, outlaw: 88, renegade: 82 },
-  "vulture sam": { sheriff: 76, deputy: 72, outlaw: 82, renegade: 92 },
-  "apache kid": { sheriff: 78, deputy: 78, outlaw: 80, renegade: 84 },
-  "belle star": { sheriff: 76, deputy: 84, outlaw: 92, renegade: 86 },
-  "bill noface": { sheriff: 90, deputy: 84, outlaw: 86, renegade: 92 },
-  "chuck wengam": { sheriff: 88, deputy: 86, outlaw: 90, renegade: 92 },
-  "doc holyday": { sheriff: 78, deputy: 82, outlaw: 90, renegade: 84 },
-  "elena fuente": { sheriff: 86, deputy: 84, outlaw: 80, renegade: 92 },
-  "greg digger": { sheriff: 80, deputy: 76, outlaw: 78, renegade: 90 },
-  "herb hunter": { sheriff: 82, deputy: 76, outlaw: 80, renegade: 90 },
-  "jose delgado": { sheriff: 84, deputy: 82, outlaw: 84, renegade: 86 },
-  "molly stark": { sheriff: 86, deputy: 82, outlaw: 80, renegade: 88 },
-  "pat brennan": { sheriff: 80, deputy: 82, outlaw: 84, renegade: 82 },
-  "pixie pete": { sheriff: 74, deputy: 80, outlaw: 84, renegade: 82 },
-  "sean mallory": { sheriff: 72, deputy: 72, outlaw: 70, renegade: 78 },
-  "tequila joe": { sheriff: 90, deputy: 84, outlaw: 78, renegade: 92 },
-  "vera custer": { sheriff: 80, deputy: 82, outlaw: 84, renegade: 88 },
-};
-
 function norm(name: string): string {
   const u = (name || "").trim().toUpperCase();
   return u === "BINOCULARS" ? "BINOCULAR" : u;
@@ -67,12 +27,11 @@ export function evaluateCharacterForRole(
   role: RoleType,
   is3PlayerVariant: boolean
 ): number {
-  const key = (char.name || "").trim().toLowerCase();
-  const table = HERO_ROLE_TABLE[key];
+  const table = SkillRegistry.get(char.name)?.aiMeta?.roleWeights ?? SkillRegistry.get(char.id)?.aiMeta?.roleWeights;
   let score = table ? table[role] : 72;
   if (is3PlayerVariant) {
     // 3P Quarry favors burst and sustainability
-    score = (table ? table.outlaw * 0.55 + table.renegade * 0.45 : 74);
+    score = table ? table.outlaw * 0.55 + table.renegade * 0.45 : 74;
   }
   score += (char.baseHp || 4) * 3.5;
   return score;

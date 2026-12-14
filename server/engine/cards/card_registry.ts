@@ -55,6 +55,12 @@ export interface CardCombatMeta {
   drawOnPlay?: number;
 }
 
+export interface CardAiMeta {
+  role: "draw" | "defense" | "heal" | "manipulation" | "attack" | "aoe" | "equipment" | "judgement";
+  baseKeepValue: number;
+  inPlayThreatValue?: number;
+}
+
 export interface CardDefinition {
   name: string;
   zone: CardZone;
@@ -69,6 +75,7 @@ export interface CardDefinition {
   weaponRange?: number;
   greenKind?: "ACTIVE" | "DEFENSE";
   manipulation?: "STEAL" | "DESTROY";
+  aiMeta?: CardAiMeta;
 }
 
 const DEFAULT_COMBAT: CardCombatMeta = {
@@ -110,6 +117,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: true,
     },
     checkApacheKid: true,
+    aiMeta: { role: "attack", baseKeepValue: 58 },
   }),
   def("PUNCH", "HAND", {
     targeting: { scope: "SINGLE_OTHER", distance: "EXACT_1" },
@@ -121,6 +129,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: true,
     },
     checkApacheKid: true,
+    aiMeta: { role: "attack", baseKeepValue: 64 },
   }),
   def("SPRINGFIELD", "HAND", {
     extraHandDiscard: 1,
@@ -133,6 +142,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: true,
     },
     checkApacheKid: true,
+    aiMeta: { role: "attack", baseKeepValue: 62 },
   }),
   def("DUEL", "HAND", {
     targeting: { scope: "SINGLE_OTHER", distance: "NONE" },
@@ -144,6 +154,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: false,
     },
     checkApacheKid: true,
+    aiMeta: { role: "attack", baseKeepValue: 66 },
   }),
   def("INDIANS!", "HAND", {
     targeting: { scope: "ALL_OTHERS", distance: "NONE" },
@@ -155,6 +166,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: false,
     },
     checkApacheKid: true,
+    aiMeta: { role: "aoe", baseKeepValue: 74 },
   }),
   def("GATLING", "HAND", {
     targeting: { scope: "ALL_OTHERS", distance: "NONE" },
@@ -166,6 +178,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: true,
     },
     checkApacheKid: true,
+    aiMeta: { role: "aoe", baseKeepValue: 76 },
   }),
   def("BRAWL", "HAND", {
     extraHandDiscard: 1,
@@ -175,6 +188,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       cardSelection: "DESTROY_EACH_TARGET",
     },
     checkApacheKid: true,
+    aiMeta: { role: "manipulation", baseKeepValue: 64 },
   }),
   def("PANIC!", "HAND", {
     targeting: {
@@ -184,6 +198,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
     },
     checkApacheKid: true,
     manipulation: "STEAL",
+    aiMeta: { role: "manipulation", baseKeepValue: 78 },
   }),
   def("CAT BALOU", "HAND", {
     targeting: {
@@ -193,6 +208,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
     },
     checkApacheKid: true,
     manipulation: "DESTROY",
+    aiMeta: { role: "manipulation", baseKeepValue: 76 },
   }),
   def("RAG TIME", "HAND", {
     extraHandDiscard: 1,
@@ -203,46 +219,57 @@ const CARD_DEFINITIONS: CardDefinition[] = [
     },
     checkApacheKid: true,
     manipulation: "STEAL",
+    aiMeta: { role: "manipulation", baseKeepValue: 70 },
   }),
   def("STAGECOACH", "HAND", {
     targeting: { scope: "SELF", distance: "NONE" },
     combat: { countsAsBang: false, bangLimitApplied: false, drawOnPlay: 2 },
     drawOnPlay: 2,
+    aiMeta: { role: "draw", baseKeepValue: 86 },
   }),
   def("WELLS FARGO", "HAND", {
     targeting: { scope: "SELF", distance: "NONE" },
     combat: { countsAsBang: false, bangLimitApplied: false, drawOnPlay: 3 },
     drawOnPlay: 3,
+    aiMeta: { role: "draw", baseKeepValue: 92 },
   }),
   def("GENERAL STORE", "HAND", {
     targeting: { scope: "ALL_LIVING", distance: "NONE" },
+    aiMeta: { role: "draw", baseKeepValue: 54 },
   }),
   def("BEER", "HAND", {
     targeting: { scope: "SELF", distance: "NONE", allowSelf: true },
     healAmount: 1,
+    aiMeta: { role: "heal", baseKeepValue: 62 },
   }),
   def("SALOON", "HAND", {
     targeting: { scope: "ALL_LIVING", distance: "NONE", allowSelf: true },
     healAmount: 1,
     checkApacheKid: true,
+    aiMeta: { role: "heal", baseKeepValue: 50 },
   }),
   def("WHISKY", "HAND", {
     extraHandDiscard: 1,
     targeting: { scope: "SELF", distance: "NONE", allowSelf: true },
     healAmount: 2,
+    aiMeta: { role: "heal", baseKeepValue: 58 },
   }),
   def("TEQUILA", "HAND", {
     extraHandDiscard: 1,
     targeting: { scope: "SINGLE_ANY", distance: "NONE", allowSelf: true },
     healAmount: 1,
     checkApacheKid: true,
+    aiMeta: { role: "heal", baseKeepValue: 52 },
   }),
 
   // Reaction-only brown cards
-  def("MISSED!", "REACTION_ONLY"),
+  def("MISSED!", "REACTION_ONLY", {
+    aiMeta: { role: "defense", baseKeepValue: 64 },
+  }),
   def("DODGE", "REACTION_ONLY", {
     combat: { countsAsBang: false, bangLimitApplied: false, drawOnPlay: 1 },
     drawOnPlay: 1,
+    aiMeta: { role: "defense", baseKeepValue: 76 },
   }),
 
   // Blue weapons
@@ -251,61 +278,73 @@ const CARD_DEFINITIONS: CardDefinition[] = [
     slotKey: "weapon",
     replacesExistingSlot: true,
     weaponRange: 1,
+    aiMeta: { role: "equipment", baseKeepValue: 74, inPlayThreatValue: 88 },
   }),
   def("SCHOFIELD", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "weapon",
     replacesExistingSlot: true,
     weaponRange: 2,
+    aiMeta: { role: "equipment", baseKeepValue: 64, inPlayThreatValue: 58 },
   }),
   def("REMINGTON", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "weapon",
     replacesExistingSlot: true,
     weaponRange: 3,
+    aiMeta: { role: "equipment", baseKeepValue: 70, inPlayThreatValue: 68 },
   }),
   def("REV. CARABINE", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "weapon",
     replacesExistingSlot: true,
     weaponRange: 4,
+    aiMeta: { role: "equipment", baseKeepValue: 74, inPlayThreatValue: 76 },
   }),
   def("WINCHESTER", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "weapon",
     replacesExistingSlot: true,
     weaponRange: 5,
+    aiMeta: { role: "equipment", baseKeepValue: 78, inPlayThreatValue: 82 },
   }),
 
   // Blue passive equipment
   def("BARREL", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "barrel",
+    aiMeta: { role: "equipment", baseKeepValue: 84, inPlayThreatValue: 86 },
   }),
   def("MUSTANG", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "horseDef",
+    aiMeta: { role: "equipment", baseKeepValue: 78, inPlayThreatValue: 80 },
   }),
   def("SCOPE", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "horseOff",
+    aiMeta: { role: "equipment", baseKeepValue: 74, inPlayThreatValue: 66 },
   }),
   def("HIDEOUT", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "hideout",
+    aiMeta: { role: "equipment", baseKeepValue: 78, inPlayThreatValue: 76 },
   }),
   def("BINOCULAR", "EQUIP_BLUE", {
     targeting: { scope: "SELF", distance: "NONE" },
     slotKey: "binocular",
+    aiMeta: { role: "equipment", baseKeepValue: 74, inPlayThreatValue: 64 },
   }),
 
   // Judgement cards
   def("JAIL", "JUDGEMENT", {
     targeting: { scope: "SINGLE_OTHER", distance: "NONE" },
     checkApacheKid: true,
+    aiMeta: { role: "judgement", baseKeepValue: 76, inPlayThreatValue: 90 },
   }),
   def("DYNAMITE", "JUDGEMENT", {
     targeting: { scope: "SELF", distance: "NONE" },
+    aiMeta: { role: "judgement", baseKeepValue: 24, inPlayThreatValue: 40 },
   }),
 
   // Green active cards
@@ -314,11 +353,13 @@ const CARD_DEFINITIONS: CardDefinition[] = [
     targeting: { scope: "SELF", distance: "NONE" },
     combat: { countsAsBang: false, bangLimitApplied: false, drawOnPlay: 3 },
     drawOnPlay: 3,
+    aiMeta: { role: "draw", baseKeepValue: 80, inPlayThreatValue: 88 },
   }),
   def("CANTEEN", "EQUIP_GREEN", {
     greenKind: "ACTIVE",
     targeting: { scope: "SELF", distance: "NONE", allowSelf: true },
     healAmount: 1,
+    aiMeta: { role: "heal", baseKeepValue: 64, inPlayThreatValue: 72 },
   }),
   def("BUFFALO RIFLE", "EQUIP_GREEN", {
     greenKind: "ACTIVE",
@@ -331,6 +372,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: true,
     },
     checkApacheKid: true,
+    aiMeta: { role: "attack", baseKeepValue: 66, inPlayThreatValue: 76 },
   }),
   def("PEPPERBOX", "EQUIP_GREEN", {
     greenKind: "ACTIVE",
@@ -343,6 +385,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: true,
     },
     checkApacheKid: true,
+    aiMeta: { role: "attack", baseKeepValue: 66, inPlayThreatValue: 66 },
   }),
   def("DERRINGER", "EQUIP_GREEN", {
     greenKind: "ACTIVE",
@@ -357,6 +400,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
     },
     drawOnPlay: 1,
     checkApacheKid: true,
+    aiMeta: { role: "attack", baseKeepValue: 66, inPlayThreatValue: 68 },
   }),
   def("KNIFE", "EQUIP_GREEN", {
     greenKind: "ACTIVE",
@@ -369,6 +413,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: true,
     },
     checkApacheKid: true,
+    aiMeta: { role: "attack", baseKeepValue: 66, inPlayThreatValue: 58 },
   }),
   def("HOWITZER", "EQUIP_GREEN", {
     greenKind: "ACTIVE",
@@ -381,6 +426,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
       allowJourdonnais: true,
     },
     checkApacheKid: true,
+    aiMeta: { role: "aoe", baseKeepValue: 66, inPlayThreatValue: 82 },
   }),
   def("CAN CAN", "EQUIP_GREEN", {
     greenKind: "ACTIVE",
@@ -391,6 +437,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
     },
     checkApacheKid: true,
     manipulation: "DESTROY",
+    aiMeta: { role: "manipulation", baseKeepValue: 72, inPlayThreatValue: 74 },
   }),
   def("CONESTOGA", "EQUIP_GREEN", {
     greenKind: "ACTIVE",
@@ -401,26 +448,31 @@ const CARD_DEFINITIONS: CardDefinition[] = [
     },
     checkApacheKid: true,
     manipulation: "STEAL",
+    aiMeta: { role: "manipulation", baseKeepValue: 72, inPlayThreatValue: 76 },
   }),
 
   // Green defense cards
   def("SOMBRERO", "EQUIP_GREEN", {
     greenKind: "DEFENSE",
     targeting: { scope: "SELF", distance: "NONE" },
+    aiMeta: { role: "defense", baseKeepValue: 68, inPlayThreatValue: 68 },
   }),
   def("IRON PLATE", "EQUIP_GREEN", {
     greenKind: "DEFENSE",
     targeting: { scope: "SELF", distance: "NONE" },
+    aiMeta: { role: "defense", baseKeepValue: 68, inPlayThreatValue: 68 },
   }),
   def("TEN GALLON HAT", "EQUIP_GREEN", {
     greenKind: "DEFENSE",
     targeting: { scope: "SELF", distance: "NONE" },
+    aiMeta: { role: "defense", baseKeepValue: 68, inPlayThreatValue: 68 },
   }),
   def("BIBLE", "EQUIP_GREEN", {
     greenKind: "DEFENSE",
     targeting: { scope: "SELF", distance: "NONE" },
     combat: { countsAsBang: false, bangLimitApplied: false, drawOnPlay: 1 },
     drawOnPlay: 1,
+    aiMeta: { role: "defense", baseKeepValue: 78, inPlayThreatValue: 76 },
   }),
 ];
 

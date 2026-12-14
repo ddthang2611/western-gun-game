@@ -298,7 +298,9 @@ export class GameSessionManager {
         .getBotIds()
         .filter((id) => engine.getState().players.has(id));
       if (botIds.length > 0) {
-        const runner = new BotRunner(botIds);
+        const runner = new BotRunner(botIds, {
+          difficulty: transport.getBotDifficulty?.() ?? "normal",
+        });
         this.botRunners.set(roomId, runner);
         runner.observeEvents(restoredEvents, engine);
       }
@@ -430,7 +432,12 @@ export class GameSessionManager {
       this.engines.set(roomId, engine);
       const botIds = players.filter((p) => p.isBot).map((p) => p.id);
       if (botIds.length > 0) {
-        this.botRunners.set(roomId, new BotRunner(botIds));
+        this.botRunners.set(
+          roomId,
+          new BotRunner(botIds, {
+            difficulty: settings.botDifficulty === "hard" ? "hard" : "normal",
+          })
+        );
       }
       this.matchIds.set(roomId, nextMatchId);
       this.matchEventSeqs.set(roomId, seq);

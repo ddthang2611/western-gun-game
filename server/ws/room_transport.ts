@@ -4,4 +4,5 @@ export interface RoomTransport {
   isPlayerOnline(playerId: string): boolean;
   getHostId(): string;
   getBotIds(): string[];
+  getBotDifficulty?: () => "normal" | "hard";
 }

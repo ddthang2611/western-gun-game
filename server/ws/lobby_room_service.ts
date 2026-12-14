@@ -63,7 +63,12 @@ export class LobbyRoomService {
       expansions: ExpansionManifestRegistry.getDefaultRoomExpansions(),
       targetPlayers: 5,
       autoFillBots: true,
+      botDifficulty: "normal",
     };
+  }
+
+  public getBotDifficulty(): "normal" | "hard" {
+    return this.state.settings.botDifficulty === "hard" ? "hard" : "normal";
   }
 
   public getState(): LobbyState {
@@ -373,6 +378,9 @@ export class LobbyRoomService {
     if (typeof rawPayload.autoFillBots === "boolean") {
       sanitized.autoFillBots = rawPayload.autoFillBots;
     }
+    if (rawPayload.botDifficulty === "normal" || rawPayload.botDifficulty === "hard") {
+      sanitized.botDifficulty = rawPayload.botDifficulty;
+    }
 
     this.state.settings = { ...this.state.settings, ...sanitized };
     this.persistLobbyState();
@@ -615,6 +623,7 @@ export class LobbyRoomService {
       );
       const autoFillBots =
         typeof parsed.autoFillBots === "boolean" ? parsed.autoFillBots : true;
+      const botDifficulty = parsed.botDifficulty === "hard" ? "hard" : "normal";
       const dualCharacterHpRule =
         parsed.dualCharacterHpRule === "strict" ||
         parsed.dualCharacterHpRule === "balanced" ||
@@ -640,6 +649,7 @@ export class LobbyRoomService {
           : ExpansionManifestRegistry.getDefaultRoomExpansions(),
         targetPlayers,
         autoFillBots,
+        botDifficulty,
       };
       this.state.players = savedPlayers.map((p, idx) => {
         const playerId = String(p.id || "");
