@@ -38,6 +38,9 @@ logger.error = (msg, options) => {
 export default defineConfig({
   customLogger: logger,
   plugins: [react(), copyPublicWithoutAssetsSymlink()],
+  define: {
+    __FORCE_PLATFORM__: JSON.stringify(process.env.VITE_TARGET || ''),
+  },
   build: {
     assetsDir: 'bundle',
     copyPublicDir: false,
@@ -46,6 +49,11 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+      '@core': path.resolve(import.meta.dirname, './src/core'),
+      '@shared-ui': path.resolve(import.meta.dirname, './src/shared-ui'),
+      '@desktop': path.resolve(import.meta.dirname, './src/platforms/desktop'),
+      '@mobile': path.resolve(import.meta.dirname, './src/platforms/mobile'),
+      '@shared': path.resolve(import.meta.dirname, '../shared'),
       '@data': path.resolve(import.meta.dirname, '../data'),
     },
   },

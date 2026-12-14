@@ -1,0 +1,24 @@
+// Desktop landscape breakpoints and fine-pointer hover gate
+@mixin desktop-compact {
+  @media (max-width: 1400px), (max-height: 790px) {
+    @content;
+  }
+}
+
+@mixin desktop-standard {
+  @media (min-width: 1401px) and (max-width: 2099px) {
+    @content;
+  }
+}
+
+@mixin desktop-wide {
+  @media (min-width: 2100px) and (min-height: 1100px) {
+    @content;
+  }
+}
+
+@mixin hover-fine {
+  @media (hover: hover) and (pointer: fine) {
+    @content;
+  }
+}

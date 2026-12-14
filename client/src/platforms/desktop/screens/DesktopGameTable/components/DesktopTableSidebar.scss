@@ -1,0 +1,280 @@
+@use "@shared-ui/tokens/variables" as *;
+@use "../../../styles/desktop-breakpoints" as bp;
+
+.platform-desktop .game-table {
+  &__sidebar {
+    width: var(--sidebar-w, clamp(232px, 16vw, 286px));
+    min-height: 0;
+    align-self: stretch;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__sidebar-box {
+    flex-shrink: 0;
+    background-color: rgba(34, 25, 19, 0.92);
+    border: 1px solid $western-border-wood;
+    border-radius: 6px;
+    padding: 8px 10px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+    box-sizing: border-box;
+
+    &--secret-role {
+      background-color: rgba(56, 26, 19, 0.93);
+      border-color: #991b1b;
+      text-align: center;
+    }
+
+    &--log {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: hidden;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      box-sizing: border-box;
+      width: 100%;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+
+      @include bp.hover-fine {
+        &:hover {
+          border-color: $western-border-gold;
+        }
+      }
+    }
+  }
+
+  &__log-header {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 4px;
+  }
+
+  &__log-expand {
+    font-size: 10.5px;
+    color: $western-text-gold;
+    text-decoration: underline;
+    font-weight: bold;
+  }
+
+  &__log-empty {
+    color: $western-text-dim;
+  }
+
+  &__deck-stats {
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-start;
+    gap: 12px;
+    text-align: center;
+    padding: 4px 0 2px;
+  }
+
+  &__deck-pile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__pile-card {
+    position: relative;
+    width: var(--pile-card-w, 96px);
+    height: auto;
+    aspect-ratio: 250 / 389;
+    border: none;
+    border-radius: 7px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
+
+    &--stack {
+      box-shadow: -2px 2px 0 #3f2b1d, -4px 4px 0 rgba(16, 11, 8, 0.85),
+        0 4px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    &--discard {
+      cursor: help;
+      border: none;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    &--empty {
+      border: 1px dashed $western-border-wood;
+      background-color: rgba(20, 14, 10, 0.65);
+    }
+  }
+
+  &__pile-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    transform: none;
+  }
+
+  &__pile-fallback {
+    font-size: 10px;
+    color: $western-text-dim;
+    padding: 2px;
+    line-height: 1.15;
+  }
+
+  &__pile-count {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 2;
+    background-color: rgba(20, 14, 10, 0.92);
+    border: 1px solid $western-border-gold;
+    color: $western-text-gold;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 10px;
+  }
+
+  &__deck-stat-label {
+    font-size: 11px;
+    color: $western-text-muted;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    max-width: 124px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__mine-note {
+    margin-top: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: rgba(180, 83, 9, 0.25);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fde68a;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  &__box-title {
+    font-size: 11.5px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: $western-text-gold;
+    text-transform: uppercase;
+    border-bottom: 1px solid $western-border-subtle;
+    padding-bottom: 4px;
+    margin-bottom: 6px;
+
+    &--inline {
+      margin-bottom: 0;
+    }
+  }
+
+  &__role-caption {
+    font-size: 11.5px;
+    color: $western-text-muted;
+    margin-top: 6px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  &__role-name {
+    font-size: clamp(13px, 1.15vw, 17px);
+    font-weight: 900;
+    color: #f87171;
+    letter-spacing: 0.8px;
+    margin-top: 2px;
+    white-space: nowrap;
+
+    &--pending {
+      color: $western-text-muted;
+      font-size: 14px;
+    }
+  }
+
+  &__role-count {
+    &--police {
+      color: #38bdf8;
+    }
+
+    &--outlaw {
+      color: #f87171;
+    }
+
+    &--renegade {
+      color: #fbbf24;
+    }
+  }
+
+  &__roles-grid {
+    display: flex;
+    justify-content: space-around;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &__log-list {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    width: 100%;
+    overflow-y: auto;
+    padding-right: 4px;
+    box-sizing: border-box;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: $western-text-muted;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    .combat-log__player-name {
+      font-weight: 800;
+      color: #fef08a;
+    }
+  }
+
+  @include bp.desktop-wide {
+    &__log-list {
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    &__roles-grid {
+      font-size: 14px;
+    }
+  }
+
+  @include bp.desktop-compact {
+    &__sidebar {
+      gap: 6px;
+    }
+
+    &__sidebar-box {
+      padding: 6px 8px;
+    }
+
+    &__roles-grid {
+      font-size: 11px;
+    }
+  }
+}

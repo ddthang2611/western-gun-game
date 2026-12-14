@@ -1,0 +1,100 @@
+@use "./styles/desktop-breakpoints" as bp;
+
+.platform-desktop {
+  width: 100%;
+  min-height: var(--app-vh, 100dvh);
+  background-color: #1a1512;
+  color: #f5eedf;
+
+  // Desktop density token defaults (1920x1080 standard baseline)
+  --topbar-h: 46px;
+  --sidebar-w: clamp(232px, 16vw, 286px);
+  --arena-card-w: clamp(106px, 7.6vw, 128px);
+  --arena-chain-h: 196px;
+  --arena-max-w: min(100%, 760px);
+  --hand-card-w: clamp(92px, 6.4vw, 118px);
+  --hand-card-mini-w: clamp(66px, 4.6vw, 80px);
+  --console-card-w: var(--hand-card-w);
+  --character-portrait-w: clamp(110px, 7.8vw, 128px);
+  --seat-portrait-w: 100%;
+  --seat-portrait-h: 100%;
+  --seat-portrait-aspect: auto;
+  --seat-portrait-margin: 0;
+  --bullet-small-w: 12px;
+  --bullet-small-h: 34px;
+  --bullet-medium-w: 15px;
+  --bullet-medium-h: 42px;
+  --console-bottom-pad: 14px;
+  --table-gap: 10px;
+  --modal-width-medium: min(880px, calc(100vw - 24px));
+  --modal-width-large: min(1080px, calc(100vw - 24px));
+  --modal-pad: 22px 26px;
+  --modal-gap: 16px;
+  --modal-title-font: 18px;
+  --modal-body-max-h: calc(var(--app-vh, 100dvh) * 0.72);
+  --modal-body-gap: 10px;
+  --modal-card-w: 118px;
+  --modal-card-mini-w: 78px;
+  --modal-portrait-w: 110px;
+  --modal-candidate-w: 174px;
+  --modal-candidate-cols: repeat(auto-fit, minmax(156px, 1fr));
+  --modal-preview-w: 126px;
+  --modal-pile-card-w: 106px;
+
+  &[data-density="compact"] {
+    --topbar-h: 42px;
+    --sidebar-w: 220px;
+    --arena-card-w: 92px;
+    --arena-chain-h: 152px;
+    --hand-card-w: 84px;
+    --hand-card-mini-w: 62px;
+    --character-portrait-w: 96px;
+    --bullet-small-w: 8px;
+    --bullet-small-h: 18px;
+    --bullet-medium-w: 10px;
+    --bullet-medium-h: 22px;
+    --bullet-vertical-pad: 1px 2px;
+    --bullet-vertical-gap: -4px 0;
+    --console-bottom-pad: 8px;
+    --table-gap: 6px;
+  }
+
+  &[data-density="wide"] {
+    --topbar-h: 52px;
+    --sidebar-w: clamp(310px, 17vw, 370px);
+    --arena-card-w: 136px;
+    --arena-chain-h: 224px;
+    --arena-max-w: min(100%, 960px);
+    --hand-card-w: 128px;
+    --hand-card-mini-w: 88px;
+    --character-portrait-w: 140px;
+    --table-gap: 16px;
+    --modal-width-medium: min(960px, calc(100vw - 48px));
+    --modal-width-large: min(1180px, calc(100vw - 48px));
+  }
+
+  // Desktop-only hover lifts removed from shared-ui
+  @include bp.hover-fine {
+    .game-card--playable:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 0 0 2px #eab308, 0 0 14px #eab308,
+        0 6px 12px rgba(0, 0, 0, 0.65);
+      z-index: 50;
+    }
+
+    .inflight-chain__card-slot:hover {
+      transform: translateY(-8px);
+      z-index: 100 !important;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-desktop *,
+  .platform-desktop *::before,
+  .platform-desktop *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

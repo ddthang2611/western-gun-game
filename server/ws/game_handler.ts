@@ -15,29 +15,24 @@ import {
   getStructuredLogsForPlayer,
 } from "./combat_log_formatter";
 import { buildTableState } from "./table_state_presenter";
-import { SetupDealer } from "../engine/deck/setup_dealer";
 import { BotRunner } from "./bot_runner";
+import { CharacterShoeService } from "./character_shoe_service";
 import { InactivityTimeoutService } from "./inactivity_timeout_service";
 import { MatchPersistenceService } from "./match_persistence_service";
+import { MatchTimerCoordinator } from "./match_timer_coordinator";
 import { sendSocketJson } from "./ws_utils";
 
 export class GameSessionManager {
   private static instance: GameSessionManager;
-  private static readonly BOT_ACTION_TIMEOUT_MS = 20_000;
-  private static readonly PLAYER_ACTION_TIMEOUT_MS = 180_000;
-  private static readonly CHARACTER_SELECT_TIMEOUT_MS = 60_000;
   private static readonly MAX_RESTORED_EVENTS = 100;
 
   private engines: Map<string, GameEngine> = new Map();
   private combatLogs: Map<string, StoredLogEntry[]> = new Map();
   private matchEventSeqs: Map<string, number> = new Map();
   private matchIds: Map<string, string> = new Map();
-  private inactivityTimers: Map<string, NodeJS.Timeout> = new Map();
-  private inactivityDeadlines: Map<string, { deadlineAt: number; durationMs: number }> = new Map();
-  private arenaTimers: Map<string, NodeJS.Timeout> = new Map();
   private botRunners: Map<string, BotRunner> = new Map();
-  private recentPlayerCharacters: Map<string, string[]> = new Map();
-  private roomCharacterShoes: Map<string, string[]> = new Map();
+  private timers = new MatchTimerCoordinator();
+  private characterShoes = new CharacterShoeService();
 
   public static getInstance(): GameSessionManager {
     if (!GameSessionManager.instance) {
@@ -56,41 +51,12 @@ export class GameSessionManager {
 
   // Clear cached character shoe on expansion change
   public clearRoomCharacterShoe(roomId: string): void {
-    this.roomCharacterShoes.delete(roomId);
+    this.characterShoes.clearRoomShoe(roomId);
   }
 
   // Clear room inactivity timer
   private clearInactivityTimer(roomId: string): void {
-    const existing = this.inactivityTimers.get(roomId);
-    if (existing) {
-      clearTimeout(existing);
-      this.inactivityTimers.delete(roomId);
-    }
-    this.inactivityDeadlines.delete(roomId);
-  }
-
-  // Track dealt character candidates per player
-  private recordRecentPlayerCharacters(
-    playerId: string,
-    dealtIds: string[],
-    poolSize: number
-  ): void {
-    if (dealtIds.length === 0) return;
-    const prev = this.recentPlayerCharacters.get(playerId) || [];
-    const seen = new Set(prev);
-    const merged = [...prev];
-    for (const id of dealtIds) {
-      if (!seen.has(id)) {
-        seen.add(id);
-        merged.push(id);
-      }
-    }
-
-    const maxHistory = Math.max(
-      dealtIds.length,
-      Math.min(poolSize - dealtIds.length, dealtIds.length * 2)
-    );
-    this.recentPlayerCharacters.set(playerId, merged.slice(-maxHistory));
+    this.timers.clearInactivityTimer(roomId);
   }
 
   // Stop and remove room bot runner
@@ -164,11 +130,7 @@ export class GameSessionManager {
 
   // Clear room arena settle timer
   private clearArenaTimer(roomId: string): void {
-    const existing = this.arenaTimers.get(roomId);
-    if (existing) {
-      clearTimeout(existing);
-      this.arenaTimers.delete(roomId);
-    }
+    this.timers.clearArenaTimer(roomId);
   }
 
   // Synchronize arena settle timer
@@ -177,95 +139,28 @@ export class GameSessionManager {
     engine: GameEngine,
     transport?: RoomTransport
   ): void {
-    this.clearArenaTimer(roomId);
-    if (!transport || !engine.isArenaPacingEnabled()) return;
-
-    const simState = engine.getState();
-    const chain = simState.arenaChain;
-    if (!chain || chain.status !== "SETTLING") {
-      return;
-    }
-
-    if (!simState.gameOver && this.isMatchPaused(engine, transport)) {
-      return;
-    }
-
-    const remainingMs = Math.max(0, (chain.settleUntil || 0) - Date.now());
-    const timer = setTimeout(() => {
-      this.arenaTimers.delete(roomId);
-      if (this.engines.get(roomId) !== engine) return;
-      const currentState = engine.getState();
-      if (!currentState.gameOver && this.isMatchPaused(engine, transport)) {
-        return;
-      }
-      const cleared = engine.completeArenaSettling();
-      if (cleared.changed) {
-        const events = cleared.events || [];
-        this.persistEventsAndState(roomId, events, engine);
-        if (events.length > 0) {
-          this.emitDomainEvents(roomId, events, engine, transport);
+    this.timers.syncArenaTimer(
+      roomId,
+      engine,
+      transport,
+      this.isMatchPaused(engine, transport),
+      () => {
+        if (!transport || this.engines.get(roomId) !== engine) return;
+        const currentState = engine.getState();
+        if (!currentState.gameOver && this.isMatchPaused(engine, transport)) {
+          return;
         }
-        this.broadcastGameSnapshot(roomId, engine, transport);
+        const cleared = engine.completeArenaSettling();
+        if (cleared.changed) {
+          const events = cleared.events || [];
+          this.persistEventsAndState(roomId, events, engine);
+          if (events.length > 0) {
+            this.emitDomainEvents(roomId, events, engine, transport);
+          }
+          this.broadcastGameSnapshot(roomId, engine, transport);
+        }
       }
-    }, remainingMs);
-    timer.unref?.();
-    this.arenaTimers.set(roomId, timer);
-  }
-
-  // Identify expected actors for timeout sizing
-  private getExpectedActorIds(engine: GameEngine): string[] {
-    const simState = engine.getState();
-    if (simState.gameOver || simState.matchPhase === "FINISHED") return [];
-
-    if (simState.matchPhase === "CHARACTER_SELECT") {
-      return Array.from(simState.pendingCharacterSelect.values())
-        .filter((entry) => !entry.selectedCharacterIds?.length)
-        .map((entry) => entry.playerId);
-    }
-
-    const head = simState.activeChain[0];
-    if (head) {
-      if (head.type === "BRAWL_CARD_PICK") return [head.actorPlayerId];
-      if (head.type === "LUCKY_DUKE_PICK") return [head.playerId];
-      if (head.type === "EL_GRINGO_PICK") return [head.victimId];
-      if ("storePool" in head && Array.isArray(head.storePool)) {
-        const pickerId = head.draftOrder?.[head.currentPickerIndex];
-        return pickerId ? [pickerId] : [];
-      }
-    }
-
-    const liveReaction = simState.pendingReactions.find((reaction) => {
-      const target = simState.players.get(reaction.targetPlayerId);
-      return Boolean(target && !target.isDead);
-    });
-    if (liveReaction) return [liveReaction.targetPlayerId];
-
-    if (simState.pendingTurnStartChoice) return [simState.pendingTurnStartChoice.playerId];
-    if (simState.pendingPhase1Choice) return [simState.pendingPhase1Choice.playerId];
-    if (simState.turnPlayerId) return [simState.turnPlayerId];
-    return [];
-  }
-
-  // Select bot vs player timeout duration
-  private getInactivityDurationMs(roomId: string, engine: GameEngine): number {
-    const simState = engine.getState();
-    if (simState.matchPhase === "CHARACTER_SELECT") {
-      return GameSessionManager.CHARACTER_SELECT_TIMEOUT_MS;
-    }
-
-    const botRunner = this.botRunners.get(roomId);
-    if (!botRunner?.hasBots()) {
-      return GameSessionManager.PLAYER_ACTION_TIMEOUT_MS;
-    }
-
-    const expectedActors = this.getExpectedActorIds(engine);
-    const awaitingBotsOnly =
-      expectedActors.length > 0 &&
-      expectedActors.every((actorId) => botRunner.isBot(actorId));
-
-    return awaitingBotsOnly
-      ? GameSessionManager.BOT_ACTION_TIMEOUT_MS
-      : GameSessionManager.PLAYER_ACTION_TIMEOUT_MS;
+    );
   }
 
   // Schedule room inactivity timer when active
@@ -274,39 +169,18 @@ export class GameSessionManager {
     engine: GameEngine,
     transport?: RoomTransport
   ): void {
-    this.clearInactivityTimer(roomId);
-    if (!transport) return;
-
-    const simState = engine.getState();
-    if (simState.gameOver || simState.matchPhase === "FINISHED") {
-      return;
-    }
-    if (simState.arenaChain?.status === "SETTLING" || simState.pendingPhase0Continuation) {
-      return;
-    }
-    if (this.isMatchPaused(engine, transport)) {
-      return;
-    }
-
-    const now = Date.now();
-    const stepLockMs =
-      simState.arenaChain?.status === "ACTIVE_CHAIN" &&
-      (simState.arenaChain.stepLockUntil || 0) > now
-        ? (simState.arenaChain.stepLockUntil || 0) - now
-        : 0;
-    const durationMs = this.getInactivityDurationMs(roomId, engine);
-    const totalWaitMs = durationMs + stepLockMs;
-
-    this.inactivityDeadlines.set(roomId, {
-      deadlineAt: now + totalWaitMs,
-      durationMs,
-    });
-
-    const timer = setTimeout(() => {
-      this.handleInactivityTimeout(roomId, engine, transport);
-    }, totalWaitMs);
-    timer.unref?.();
-    this.inactivityTimers.set(roomId, timer);
+    this.timers.refreshInactivityTimer(
+      roomId,
+      engine,
+      transport,
+      this.botRunners.get(roomId),
+      this.isMatchPaused(engine, transport),
+      () => {
+        if (transport) {
+          this.handleInactivityTimeout(roomId, engine, transport);
+        }
+      }
+    );
   }
 
   // Compute remaining turn timer for client
@@ -315,29 +189,12 @@ export class GameSessionManager {
     engine: GameEngine,
     transport: RoomTransport
   ): { remainingMs: number; durationMs: number; isPaused?: boolean } | null {
-    const simState = engine.getState();
-    if (simState.gameOver || simState.matchPhase !== "PLAYING") {
-      return null;
-    }
-    const paused = this.isMatchPaused(engine, transport);
-    const entry = this.inactivityDeadlines.get(roomId);
-    if (!entry) {
-      const fallbackDurationMs = this.getInactivityDurationMs(roomId, engine);
-      return {
-        remainingMs: fallbackDurationMs,
-        durationMs: fallbackDurationMs,
-        isPaused: paused || simState.arenaChain?.status === "SETTLING",
-      };
-    }
-    const remainingMs = Math.max(
-      0,
-      Math.min(entry.durationMs, entry.deadlineAt - Date.now())
+    return this.timers.getTurnTimerSnapshot(
+      roomId,
+      engine,
+      this.botRunners.get(roomId),
+      this.isMatchPaused(engine, transport)
     );
-    return {
-      remainingMs,
-      durationMs: entry.durationMs,
-      isPaused: paused || simState.arenaChain?.status === "SETTLING",
-    };
   }
 
   // Auto-resolve idle prompt on timeout
@@ -346,7 +203,6 @@ export class GameSessionManager {
     engine: GameEngine,
     transport: RoomTransport
   ): void {
-    this.inactivityTimers.delete(roomId);
     if (this.engines.get(roomId) !== engine) return;
 
     const simState = engine.getState();
@@ -511,26 +367,14 @@ export class GameSessionManager {
     );
     const is3PVariant = players.length === 3;
     const playerList = players.map((p) => ({ id: p.id, name: p.name }));
-    const filteredChars = SetupDealer.filterByExpansions(allCharacters, expansions);
-    const requiredPerPlayer = settings.dualCharacterEnabled ? 2 : 1;
-    const activeChars =
-      filteredChars.length >= players.length * requiredPerPlayer
-        ? filteredChars
-        : allCharacters;
-    const activeCharIds = new Set(activeChars.map((c) => c.id));
-    const currentShoe = (this.roomCharacterShoes.get(roomId) || []).filter((id) =>
-      activeCharIds.has(id)
-    );
-    const remainingIds = new Set(
-      currentShoe.length > 0 ? currentShoe : activeChars.map((c) => c.id)
-    );
-    const recentByPlayer = new Map<string, Set<string>>();
-    for (const p of players) {
-      const history = this.recentPlayerCharacters.get(p.id);
-      if (history?.length) {
-        recentByPlayer.set(p.id, new Set(history));
-      }
-    }
+    const { activeChars, remainingIds, recentByPlayer } =
+      this.characterShoes.prepareDeal(
+        roomId,
+        players,
+        allCharacters,
+        expansions,
+        settings.dualCharacterEnabled
+      );
 
     try {
       const engine = new GameEngine(roomId, engineCards, engineEvents, {
@@ -556,22 +400,21 @@ export class GameSessionManager {
       );
 
       const simState = engine.getState();
-      const dealtThisMatch = new Set<string>();
+      const dealtByPlayer = new Map<string, string[]>();
       for (const p of players) {
         const dealt =
           simState.pendingCharacterSelect.get(p.id)?.candidates.map((c) => c.id) ||
           simState.players.get(p.id)?.characters.map((c) => c.id) ||
           [];
-        for (const cid of dealt) dealtThisMatch.add(cid);
-        this.recordRecentPlayerCharacters(p.id, dealt, activeChars.length);
+        dealtByPlayer.set(p.id, dealt);
       }
-      let nextShoe = Array.from(remainingIds).filter((id) => !dealtThisMatch.has(id));
-      if (nextShoe.length === 0) {
-        nextShoe = activeChars
-          .map((c) => c.id)
-          .filter((id) => !dealtThisMatch.has(id));
-      }
-      this.roomCharacterShoes.set(roomId, nextShoe);
+      this.characterShoes.commitDeal(
+        roomId,
+        players,
+        activeChars,
+        remainingIds,
+        dealtByPlayer
+      );
 
       this.clearInactivityTimer(roomId);
       this.clearArenaTimer(roomId);
@@ -760,7 +603,7 @@ export class GameSessionManager {
     transport: RoomTransport
   ): void {
     this.syncArenaTimer(roomId, engine, transport);
-    if (!this.inactivityTimers.has(roomId)) {
+    if (!this.timers.hasInactivityTimer(roomId)) {
       this.refreshInactivityTimer(roomId, engine, transport);
     }
     this.syncBotRunner(roomId, engine, transport, false);

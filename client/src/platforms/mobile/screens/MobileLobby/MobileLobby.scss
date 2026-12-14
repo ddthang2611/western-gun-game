@@ -1,0 +1,594 @@
+@use "@shared-ui/tokens/variables" as *;
+@use "@shared-ui/tokens/mixins" as *;
+
+.mobile-lobby {
+  width: 100%;
+  min-height: var(--app-vh, 100dvh);
+  height: var(--app-vh, 100dvh);
+  display: flex;
+  flex-direction: column;
+  @include western-backdrop(
+    "bg_western_town",
+    linear-gradient(
+      180deg var(--in-oklab),
+      rgba(18, 12, 8, 0.72) 0%,
+      rgba(12, 8, 6, 0.92) 100%
+    )
+  );
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  color: $western-text-main;
+  box-sizing: border-box;
+  overflow: hidden;
+
+  &__header {
+    flex-shrink: 0;
+    @include flex-between;
+    gap: 8px;
+    padding:
+      max(10px, env(safe-area-inset-top, 0px))
+      max(12px, env(safe-area-inset-right, 0px))
+      10px
+      max(12px, env(safe-area-inset-left, 0px));
+    background-color: rgba(24, 17, 13, 0.94);
+    border-bottom: 1.5px solid $western-border-wood;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__logo {
+    flex-shrink: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: $western-text-gold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__ws-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+
+    &--on {
+      background-color: $western-success;
+    }
+
+    &--off {
+      background-color: $western-danger;
+    }
+  }
+
+  &__header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  &__icon-btn,
+  &__logout-btn {
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    border: 1px solid $western-border-wood;
+    background-color: $western-bg-panel;
+    color: $western-text-main;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  &__logout-btn {
+    background-color: $western-danger-dark;
+    border-color: $western-danger;
+    color: #ffffff;
+  }
+
+  &__scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding:
+      12px
+      max(12px, env(safe-area-inset-right, 0px))
+      16px
+      max(12px, env(safe-area-inset-left, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  &__notice {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background-color: rgba(120, 53, 15, 0.5);
+    border: 1px solid $western-amber-dark;
+    color: #fde68a;
+    font-size: 12.5px;
+  }
+
+  &__error {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background-color: #450a0a;
+    border: 1px solid $western-danger-dark;
+    color: #fca5a5;
+    font-size: 12.5px;
+  }
+
+  &__card,
+  &__panel {
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+    background-color: rgba(36, 26, 20, 0.92);
+    border: 1px solid rgba(201, 147, 59, 0.45);
+    border-radius: 10px;
+    padding: 14px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  &__card-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: $western-text-gold;
+  }
+
+  &__subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: $western-text-muted;
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  &__label-row {
+    @include flex-between;
+    gap: 8px;
+  }
+
+  &__label {
+    font-size: 12px;
+    font-weight: 700;
+    color: $western-text-gold;
+  }
+
+  &__note {
+    font-size: 11px;
+    color: $western-text-muted;
+  }
+
+  &__input,
+  &__select {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    border: 1px solid $western-border-wood;
+    background-color: $western-bg-table;
+    color: $western-text-main;
+    font-size: 16px;
+    outline: none;
+  }
+
+  &__row-2col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+  }
+
+  &__checkbox-box {
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background-color: $western-bg-table;
+    border: 1px solid $western-border-wood;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    box-sizing: border-box;
+
+    &--disabled {
+      opacity: 0.6;
+    }
+  }
+
+  &__exp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  &__exp-group {
+    grid-column: 1 / -1;
+    font-size: 11px;
+    font-weight: 800;
+    color: $western-text-gold;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  &__exp-note {
+    grid-column: 1 / -1;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background-color: rgba(120, 53, 15, 0.35);
+    border: 1px solid rgba(217, 119, 6, 0.45);
+    color: #fde68a;
+    font-size: 11.5px;
+  }
+
+  &__exp-card {
+    min-height: 42px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background-color: $western-bg-table;
+    border: 1px solid $western-border-subtle;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    box-sizing: border-box;
+    min-width: 0;
+
+    &--disabled {
+      opacity: 0.6;
+    }
+  }
+
+  &__exp-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__exp-name {
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__exp-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 4px;
+    flex-shrink: 0;
+
+    &--core {
+      background-color: rgba(212, 163, 75, 0.18);
+      color: $western-text-gold;
+    }
+
+    &--active {
+      background-color: rgba(22, 163, 74, 0.25);
+      color: #86efac;
+    }
+
+    &--off,
+    &--locked {
+      background-color: rgba(75, 85, 99, 0.35);
+      color: #d1d5db;
+    }
+  }
+
+  &__room {
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  &__tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  &__tab {
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid $western-border-wood;
+    background-color: rgba(28, 20, 15, 0.85);
+    color: $western-text-muted;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &--active {
+      border-color: $western-border-gold;
+      background-color: rgba(212, 163, 75, 0.22);
+      color: $western-text-gold;
+    }
+  }
+
+  // Bot header controls in symmetric 50/50 columns
+  &__bot-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  &__bot-btn {
+    min-height: 44px;
+    border-radius: 6px;
+    border: 1px solid $western-border-wood;
+    background-color: $western-bg-table;
+    color: $western-text-gold;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.45;
+    }
+  }
+
+  &__player-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__player-item,
+  &__empty-seat {
+    min-height: 46px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background-color: $western-bg-table;
+    border: 1px solid $western-border-subtle;
+    @include flex-between;
+    gap: 8px;
+    box-sizing: border-box;
+  }
+
+  &__player-item--me {
+    border-color: $western-border-gold;
+    background-color: rgba(212, 163, 75, 0.08);
+  }
+
+  &__empty-seat {
+    border-style: dashed;
+    background-color: rgba(25, 18, 13, 0.35);
+    font-size: 12.5px;
+    color: $western-text-muted;
+  }
+
+  &__auto-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: $western-text-muted;
+  }
+
+  &__player-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  &__player-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    flex-shrink: 0;
+
+    &--host {
+      background-color: $western-text-gold;
+      color: #1a1512;
+    }
+
+    &--bot {
+      background-color: #334155;
+      color: #cbd5e1;
+    }
+
+    &--me {
+      background-color: #3b82f6;
+      color: #ffffff;
+    }
+
+    &--offline {
+      background-color: #4b5563;
+      color: #e5e7eb;
+    }
+  }
+
+  &__player-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  // Plain green READY status text (no button chrome or pill border)
+  &__ready-text {
+    font-size: 12px;
+    font-weight: 700;
+    color: $western-success;
+    white-space: nowrap;
+  }
+
+  &__kick-btn {
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 6px;
+    border: 1px solid $western-danger-dark;
+    background-color: rgba(153, 27, 27, 0.4);
+    color: #fecaca;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  &__invites {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__invite-row {
+    @include flex-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background-color: $western-bg-table;
+    border: 1px solid $western-border-subtle;
+  }
+
+  &__invite-code {
+    font-size: 11.5px;
+    color: $western-text-gold;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__copy-btn {
+    min-height: 36px;
+    min-width: 70px;
+    border-radius: 6px;
+    border: 1px solid $western-border-wood;
+    background-color: $western-bg-panel;
+    color: $western-text-main;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  &__footer {
+    flex-shrink: 0;
+    background-color: rgba(20, 14, 10, 0.96);
+    border-top: 1.5px solid $western-border-wood;
+    padding:
+      10px
+      max(12px, env(safe-area-inset-right, 0px))
+      calc(12px + env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  &__footer-stack {
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__footer-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+  }
+
+  &__start-hint {
+    font-size: 12px;
+    color: #fbbf24;
+    text-align: center;
+  }
+
+  &__primary-btn,
+  &__unready-btn,
+  &__start-btn,
+  &__secondary-btn,
+  &__danger-btn,
+  &__danger-outline-btn {
+    width: 100%;
+    min-height: 46px;
+    border-radius: 8px;
+    border: none;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  }
+
+  &__primary-btn {
+    background-color: $western-success;
+    color: #ffffff;
+  }
+
+  &__unready-btn {
+    background-color: #f59e0b;
+    color: #1a1512;
+  }
+
+  &__start-btn {
+    background: linear-gradient(180deg, #fcd34d 0%, #d97706 100%);
+    color: #1c130c;
+  }
+
+  &__secondary-btn {
+    background-color: #3b2a20;
+    color: $western-text-main;
+    border: 1px solid $western-border-wood;
+  }
+
+  &__danger-btn {
+    background-color: $western-danger-dark;
+    color: #ffffff;
+  }
+
+  &__danger-outline-btn {
+    background-color: rgba(220, 38, 38, 0.16);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.55);
+  }
+
+  &__confirm-body {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+}

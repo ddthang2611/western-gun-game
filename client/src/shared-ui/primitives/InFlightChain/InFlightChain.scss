@@ -1,0 +1,121 @@
+@use "../../tokens/variables" as *;
+@use "../../tokens/animations";
+
+.inflight-chain {
+  width: 100%;
+  max-width: var(--arena-max-w, min(100%, 760px));
+  min-height: var(--arena-chain-h, 196px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: transparent;
+  border: none;
+  padding: var(--arena-pad, 4px 10px);
+  box-sizing: border-box;
+  overflow: visible;
+
+  &--empty {
+    min-height: var(--arena-chain-h, 196px);
+    border: 1px dashed rgba(212, 163, 75, 0.28);
+    border-radius: 10px;
+    background: rgba(16, 11, 8, 0.24);
+    pointer-events: none;
+  }
+
+  &--exiting {
+    animation: exitArenaChain 0.3s ease-in forwards;
+    pointer-events: none;
+  }
+
+  &__placeholder {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(212, 163, 75, 0.4);
+  }
+
+  &__fan {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: var(--arena-fan-pad, 8px 10px 4px);
+  }
+
+  &__tail-anchor {
+    width: 0;
+    height: 1px;
+    flex-shrink: 0;
+    pointer-events: none;
+  }
+
+  &__card-slot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    z-index: 10;
+    animation: settleInArena 1.9s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.2s ease, margin 0.2s ease;
+
+    &:last-of-type {
+      z-index: 60;
+    }
+
+    .game-card {
+      width: var(
+        --arena-slot-w,
+        var(--arena-card-w, clamp(106px, 7.6vw, 128px))
+      );
+      height: auto;
+      aspect-ratio: 250 / 389;
+      border-radius: clamp(5px, 0.7vw, 9px);
+    }
+
+    & + & {
+      margin-left: var(--chain-overlap, 0px);
+    }
+
+    @for $i from 1 through 30 {
+      &:nth-child(#{$i}) {
+        z-index: #{9 + $i};
+      }
+    }
+  }
+
+  &__card-frame {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &__outcome {
+    position: absolute;
+    bottom: var(--arena-outcome-bottom, 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: var(--arena-outcome-pad, 1px 6px);
+    border-radius: 999px;
+    font-size: var(--arena-outcome-font, 9.5px);
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+    pointer-events: none;
+
+    &--good {
+      background: rgba(22, 101, 52, 0.95);
+      border: 1px solid #4ade80;
+      color: #dcfce7;
+    }
+
+    &--bad {
+      background: rgba(127, 29, 29, 0.95);
+      border: 1px solid #f87171;
+      color: #fee2e2;
+    }
+  }
+}

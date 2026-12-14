@@ -19,4 +19,56 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    files: ['src/core/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          {
+            group: ['@shared-ui/*', '@desktop/*', '@mobile/*', '**/shared-ui/**', '**/platforms/**'],
+            message: 'Core layer must stay headless and platform-agnostic.',
+          },
+        ],
+      }],
+    },
+  },
+  {
+    files: ['src/shared-ui/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          {
+            group: ['@desktop/*', '@mobile/*', '**/platforms/**'],
+            message: 'Shared UI primitives cannot import platform code.',
+          },
+        ],
+      }],
+    },
+  },
+  {
+    files: ['src/platforms/desktop/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          {
+            group: ['@mobile/*', '**/platforms/mobile/**'],
+            message: 'Desktop platform cannot import Mobile platform.',
+          },
+        ],
+      }],
+    },
+  },
+  {
+    files: ['src/platforms/mobile/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          {
+            group: ['@desktop/*', '**/platforms/desktop/**'],
+            message: 'Mobile platform cannot import Desktop platform.',
+          },
+        ],
+      }],
+    },
+  },
 ])

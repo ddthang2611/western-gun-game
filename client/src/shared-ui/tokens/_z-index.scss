@@ -1,0 +1,9 @@
+// Z-index hierarchy across overlays and layers
+$z-flight-layer: 930;
+$z-targeting-arrow: 940;
+$z-event-toast: 940;
+$z-vfx-layer: 999;
+$z-modal-overlay: 99999;
+$z-popover: 100000;
+$z-image-zoom: 100100;
+$z-rotate-guard: 100200;

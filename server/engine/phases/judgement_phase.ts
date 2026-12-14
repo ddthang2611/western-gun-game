@@ -111,7 +111,7 @@ export class JudgementPhase {
       if (player.isDead) {
         return { turnSkipped: true, playerDied: true, waitingForRescue: false };
       }
-      if (state.pendingReactions.some((r: any) => r.type === "NEAR_DEATH_RESCUE")) {
+      if (state.pendingReactions.some((r) => r.type === "NEAR_DEATH_RESCUE")) {
         return { turnSkipped: false, playerDied: false, waitingForRescue: true };
       }
       return { turnSkipped: false, playerDied: false, waitingForRescue: false };

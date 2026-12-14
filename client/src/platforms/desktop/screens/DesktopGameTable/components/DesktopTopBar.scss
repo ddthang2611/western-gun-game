@@ -1,0 +1,251 @@
+@use "@shared-ui/tokens/variables" as *;
+@use "@shared-ui/tokens/mixins" as *;
+@use "../../../styles/desktop-breakpoints" as bp;
+@use "./table-buttons";
+
+.platform-desktop .game-table {
+  &__header {
+    background-color: rgba(30, 22, 17, 0.92);
+    backdrop-filter: blur(4px);
+    border-bottom: 2px solid $western-border-wood;
+    padding: 8px
+      max(18px, calc((100% - var(--table-stage-max-w, 100%)) / 2 + 14px));
+    min-height: var(--topbar-h, 46px);
+    box-sizing: border-box;
+    @include flex-between;
+    gap: 10px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+    z-index: 20;
+    flex-shrink: 0;
+  }
+
+  &__header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  &__brand-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  &__brand-icon {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+    flex-shrink: 0;
+  }
+
+  &__brand {
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: $western-text-gold;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  &__meta-tag {
+    background-color: $western-bg-table;
+    border: 1px solid $western-border-subtle;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 12.5px;
+    color: $western-text-muted;
+    white-space: nowrap;
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+    box-sizing: border-box;
+
+    &--room {
+      width: auto;
+      min-width: 148px;
+      max-width: clamp(190px, 20vw, 280px);
+      flex: 0 1 auto;
+    }
+
+    &--host {
+      width: 136px;
+      flex: 0 0 136px;
+    }
+
+    &--round {
+      width: 96px;
+      flex: 0 0 96px;
+    }
+
+    &--phase {
+      width: 150px;
+      flex: 0 0 150px;
+    }
+
+    &--event {
+      border-color: $western-border-gold;
+      color: $western-text-gold;
+      cursor: help;
+      width: auto;
+      max-width: 230px;
+      flex: 0 0 auto;
+    }
+
+    &--flag {
+      width: auto;
+      flex: 0 0 auto;
+      border-color: rgba(245, 158, 11, 0.65);
+      color: #fde68a;
+      background-color: rgba(120, 53, 15, 0.45);
+      font-weight: 700;
+    }
+
+    &--turn {
+      width: 170px;
+      flex: 0 0 170px;
+    }
+  }
+
+  &__event-count {
+    margin-left: 4px;
+    color: $western-text-muted;
+    font-size: 11px;
+  }
+
+  &__turn-label {
+    &--mine {
+      color: $western-success;
+    }
+
+    &--other {
+      color: #facc15;
+    }
+  }
+
+  &__header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
+
+    .game-table__btn {
+      width: 112px;
+      flex: 0 0 112px;
+      height: 32px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      box-sizing: border-box;
+    }
+  }
+
+  &__options {
+    position: relative;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  &__options-btn {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(212, 163, 75, 0.4);
+    background-color: rgba(20, 14, 10, 0.85);
+    color: $western-text-gold;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+
+    &:hover,
+    &--open {
+      border-color: $western-border-gold;
+      background-color: rgba(212, 163, 75, 0.16);
+    }
+  }
+
+  &__options-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    padding: 8px;
+    border-radius: 8px;
+    background-color: rgba(24, 17, 13, 0.97);
+    border: 1px solid $western-border-gold;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78);
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  @include bp.desktop-wide {
+    &__header {
+      padding: 10px
+        max(24px, calc((100% - var(--table-stage-max-w, 100%)) / 2 + 18px));
+    }
+
+    &__brand {
+      font-size: 20px;
+    }
+
+    &__meta-tag {
+      font-size: 13.5px;
+      padding: 4px 12px;
+    }
+  }
+
+  @include bp.desktop-compact {
+    &__header {
+      padding: 5px 14px;
+    }
+
+    &__brand {
+      font-size: 15px;
+    }
+
+    &__meta-tag {
+      width: auto;
+      flex: 0 0 auto;
+      max-width: 156px;
+      padding: 2px 8px;
+      font-size: 11.5px;
+
+      &--room {
+        max-width: 220px;
+      }
+    }
+
+    &__header-actions .game-table__btn {
+      width: auto;
+      flex: 0 0 auto;
+      min-width: 82px;
+      height: 30px;
+      padding: 0 10px;
+      font-size: 11.5px;
+    }
+  }
+}

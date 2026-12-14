@@ -31,33 +31,17 @@ export type EquipmentSlotKey =
   | "hideout"
   | "binocular";
 
-export type ArenaOriginZone =
-  | "HAND"
-  | "GREEN"
-  | "EQUIPMENT"
-  | "JUDGEMENT"
-  | "DECK"
-  | "DISCARD"
-  | "CHARACTER"
-  | "EVENT";
+import type {
+  ArenaDestinationZone,
+  ArenaEntryKind,
+  ArenaOriginZone,
+} from "../../../shared/contracts/ws_protocol";
 
-export type ArenaDestinationZone =
-  | "DISCARD"
-  | "EQUIPMENT"
-  | "GREEN"
-  | "JUDGEMENT"
-  | "HAND"
-  | "DECK";
-
-export type ArenaEntryKind =
-  | "PLAYED_CARD"
-  | "EQUIP_PLACEMENT"
-  | "EXTRA_COST"
-  | "CHECK_SOURCE"
-  | "CHECK_RESULT"
-  | "DEFENSE_CARD"
-  | "DISCARD_CARD"
-  | "REVEAL_CARD";
+export type {
+  ArenaDestinationZone,
+  ArenaEntryKind,
+  ArenaOriginZone,
+};
 
 export type ArenaOutcomeTag =
   | "PASSED"

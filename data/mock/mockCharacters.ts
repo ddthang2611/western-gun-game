@@ -1,4 +1,4 @@
-import type { Character } from "../../client/src/types/game";
+import type { Character } from "../../client/src/core/domain/types";
 
 export interface CatalogCharacter extends Character {
   pack: "base" | "dodge_city";

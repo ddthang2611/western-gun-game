@@ -86,9 +86,10 @@ authRouter.post("/session", async (req: Request, res: Response) => {
       success: true,
       user: { playerId: session.playerId, name: session.name },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     rateLimiter.recordFailedAttempt("pin_auth", ip, 5, 15 * 60 * 1000);
-    const message = SAFE_AUTH_ERRORS.has(err?.message) ? err.message : "Authentication failed.";
+    const errMsg = err instanceof Error ? err.message : "";
+    const message = SAFE_AUTH_ERRORS.has(errMsg) ? errMsg : "Authentication failed.";
     return res.status(401).json({ success: false, message });
   }
 });

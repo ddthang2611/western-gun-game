@@ -212,7 +212,7 @@ export class TunnelManager {
           try {
             const nextUrl = new URL(res.headers.location, parsedUrl).toString();
             this.downloadFile(nextUrl, dest, redirectDepth + 1).then(resolve, reject);
-          } catch (err: any) {
+          } catch (err: unknown) {
             fail(err instanceof Error ? err : new Error("Invalid redirect location."));
           }
           return;
@@ -267,7 +267,7 @@ export class TunnelManager {
               fs.renameSync(tempDest, dest);
               settled = true;
               resolve();
-            } catch (renameErr: any) {
+            } catch (renameErr: unknown) {
               fail(renameErr instanceof Error ? renameErr : new Error("Failed finalizing downloaded binary."));
             }
           });

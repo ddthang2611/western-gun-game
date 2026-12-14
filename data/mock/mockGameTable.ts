@@ -4,7 +4,7 @@ import type {
   EquipmentSlot,
   GreenCard,
   TableState,
-} from "../../client/src/types/game";
+} from "../../client/src/core/domain/types";
 
 function makeCardSvg(label: string, accent: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="290" viewBox="0 0 200 290"><rect width="200" height="290" rx="12" fill="#efe2c6"/><rect x="10" y="10" width="180" height="270" rx="8" fill="#faf2df" stroke="${accent}" stroke-width="4"/><text x="100" y="150" text-anchor="middle" fill="#2b211a" font-family="sans-serif" font-size="16" font-weight="700">${label}</text></svg>`;

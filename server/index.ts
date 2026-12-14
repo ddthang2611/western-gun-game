@@ -44,8 +44,9 @@ async function startServer() {
   try {
     getRuntimeDatabase();
     SessionRepository.getInstance().pruneStaleSessions(30);
-  } catch (err: any) {
-    console.error("Runtime database initialization failure:", err.message);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("Runtime database initialization failure:", message);
   }
 
   // Attempt auto-unlock using DB_SECRET_KEY in environment
@@ -208,20 +209,21 @@ async function startServer() {
   });
 
   // Mask internal error details in JSON responses
-  app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (res.headersSent) {
       return next(err);
     }
-    if (typeof err?.message === "string" && err.message.includes("CORS policy violation")) {
+    const errObj = err && typeof err === "object" ? (err as { message?: unknown; type?: unknown; status?: unknown }) : undefined;
+    if (typeof errObj?.message === "string" && errObj.message.includes("CORS policy violation")) {
       return res.status(403).json({ success: false, message: "Origin not allowed." });
     }
-    if (err?.type === "entity.parse.failed" || (err instanceof SyntaxError && "body" in err)) {
+    if (errObj?.type === "entity.parse.failed" || (err instanceof SyntaxError && "body" in err)) {
       return res.status(400).json({ success: false, message: "Malformed JSON request body." });
     }
-    if (err?.type === "entity.too.large") {
+    if (errObj?.type === "entity.too.large") {
       return res.status(413).json({ success: false, message: "Request payload too large." });
     }
-    const status = typeof err?.status === "number" && err.status >= 400 && err.status < 500 ? err.status : 500;
+    const status = typeof errObj?.status === "number" && errObj.status >= 400 && errObj.status < 500 ? errObj.status : 500;
     return res.status(status).json({
       success: false,
       message: status < 500 ? "Invalid request." : "Internal server error.",

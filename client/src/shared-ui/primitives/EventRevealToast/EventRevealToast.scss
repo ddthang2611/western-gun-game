@@ -1,0 +1,65 @@
+@use "../../tokens/variables" as *;
+@use "../../tokens/animations";
+
+.game-table__event-toast {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + var(--topbar-h, 46px) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 940;
+  width: min(360px, 88vw);
+  padding: var(--event-toast-pad, 10px 14px);
+  border-radius: 8px;
+  border: 1.5px solid $western-border-gold;
+  background-color: rgba(28, 20, 14, 0.95);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+  text-align: center;
+  animation: eventToastSlide 0.2s ease-out;
+
+  &--final {
+    border-color: #ef4444;
+    background-color: rgba(58, 16, 16, 0.96);
+    box-shadow: 0 10px 28px rgba(185, 28, 28, 0.45);
+  }
+
+  &-meta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: $western-text-muted;
+  }
+
+  &-final-tag {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: rgba(220, 38, 38, 0.28);
+    border: 1px solid #f87171;
+    color: #fecaca;
+    font-size: 9.5px;
+    font-weight: 800;
+  }
+
+  &-title {
+    margin-top: 2px;
+    font-size: var(--event-toast-title-font, 14.5px);
+    font-weight: 900;
+    color: $western-text-gold;
+  }
+
+  &--final &-title {
+    color: #fecaca;
+  }
+
+  &-desc {
+    margin-top: 4px;
+    font-size: var(--event-toast-desc-font, 11.5px);
+    line-height: 1.35;
+    color: $western-text-main;
+  }
+}

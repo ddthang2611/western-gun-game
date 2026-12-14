@@ -1,0 +1,23 @@
+@use "../../tokens/animations";
+
+.game-table {
+  &__vfx-canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  &__vfx-line {
+    animation: vfxPulse 0.65s ease-out forwards;
+  }
+
+  &__vfx-impact {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: vfxImpact 0.65s ease-out forwards;
+  }
+}

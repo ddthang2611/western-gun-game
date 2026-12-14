@@ -1,0 +1,107 @@
+@use "@shared-ui/tokens/variables" as *;
+
+.m-topbar {
+  height: var(--topbar-h, 42px);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px;
+  background-color: rgba(24, 17, 13, 0.94);
+  border-bottom: 1.5px solid $western-border-wood;
+  box-sizing: border-box;
+  z-index: 25;
+
+  &__left {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  &__logo {
+    flex-shrink: 0;
+  }
+
+  &__room {
+    font-size: 11px;
+    font-weight: 800;
+    color: $western-text-gold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 74px;
+  }
+
+  &__meta {
+    font-size: 11px;
+    color: $western-text-muted;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  &__turn {
+    font-size: 11px;
+    font-weight: 700;
+    color: #facc15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &--mine {
+      color: $western-success;
+    }
+  }
+
+  &__right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  &__options {
+    position: relative;
+  }
+
+  &__opt-btn,
+  &__btn {
+    min-height: 30px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1px solid $western-border-wood;
+    background-color: $western-bg-panel;
+    color: $western-text-main;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &--gold {
+      background-color: $western-text-gold;
+      color: #1a1512;
+      border-color: $western-border-gold;
+    }
+
+    &--danger {
+      background-color: $western-danger-dark;
+      color: #ffffff;
+      border-color: $western-danger;
+    }
+  }
+
+  &__opt-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 80;
+    padding: 8px;
+    border-radius: 8px;
+    background-color: rgba(24, 17, 13, 0.98);
+    border: 1px solid $western-border-gold;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85);
+  }
+}

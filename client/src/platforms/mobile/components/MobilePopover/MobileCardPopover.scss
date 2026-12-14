@@ -1,0 +1,41 @@
+@use "@shared-ui/tokens/variables" as *;
+@use "@shared-ui/tokens/z-index" as z;
+
+.mobile-popover {
+  display: inline-block;
+  position: relative;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+
+  &__panel {
+    position: fixed;
+    left: var(--popover-x, 0px);
+    top: var(--popover-y, 0px);
+    z-index: z.$z-popover;
+    background-color: #221c16;
+    color: $western-text-main;
+    border: 1px solid $western-border-gold;
+    border-radius: 8px;
+    padding: 10px 12px;
+    max-width: min(88vw, 310px);
+    min-width: 170px;
+    font-size: 12px;
+    line-height: 1.45;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.88);
+    pointer-events: none;
+
+    &--above {
+      transform: translate(-50%, -100%);
+    }
+
+    &--below {
+      transform: translate(-50%, 0);
+    }
+  }
+
+  &__title {
+    font-weight: bold;
+    color: $western-text-gold;
+    margin-bottom: 4px;
+  }
+}

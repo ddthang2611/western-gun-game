@@ -1,0 +1,140 @@
+@use "@shared-ui/tokens/variables" as *;
+@use "@shared-ui/tokens/z-index" as z;
+
+.platform-mobile {
+  width: 100%;
+  min-height: var(--app-vh, 100dvh);
+  background-color: $western-bg-table;
+  color: $western-text-main;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+
+  // Mobile layout defaults (phone-standard)
+  --topbar-h: 42px;
+  --m-font-min: 11px;
+  --m-touch-min: 44px;
+  --arena-card-w: 58px;
+  --arena-chain-h: 98px;
+  --arena-max-w: 100%;
+  --arena-pad: 2px 4px;
+  --arena-fan-pad: 2px 4px;
+  --arena-outcome-bottom: 3px;
+  --arena-outcome-pad: 1px 5px;
+  --arena-outcome-font: 10px;
+  --m-hand-card-w: 82px;
+  --card-w: var(--m-hand-card-w);
+  --card-mini-w: 72px;
+  --seat-portrait-w: auto;
+  --seat-portrait-h: 100%;
+  --seat-portrait-aspect: 1 / 1;
+  --seat-portrait-margin: 0 auto;
+  --bullet-small-w: 8px;
+  --bullet-small-h: 19px;
+  --bullet-medium-w: 10px;
+  --bullet-medium-h: 24px;
+  --bullet-vertical-pad: 1px 2px;
+  --bullet-vertical-gap: -3px 0;
+  --btn-font-weight: 700;
+  --btn-small-min-w: 76px;
+  --btn-small-min-h: 40px;
+  --btn-small-font: 12px;
+  --btn-medium-min-w: 112px;
+  --btn-medium-min-h: 44px;
+  --btn-medium-font: 13px;
+  --btn-large-min-w: 140px;
+  --btn-large-min-h: 46px;
+  --btn-large-font: 14px;
+  --modal-portrait-w: 104px;
+  --event-toast-pad: 8px 10px;
+  --event-toast-title-font: 13px;
+  --event-toast-desc-font: 11.5px;
+
+  &[data-density="phone-compact"] {
+    --topbar-h: 40px;
+    --arena-card-w: 52px;
+    --arena-chain-h: 88px;
+    --m-hand-card-w: 80px;
+    --bullet-small-w: 7px;
+    --bullet-small-h: 16px;
+    --bullet-medium-w: 9px;
+    --bullet-medium-h: 20px;
+    --bullet-vertical-gap: -4px 0;
+  }
+
+  &[data-density="tablet-portrait"] {
+    --topbar-h: 48px;
+    --arena-card-w: 82px;
+    --arena-chain-h: 136px;
+    --m-hand-card-w: 92px;
+    --card-mini-w: 80px;
+    --bullet-small-w: 10px;
+    --bullet-small-h: 26px;
+    --bullet-medium-w: 12px;
+    --bullet-medium-h: 32px;
+    --modal-portrait-w: 126px;
+  }
+
+  &__rotate-guard {
+    position: fixed;
+    inset: 0;
+    z-index: z.$z-rotate-guard;
+    background-color: rgba(12, 8, 6, 0.92);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+  }
+
+  &__rotate-card {
+    width: min(360px, 90vw);
+    background-color: rgba(34, 24, 18, 0.98);
+    border: 1.5px solid $western-border-gold;
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.85);
+  }
+
+  &__rotate-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: $western-text-gold;
+  }
+
+  &__rotate-desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: $western-text-main;
+  }
+
+  &__rotate-dismiss {
+    margin-top: 4px;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 8px;
+    border: 1px solid $western-border-gold;
+    background-color: $western-bg-panel;
+    color: $western-text-gold;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-mobile *,
+  .platform-mobile *::before,
+  .platform-mobile *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
