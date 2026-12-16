@@ -11,11 +11,12 @@ import type {
 } from "@core/domain/types";
 import type { SelectedTargetCard } from "../modals/types";
 import {
-  initialMockState,
+  createMockTableState,
   initialMyEquipments,
   initialMyGreenCards,
   initialMyHand,
   initialMyCharacters,
+  type MockPlayerCount,
 } from "@data/mock/mockGameTable";
 import { resolveEquipmentSlotKey } from "@core/domain/equipments";
 import { TARGETED_SINGLE_CARDS } from "../utils/cardRules";
@@ -23,6 +24,7 @@ import type { SkillModeType } from "../utils/tableSelectors";
 
 export interface UseMockTableSimulationParams {
   externalCharacters?: Character[];
+  playerCount?: MockPlayerCount;
   showError: (message: string) => void;
 }
 
@@ -35,10 +37,11 @@ const IDLE_ARENA: ArenaChainState = {
 // Isolate offline /dev-test mock simulation using the same ArenaChain pipeline as live server
 export function useMockTableSimulation({
   externalCharacters,
+  playerCount = 4,
   showError,
 }: UseMockTableSimulationParams) {
   const [state, setState] = useState<TableState>(() => ({
-    ...initialMockState,
+    ...createMockTableState(playerCount),
     arenaChain: IDLE_ARENA,
   }));
   const [myHand, setMyHand] = useState<Card[]>(initialMyHand);

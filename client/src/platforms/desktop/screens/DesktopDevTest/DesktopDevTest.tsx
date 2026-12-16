@@ -3,7 +3,10 @@ import type { Character } from "@core/domain/types";
 import type { DevForcedModalType } from "@core/table/modals/types";
 import { BulletMeter, LanguageSwitcher } from "@shared-ui/primitives";
 import { allMockCharacters } from "@data/mock/mockCharacters";
-import { initialMyCharacters } from "@data/mock/mockGameTable";
+import {
+  initialMyCharacters,
+  type MockPlayerCount,
+} from "@data/mock/mockGameTable";
 import {
   mockGameOver,
   mockGeneralStore,
@@ -41,6 +44,7 @@ export const DesktopDevTest: React.FC<DesktopDevTestProps> = ({
   const [activeTab, setActiveTab] = useState<DevTab>("table");
   const [packFilter, setPackFilter] = useState<PackFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [playerCount, setPlayerCount] = useState<MockPlayerCount>(4);
   const [equippedCharacters, setEquippedCharacters] = useState<Character[]>(
     initialMyCharacters
   );
@@ -75,7 +79,11 @@ export const DesktopDevTest: React.FC<DesktopDevTestProps> = ({
   };
 
   return (
-    <div className="dev-test">
+    <div
+      className={`dev-test ${
+        activeTab === "table" ? "dev-test--table" : ""
+      }`.trim()}
+    >
       <div className="dev-test__toolbar">
         <div className="dev-test__brand-row">
           <span className="dev-test__badge">DEV UI SANDBOX</span>
@@ -115,6 +123,18 @@ export const DesktopDevTest: React.FC<DesktopDevTestProps> = ({
 
           {activeTab === "table" && (
             <>
+              {([4, 6, 8] as const).map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  onClick={() => setPlayerCount(count)}
+                  className={`dev-test__tab-btn ${
+                    playerCount === count ? "dev-test__tab-btn--active" : ""
+                  }`.trim()}
+                >
+                  {count}P
+                </button>
+              ))}
               <button
                 type="button"
                 onClick={() => setForcedModal("char_select")}
@@ -173,8 +193,9 @@ export const DesktopDevTest: React.FC<DesktopDevTestProps> = ({
       {activeTab === "table" && (
         <div className="dev-test__table-wrap">
           <MockDesktopGameTable
-            key={equippedCharacters.map((c) => c.id).join("_")}
+            key={`${equippedCharacters.map((c) => c.id).join("_")}_${playerCount}`}
             externalCharacters={equippedCharacters}
+            playerCount={playerCount}
             candidateCharactersOverride={allMockCharacters}
             forcedModal={forcedModal}
             onCloseForcedModal={() => setForcedModal(null)}
@@ -315,24 +336,26 @@ export const DesktopDevTest: React.FC<DesktopDevTestProps> = ({
                   )}
                 </div>
                 <div className="lobby-screen__player-actions">
-                  <span
-                    className={`lobby-screen__status-tag ${
-                      p.isHost || p.isReady
-                        ? "lobby-screen__status-tag--ready"
-                        : "lobby-screen__status-tag--not-ready"
-                    }`}
-                  >
-                    {p.isHost ? "HOST" : p.isReady ? "READY" : "NOT READY"}
-                  </span>
                   {!p.isHost && (
-                    <button
-                      type="button"
-                      onClick={() => handleMockKick(p)}
-                      aria-label={`Kick ${p.name} from room`}
-                      className="lobby-screen__kick-btn"
-                    >
-                      Kick
-                    </button>
+                    <>
+                      <span
+                        className={`lobby-screen__status-tag ${
+                          p.isReady
+                            ? "lobby-screen__status-tag--ready"
+                            : "lobby-screen__status-tag--not-ready"
+                        }`}
+                      >
+                        {p.isReady ? "READY" : "NOT READY"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleMockKick(p)}
+                        aria-label={`Kick ${p.name} from room`}
+                        className="lobby-screen__kick-btn"
+                      >
+                        Kick
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

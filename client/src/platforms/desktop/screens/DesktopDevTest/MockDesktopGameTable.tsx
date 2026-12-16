@@ -9,12 +9,17 @@ import type { DevForcedModalType } from "@core/table/modals/types";
 import type { TableSessionController } from "@core/table/types/tableSession";
 import { useMockTableSimulation } from "@core/table/hooks/useMockTableSimulation";
 import { useTableUi } from "@core/table/hooks/useTableUi";
-import { initialMockState, mockCandidateCharacters } from "@data/mock/mockGameTable";
+import {
+  initialMockState,
+  mockCandidateCharacters,
+  type MockPlayerCount,
+} from "@data/mock/mockGameTable";
 import { DesktopGameTable } from "../DesktopGameTable/DesktopGameTable";
 
 export interface MockDesktopGameTableProps {
   onBackToLobby?: () => void;
   externalCharacters?: Character[];
+  playerCount?: MockPlayerCount;
   candidateCharactersOverride?: Character[];
   forcedModal?: DevForcedModalType;
   onCloseForcedModal?: () => void;
@@ -26,6 +31,7 @@ export interface MockDesktopGameTableProps {
 export const MockDesktopGameTable: React.FC<MockDesktopGameTableProps> = ({
   onBackToLobby,
   externalCharacters,
+  playerCount = 4,
   candidateCharactersOverride,
   forcedModal = null,
   onCloseForcedModal,
@@ -36,6 +42,7 @@ export const MockDesktopGameTable: React.FC<MockDesktopGameTableProps> = ({
   const ui = useTableUi();
   const mockSession = useMockTableSimulation({
     externalCharacters,
+    playerCount,
     showError: ui.showError,
   });
 

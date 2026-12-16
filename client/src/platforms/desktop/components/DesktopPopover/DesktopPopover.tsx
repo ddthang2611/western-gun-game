@@ -148,6 +148,13 @@ export const DesktopPopover: React.FC<DesktopPopoverProps> = ({
       }
     }
 
+    if (useAbove && containerRef.current?.closest(".game-table__player-console")) {
+      const actionBar = document.querySelector(".game-table__action-bar");
+      if (actionBar) {
+        clampedY = Math.min(clampedY, actionBar.getBoundingClientRect().top - 8);
+      }
+    }
+
     panel.classList.toggle("ui-popover__panel--above", useAbove);
     panel.classList.toggle("ui-popover__panel--below", !useAbove);
     panel.style.setProperty("--popover-x", `${clampedX}px`);

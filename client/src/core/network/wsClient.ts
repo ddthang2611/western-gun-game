@@ -119,6 +119,12 @@ class GameWsClient {
     this.setConnected(false);
   }
 
+  // Force fresh handshake with updated cookie
+  public reconnectSocket(): void {
+    this.disconnectSocket();
+    this.connectSocket();
+  }
+
   public sendMessage(
     type: ClientMessageType | (string & {}),
     payload: Record<string, unknown> = {}

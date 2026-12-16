@@ -1,18 +1,26 @@
-// Desktop landscape breakpoints and fine-pointer hover gate
+@use "sass:selector";
+
+// Single source of truth via data-density on .platform-desktop
+@mixin desktop-density($tier) {
+  @at-root #{selector.replace(&, ".platform-desktop", '.platform-desktop[data-density="#{$tier}"]')} {
+    @content;
+  }
+}
+
 @mixin desktop-compact {
-  @media (max-width: 1400px), (max-height: 790px) {
+  @include desktop-density("compact") {
     @content;
   }
 }
 
 @mixin desktop-standard {
-  @media (min-width: 1401px) and (max-width: 2099px) {
+  @include desktop-density("standard") {
     @content;
   }
 }
 
 @mixin desktop-wide {
-  @media (min-width: 2100px) and (min-height: 1100px) {
+  @include desktop-density("wide") {
     @content;
   }
 }

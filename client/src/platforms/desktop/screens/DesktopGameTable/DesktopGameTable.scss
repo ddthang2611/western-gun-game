@@ -4,8 +4,8 @@
 
 .platform-desktop .game-table {
   width: 100%;
-  height: var(--app-vh, 100dvh);
-  max-height: var(--app-vh, 100dvh);
+  height: 100dvh;
+  max-height: 100dvh;
   overflow: hidden;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);

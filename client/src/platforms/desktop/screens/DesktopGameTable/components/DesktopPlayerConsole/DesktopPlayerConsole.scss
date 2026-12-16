@@ -19,6 +19,8 @@
 .platform-desktop .game-table {
   &__player-console {
     width: 100%;
+    height: var(--console-h);
+    min-height: 0;
     box-sizing: border-box;
     background-color: rgba(24, 17, 13, 0.94);
     backdrop-filter: blur(4px);
@@ -58,6 +60,7 @@
   &__console-equipments {
     width: var(--equip-col-w, clamp(192px, 14.5vw, 220px));
     height: var(--equip-col-h, clamp(182px, 13.5vw, 208px));
+    max-height: 100%;
     flex-shrink: 0;
     display: grid;
     grid-template-columns: 1fr;
@@ -197,6 +200,7 @@
   &__console-green {
     width: var(--green-col-w, clamp(230px, 18vw, 280px));
     height: var(--green-col-h, clamp(164px, 12vw, 186px));
+    max-height: 100%;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -349,7 +353,7 @@
     }
 
     &__equip-slot {
-      padding: 2px 7px;
+      padding: 1px 6px;
       gap: 6px;
       font-size: 11px;
     }
@@ -361,7 +365,7 @@
 
     &__green-slot {
       font-size: 10px;
-      padding: 2px 4px;
+      padding: 1px 6px;
     }
   }
 }

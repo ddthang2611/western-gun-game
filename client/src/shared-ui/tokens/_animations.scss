@@ -13,15 +13,15 @@
 @keyframes settleInArena {
   0% {
     opacity: 0.96;
-    transform: scale(1.38);
+    transform: translateY(-4px) scale(1.10);
   }
   65% {
     opacity: 1;
-    transform: scale(1.38);
+    transform: translateY(-4px) scale(1.10);
   }
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 

@@ -80,8 +80,10 @@
     }
 
     &--host {
-      width: 136px;
-      flex: 0 0 136px;
+      width: auto;
+      min-width: 120px;
+      max-width: clamp(160px, 16dvw, 260px);
+      flex: 0 1 auto;
     }
 
     &--round {

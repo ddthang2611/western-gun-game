@@ -38,6 +38,8 @@
 .platform-desktop .opponent-seat {
   width: var(--seat-w, 286px);
   height: var(--seat-h, 268px);
+  container-type: size;
+  container-name: seat;
   background-color: rgba(36, 26, 20, 0.92);
   border: 1px solid $western-border-wood;
   border-radius: 4px;
@@ -211,7 +213,8 @@
     align-items: stretch;
     justify-content: space-between;
     gap: 4px;
-    height: var(--seat-body-h, 150px);
+    flex: 1 1 0;
+    min-height: 0;
   }
 
   &__character-columns {
@@ -326,7 +329,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(3, var(--seat-equip-row-h, 20px));
     gap: 2.5px;
-    margin-top: auto;
+    margin-top: 0;
+    flex: 0 0 auto;
+    max-height: 68px;
+    overflow-y: auto;
+    scrollbar-width: thin;
 
     .ui-popover {
       display: flex;
@@ -411,5 +418,35 @@
   &__equip-name {
     min-width: 0;
     @include text-truncate;
+  }
+
+  @container seat (max-height: 175px) {
+    --seat-name-size: 11px;
+    --seat-equip-row-h: 17px;
+    --seat-slot-size: 9px;
+
+    &__header {
+      min-height: 19px;
+      padding-bottom: 2px;
+    }
+
+    &__hand-count {
+      top: 3px;
+      height: 18px;
+    }
+
+    &__equip-rows {
+      max-height: 56px;
+      gap: 2px;
+    }
+
+    &__equip-row {
+      padding: 0 3px;
+    }
+
+    &__green-list {
+      grid-auto-rows: minmax(18px, 1fr);
+      gap: 2px;
+    }
   }
 }

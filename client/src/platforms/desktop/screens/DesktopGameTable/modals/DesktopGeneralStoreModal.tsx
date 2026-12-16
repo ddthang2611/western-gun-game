@@ -19,11 +19,12 @@ export interface DesktopGeneralStoreModalProps {
   players: Player[];
   disabled?: boolean;
   onPickCard: (cardId: string) => void;
+  onClosePreview?: () => void;
 }
 
 export const DesktopGeneralStoreModal: React.FC<
   DesktopGeneralStoreModalProps
-> = ({ store, myPlayerId, players, disabled = false, onPickCard }) => {
+> = ({ store, myPlayerId, players, disabled = false, onPickCard, onClosePreview }) => {
   const { t } = useI18n();
   const isMyPick = store.currentPickerId === myPlayerId;
   const canPick = isMyPick && !disabled;
@@ -39,13 +40,20 @@ export const DesktopGeneralStoreModal: React.FC<
     selectionState.key === selectionKey
       ? selectionState.cardId
       : defaultCardId;
-  const originName = store.originPlayerName || t("common.player");
-  const pickerPlayer = players.find((p) => p.id === store.currentPickerId);
+  const resolvePlayerName = (id: string): string => {
+    const found = players.find((p) => p.id === id)?.name;
+    if (found) return found;
+    return id === myPlayerId ? t("common.you") : id;
+  };
+  const originName =
+    store.originPlayerName ||
+    (store.originPlayerId ? resolvePlayerName(store.originPlayerId) : t("common.player"));
   const currentPickerName =
-    store.currentPickerName || pickerPlayer?.name || t("common.unknown");
+    store.currentPickerName ||
+    (store.currentPickerId ? resolvePlayerName(store.currentPickerId) : t("common.unknown"));
   const remainingOrderIds = store.draftOrder.slice(store.currentPickerIndex);
   const remainingOrderNodes = remainingOrderIds.map((id, idx) => {
-    const name = players.find((p) => p.id === id)?.name || id;
+    const name = resolvePlayerName(id);
     return (
       <React.Fragment key={`${id}-${idx}`}>
         {idx > 0 && <span className="general-store__order-arrow">{"->"}</span>}
@@ -81,8 +89,18 @@ export const DesktopGeneralStoreModal: React.FC<
       );
 
   return (
-    <DesktopDialog isOpen={true} size="medium">
-      <DesktopDialog.Header title={headerTitle} subtitle={pickerLabel} />
+    <DesktopDialog isOpen={true} size="medium" onClose={onClosePreview}>
+      <DesktopDialog.Header
+        title={headerTitle}
+        subtitle={pickerLabel}
+        extra={
+          onClosePreview ? (
+            <Button variant="secondary" onClick={onClosePreview}>
+              {t("modals.generalStore.closePreview")}
+            </Button>
+          ) : undefined
+        }
+      />
 
       <DesktopDialog.Body>
         <Panel>

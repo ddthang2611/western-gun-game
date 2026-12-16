@@ -15,7 +15,7 @@ export const DesktopAuth: React.FC<DesktopAuthProps> = ({
   noticeMessage,
   onOpenDevTest,
 }) => {
-  const { t } = useI18n();
+  const { t, tError } = useI18n();
   const {
     name,
     setName,
@@ -42,11 +42,11 @@ export const DesktopAuth: React.FC<DesktopAuthProps> = ({
       <div className="auth-screen__card">
         <div className="auth-screen__header">
           <img
-            src="/assets/images/ui/saloon_crest.png"
-            alt="Western Gun Crest"
+            src="/favicon.svg"
+            alt="Western Gun"
             className="auth-screen__logo-img"
-            width={72}
-            height={72}
+            width={56}
+            height={56}
           />
           <h1 className="auth-screen__title">WESTERN GUN</h1>
           <div className="auth-screen__subtitle">
@@ -66,7 +66,7 @@ export const DesktopAuth: React.FC<DesktopAuthProps> = ({
 
         {noticeMessage && (
           <div role="alert" className="auth-screen__error">
-            {noticeMessage}
+            {tError(noticeMessage)}
           </div>
         )}
 

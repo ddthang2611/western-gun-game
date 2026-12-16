@@ -6,16 +6,30 @@
   background-color: #1a1512;
   color: #f5eedf;
 
-  // Desktop density token defaults (1920x1080 standard baseline)
-  --topbar-h: 46px;
-  --sidebar-w: clamp(232px, 16vw, 286px);
-  --arena-card-w: clamp(106px, 7.6vw, 128px);
-  --arena-chain-h: 196px;
-  --arena-max-w: min(100%, 760px);
-  --hand-card-w: clamp(92px, 6.4vw, 118px);
-  --hand-card-mini-w: clamp(66px, 4.6vw, 80px);
+  // Desktop standard density tokens (1440x900 .. 1920x1080)
+  --topbar-h: clamp(38px, 4.4dvh, 48px);
+  --action-bar-h: clamp(36px, 4.2dvh, 44px);
+  --console-h: clamp(146px, 19.8dvh, 212px);
+  --table-stage-max-w: min(100%, max(1360px, calc(100dvh * 1.62)));
+  --sidebar-w: clamp(216px, 15.8dvw, 286px);
+  --hand-card-w: clamp(76px, min(6.2dvw, 10.6dvh), 124px);
+  --hand-card-mini-w: clamp(58px, min(4.6dvw, 7.6dvh), 82px);
   --console-card-w: var(--hand-card-w);
-  --character-portrait-w: clamp(110px, 7.8vw, 128px);
+  --arena-card-w: clamp(78px, min(6.4dvw, 11dvh), 128px);
+  --arena-chain-h: calc(var(--arena-card-w) * 1.56 * 1.14 + 12px);
+  --arena-max-w: min(100%, 760px);
+  --seat-w: clamp(228px, 18.8dvw, 288px);
+  --seat-h-single: clamp(176px, 26dvh, 268px);
+  --seat-h-double: clamp(142px, 21.2dvh, 228px);
+  --seat-h: var(--seat-h-single);
+  --equip-col-w: clamp(112px, 9.2dvw, 154px);
+  --equip-col-h: calc(var(--console-h) - 10px);
+  --green-col-w: clamp(96px, 7.8dvw, 134px);
+  --green-col-h: calc(var(--console-h) - 10px);
+  --character-portrait-w: clamp(72px, min(6.2dvw, 11.2dvh), 124px);
+  --pile-card-w: clamp(50px, min(3.8dvw, 6.8dvh), 76px);
+  --action-btn-w: clamp(112px, 9.4dvw, 154px);
+  --action-btn-h: clamp(32px, 3.6dvh, 42px);
   --seat-portrait-w: 100%;
   --seat-portrait-h: 100%;
   --seat-portrait-aspect: auto;
@@ -42,13 +56,24 @@
   --modal-pile-card-w: 106px;
 
   &[data-density="compact"] {
-    --topbar-h: 42px;
-    --sidebar-w: 220px;
-    --arena-card-w: 92px;
-    --arena-chain-h: 152px;
-    --hand-card-w: 84px;
-    --hand-card-mini-w: 62px;
-    --character-portrait-w: 96px;
+    --topbar-h: 38px;
+    --action-bar-h: 36px;
+    --console-h: clamp(138px, 19.2dvh, 168px);
+    --table-stage-max-w: 100%;
+    --sidebar-w: clamp(198px, 16.2dvw, 224px);
+    --hand-card-w: clamp(72px, min(5.8dvw, 10.2dvh), 92px);
+    --hand-card-mini-w: clamp(54px, min(4.2dvw, 7.2dvh), 68px);
+    --arena-card-w: clamp(74px, min(6dvw, 10.4dvh), 96px);
+    --arena-chain-h: calc(var(--arena-card-w) * 1.56 * 1.14 + 10px);
+    --seat-w: clamp(212px, 17.6dvw, 246px);
+    --seat-h-single: clamp(164px, 24.5dvh, 206px);
+    --seat-h-double: clamp(132px, 20dvh, 168px);
+    --equip-col-w: clamp(104px, 8.6dvw, 128px);
+    --green-col-w: clamp(88px, 7.2dvw, 112px);
+    --character-portrait-w: clamp(66px, min(5.6dvw, 10.4dvh), 92px);
+    --pile-card-w: clamp(46px, 3.6dvw, 56px);
+    --action-btn-w: clamp(104px, 8.8dvw, 126px);
+    --action-btn-h: 32px;
     --bullet-small-w: 8px;
     --bullet-small-h: 18px;
     --bullet-medium-w: 10px;
@@ -60,14 +85,25 @@
   }
 
   &[data-density="wide"] {
-    --topbar-h: 52px;
-    --sidebar-w: clamp(310px, 17vw, 370px);
-    --arena-card-w: 136px;
-    --arena-chain-h: 224px;
+    --topbar-h: clamp(46px, 4.2dvh, 54px);
+    --action-bar-h: 46px;
+    --console-h: clamp(204px, 19.2dvh, 240px);
+    --table-stage-max-w: min(100%, max(1880px, calc(100dvh * 1.58)));
+    --sidebar-w: clamp(272px, 15.2dvw, 320px);
+    --hand-card-w: clamp(112px, min(5.6dvw, 10.2dvh), 138px);
+    --hand-card-mini-w: clamp(76px, min(4.2dvw, 7.4dvh), 92px);
+    --arena-card-w: clamp(116px, min(5.8dvw, 10.6dvh), 144px);
+    --arena-chain-h: calc(var(--arena-card-w) * 1.56 * 1.14 + 14px);
     --arena-max-w: min(100%, 960px);
-    --hand-card-w: 128px;
-    --hand-card-mini-w: 88px;
-    --character-portrait-w: 140px;
+    --seat-w: clamp(276px, 14.2dvw, 316px);
+    --seat-h-single: clamp(242px, 24dvh, 296px);
+    --seat-h-double: clamp(206px, 20.5dvh, 256px);
+    --equip-col-w: clamp(144px, 7.6dvw, 172px);
+    --green-col-w: clamp(124px, 6.8dvw, 148px);
+    --character-portrait-w: clamp(110px, min(6.4dvw, 11.4dvh), 144px);
+    --pile-card-w: clamp(68px, 3.4dvw, 82px);
+    --action-btn-w: clamp(142px, 7.4dvw, 168px);
+    --action-btn-h: 42px;
     --table-gap: 16px;
     --modal-width-medium: min(960px, calc(100vw - 48px));
     --modal-width-large: min(1180px, calc(100vw - 48px));

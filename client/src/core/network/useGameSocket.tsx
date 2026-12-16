@@ -14,6 +14,7 @@ export interface GameSocketContextValue {
   subscribe: (listener: WsListener) => () => void;
   connectSocket: () => void;
   disconnectSocket: () => void;
+  reconnectSocket: () => void;
 }
 
 const NOOP_FALLBACK: GameSocketContextValue = {
@@ -22,6 +23,7 @@ const NOOP_FALLBACK: GameSocketContextValue = {
   subscribe: () => () => undefined,
   connectSocket: () => undefined,
   disconnectSocket: () => undefined,
+  reconnectSocket: () => undefined,
 };
 
 const GameSocketContext = createContext<GameSocketContextValue | null>(null);
@@ -31,15 +33,10 @@ export const GameSocketProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [isConnected, setIsConnected] = useState<boolean>(() => wsClient.isConnected());
 
+  // Manage status subscription without eager unauthenticated connect
   useEffect(() => {
     const unsubscribeStatus = wsClient.subscribeStatus(setIsConnected);
-    // Defer connect past StrictMode mount cycle
-    const connectTimer = window.setTimeout(() => {
-      wsClient.connectSocket();
-    }, 0);
-
     return () => {
-      window.clearTimeout(connectTimer);
       unsubscribeStatus();
       wsClient.disconnectSocket();
     };
@@ -58,6 +55,7 @@ export const GameSocketProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const connectSocket = useCallback(() => wsClient.connectSocket(), []);
   const disconnectSocket = useCallback(() => wsClient.disconnectSocket(), []);
+  const reconnectSocket = useCallback(() => wsClient.reconnectSocket(), []);
 
   const value = useMemo<GameSocketContextValue>(
     () => ({
@@ -66,8 +64,9 @@ export const GameSocketProvider: React.FC<{ children: React.ReactNode }> = ({
       subscribe,
       connectSocket,
       disconnectSocket,
+      reconnectSocket,
     }),
-    [isConnected, sendMessage, subscribe, connectSocket, disconnectSocket]
+    [isConnected, sendMessage, subscribe, connectSocket, disconnectSocket, reconnectSocket]
   );
 
   return (

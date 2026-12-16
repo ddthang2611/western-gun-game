@@ -2,6 +2,7 @@ export const ERRORS_EN: Record<string, string> = {
   INVALID_MESSAGE_FORMAT: "Invalid message format.",
   RATE_LIMIT_EXCEEDED: "Rate limit exceeded. Slow down.",
   UNAUTHENTICATED_SESSION: "Unauthenticated session.",
+  SESSION_EXPIRED: "Session expired or invalid. Please sign in again.",
   PLAYER_NAME_AND_PIN_REQUIRED: "Player name and PIN are required.",
   PLAYER_NAME_LENGTH: "Player name must be 1-24 characters.",
   PIN_LENGTH: "PIN must be 1-16 characters.",

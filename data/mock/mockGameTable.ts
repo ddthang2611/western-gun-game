@@ -3,6 +3,8 @@ import type {
   Character,
   EquipmentSlot,
   GreenCard,
+  Player,
+  StructuredLogEntry,
   TableState,
 } from "../../client/src/core/domain/types";
 
@@ -16,37 +18,246 @@ function makePortraitSvg(label: string, accent: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-// Neutral placeholder state for /dev-test UI sandbox
-export const initialMockState: TableState = {
-  roomId: "123456",
-  hostInfo: "SandboxHost/127.0.0.1",
-  myPlayerId: "p_me",
-  activePlayerId: "p_me",
-  currentPhase: 2,
-  deckCount: 80,
-  discardCount: 8,
-  topDiscard: {
-    id: "c_discard_1",
-    name: "CAT BALOU",
-    border: "brown",
-    rank: "4",
-    suit: "hearts",
-    desc: "Placeholder discard card.",
-    image: makeCardSvg("CAT BALOU", "#8f5434"),
+export type MockPlayerCount = 4 | 6 | 8;
+
+const MOCK_EQUIP_BARREL: Card = {
+  id: "eq_barrel_mock",
+  name: "BARREL",
+  border: "blue",
+  rank: "Q",
+  suit: "spades",
+  desc: "Check hearts on attack.",
+  image: makeCardSvg("BARREL", "#3b6594"),
+};
+
+const MOCK_EQUIP_MUSTANG: Card = {
+  id: "eq_mustang_mock",
+  name: "MUSTANG",
+  border: "blue",
+  rank: "8",
+  suit: "hearts",
+  desc: "Others view you at +1 distance.",
+  image: makeCardSvg("MUSTANG", "#3b6594"),
+};
+
+const MOCK_EQUIP_SCOPE: Card = {
+  id: "eq_scope_mock",
+  name: "SCOPE",
+  border: "blue",
+  rank: "A",
+  suit: "spades",
+  desc: "You view others at -1 distance.",
+  image: makeCardSvg("SCOPE", "#3b6594"),
+};
+
+const MOCK_EQUIP_WINCHESTER: Card = {
+  id: "eq_winchester_mock",
+  name: "WINCHESTER",
+  border: "blue",
+  rank: "8",
+  suit: "spades",
+  desc: "Range 5 weapon.",
+  range: 5,
+  image: makeCardSvg("WINCHESTER", "#3b6594"),
+};
+
+const MOCK_EQUIP_REMINGTON: Card = {
+  id: "eq_remington_mock",
+  name: "REMINGTON",
+  border: "blue",
+  rank: "K",
+  suit: "clubs",
+  desc: "Range 3 weapon.",
+  range: 3,
+  image: makeCardSvg("REMINGTON", "#3b6594"),
+};
+
+const MOCK_SAMPLE_STRUCTURED_LOGS: StructuredLogEntry[] = [
+  {
+    id: "mock_log_1",
+    eventType: "MATCH_STARTED",
+    params: { is3PlayerVariant: false },
+    fallbackText: "---------- Match Started ----------",
   },
-  roleCounts: {
-    police: 1,
-    outlaw: 2,
-    renegade: 1,
+  {
+    id: "mock_log_2",
+    eventType: "TURN_STARTED",
+    params: { roundNumber: 1, playerName: "Player A" },
+    fallbackText: "--- Round 1: Player A's turn ---",
   },
-  myRole: "outlaw",
-  combatLog: [
-    "Sample Player A -> Sample Player B: BANG!",
-    "Sample Player B: Missed!",
-    "Turn -> Player You",
-  ],
-  inFlightCards: [],
-  players: [
+  {
+    id: "mock_log_3",
+    eventType: "BANG_ATTACK_LAUNCHED",
+    params: {
+      attacker: "Player A",
+      target: "Player B",
+      requiredMissedCount: 1,
+      card: { name: "BANG!", rank: "A", suit: "spades" },
+    },
+    fallbackText: "Player A shot BANG! at Player B.",
+  },
+  {
+    id: "mock_log_4",
+    eventType: "ATTACK_EVADED",
+    params: {
+      target: "Player B",
+      card: { name: "MISSED!", rank: "10", suit: "clubs" },
+    },
+    fallbackText: "Player B canceled BANG!.",
+  },
+  {
+    id: "mock_log_5",
+    eventType: "EQUIPMENT_EQUIPPED",
+    params: {
+      actor: "You",
+      card: { name: "VOLCANIC", rank: "10", suit: "spades" },
+    },
+    fallbackText: "You equipped VOLCANIC.",
+  },
+  {
+    id: "mock_log_6",
+    eventType: "TURN_STARTED",
+    params: { roundNumber: 1, playerName: "You" },
+    fallbackText: "--- Round 1: You's turn ---",
+  },
+];
+
+const EXTRA_MOCK_OPPONENTS: Player[] = [
+  {
+    id: "p_opp_3",
+    name: "Player D",
+    seatIndex: 5,
+    isHost: false,
+    isReady: true,
+    isOnline: true,
+    hp: 4,
+    maxHp: 4,
+    isSheriff: false,
+    handCount: 4,
+    characters: [
+      {
+        id: "mock_p5",
+        name: "Warden Epsilon",
+        baseHp: 4,
+        desc: "Placeholder opponent.",
+        image: makePortraitSvg("EPSILON", "#a16207"),
+      },
+    ],
+    equipments: {
+      weapon: MOCK_EQUIP_REMINGTON,
+      barrel: MOCK_EQUIP_BARREL,
+      horseDef: MOCK_EQUIP_MUSTANG,
+      horseOff: MOCK_EQUIP_SCOPE,
+    },
+    greenCards: [],
+    judgements: [],
+    hasJail: false,
+    hasDynamite: false,
+    distanceFromMe: 2,
+    isInRange: false,
+  },
+  {
+    id: "p_opp_4",
+    name: "Player E",
+    seatIndex: 6,
+    isHost: false,
+    isReady: true,
+    isOnline: true,
+    hp: 3,
+    maxHp: 4,
+    isSheriff: false,
+    handCount: 3,
+    characters: [
+      {
+        id: "mock_p6",
+        name: "Ranger Zeta",
+        baseHp: 4,
+        desc: "Placeholder opponent.",
+        image: makePortraitSvg("ZETA", "#7c2d12"),
+      },
+    ],
+    equipments: {
+      weapon: MOCK_EQUIP_WINCHESTER,
+      barrel: MOCK_EQUIP_BARREL,
+      horseDef: MOCK_EQUIP_MUSTANG,
+      horseOff: MOCK_EQUIP_SCOPE,
+    },
+    greenCards: [],
+    judgements: [],
+    hasJail: false,
+    hasDynamite: false,
+    distanceFromMe: 2,
+    isInRange: false,
+  },
+  {
+    id: "p_opp_5",
+    name: "Player F",
+    seatIndex: 7,
+    isHost: false,
+    isReady: true,
+    isOnline: true,
+    hp: 4,
+    maxHp: 4,
+    isSheriff: false,
+    handCount: 5,
+    characters: [
+      {
+        id: "mock_p7",
+        name: "Bounty Eta",
+        baseHp: 4,
+        desc: "Placeholder opponent.",
+        image: makePortraitSvg("ETA", "#4338ca"),
+      },
+    ],
+    equipments: {
+      weapon: MOCK_EQUIP_REMINGTON,
+      horseDef: MOCK_EQUIP_MUSTANG,
+    },
+    greenCards: [],
+    judgements: [],
+    hasJail: false,
+    hasDynamite: false,
+    distanceFromMe: 1,
+    isInRange: true,
+  },
+  {
+    id: "p_opp_6",
+    name: "Player G",
+    seatIndex: 8,
+    isHost: false,
+    isReady: true,
+    isOnline: true,
+    hp: 3,
+    maxHp: 4,
+    isSheriff: false,
+    handCount: 2,
+    characters: [
+      {
+        id: "mock_p8",
+        name: "Drifter Theta",
+        baseHp: 4,
+        desc: "Placeholder opponent.",
+        image: makePortraitSvg("THETA", "#0f766e"),
+      },
+    ],
+    equipments: {
+      barrel: MOCK_EQUIP_BARREL,
+      horseOff: MOCK_EQUIP_SCOPE,
+    },
+    greenCards: [],
+    judgements: [],
+    hasJail: false,
+    hasDynamite: false,
+    distanceFromMe: 1,
+    isInRange: true,
+  },
+];
+
+// Build neutral mock table state for 4P, 6P, or 8P /dev-test presets
+export function createMockTableState(
+  playerCount: MockPlayerCount = 4
+): TableState {
+  const basePlayers: Player[] = [
     {
       id: "p_sheriff",
       name: "Player A",
@@ -185,8 +396,55 @@ export const initialMockState: TableState = {
       distanceFromMe: 2,
       isInRange: false,
     },
-  ],
-};
+  ];
+
+  const extraCount = playerCount === 8 ? 4 : playerCount === 6 ? 2 : 0;
+  const roleCounts =
+    playerCount === 8
+      ? { police: 3, outlaw: 3, renegade: 2 }
+      : playerCount === 6
+      ? { police: 2, outlaw: 3, renegade: 1 }
+      : { police: 1, outlaw: 2, renegade: 1 };
+
+  return {
+    roomId: "123456",
+    hostInfo: "SandboxHost/127.0.0.1",
+    hostName: "Player A",
+    myPlayerId: "p_me",
+    activePlayerId: "p_me",
+    currentPhase: 2,
+    roundNumber: 1,
+    deckCount: 80,
+    discardCount: 8,
+    topDiscard: {
+      id: "c_discard_1",
+      name: "CAT BALOU",
+      border: "brown",
+      rank: "4",
+      suit: "hearts",
+      desc: "Placeholder discard card.",
+      image: makeCardSvg("CAT BALOU", "#8f5434"),
+    },
+    turnTimer: {
+      remainingMs: 28000,
+      durationMs: 30000,
+      isPaused: false,
+    },
+    roleCounts,
+    myRole: "outlaw",
+    combatLog: [
+      "Sample Player A -> Sample Player B: BANG!",
+      "Sample Player B: Missed!",
+      "Turn -> Player You",
+    ],
+    structuredCombatLog: MOCK_SAMPLE_STRUCTURED_LOGS,
+    inFlightCards: [],
+    players: [...basePlayers, ...EXTRA_MOCK_OPPONENTS.slice(0, extraCount)],
+  };
+}
+
+// Neutral placeholder state for /dev-test UI sandbox
+export const initialMockState: TableState = createMockTableState(4);
 
 export const initialMyHand: Card[] = [
   {

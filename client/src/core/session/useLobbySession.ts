@@ -33,7 +33,7 @@ export function useLobbySession({
   onKicked,
 }: UseLobbySessionParams) {
   const { t, tError } = useI18n();
-  const { isConnected, sendMessage, subscribe, disconnectSocket } = useGameSocket();
+  const { isConnected, sendMessage, subscribe, connectSocket, disconnectSocket } = useGameSocket();
 
   const [myPlayerId, setMyPlayerId] = useState(currentUser?.playerId || "");
   const [errorMessage, setErrorMessage] = useState("");
@@ -64,12 +64,32 @@ export function useLobbySession({
     tErrorRef.current = tError;
   }, [autoJoinInGame, onStartGame, onLogout, onKicked, tError]);
 
+  // Bind socket lifecycle strictly to authenticated user
   useEffect(() => {
     if (!currentUser) {
       disconnectSocket();
-      onLogoutRef.current?.();
+      setLobbyState(null);
+      setErrorMessage("");
+      setIsSessionLocked(false);
+      setConfirmAction(null);
+      setMyPlayerId("");
+      initialPlayerIdRef.current = "";
+      myPlayerIdRef.current = "";
+      prevStatusRef.current = null;
+      hasAutoLaunchedRef.current = false;
+      return;
     }
-  }, [currentUser, disconnectSocket]);
+
+    setMyPlayerId(currentUser.playerId);
+    myPlayerIdRef.current = currentUser.playerId;
+    if (!initialPlayerIdRef.current) {
+      initialPlayerIdRef.current = currentUser.playerId;
+    }
+
+    if (!isSessionLocked) {
+      connectSocket();
+    }
+  }, [currentUser, isSessionLocked, connectSocket, disconnectSocket]);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -395,9 +415,15 @@ export function useLobbySession({
     setConfirmAction(null);
   }, [confirmAction, sendMessage]);
 
+  // Re-open closed socket before requesting lobby sync
   const retrySync = useCallback(() => {
+    if (!currentUser || isSessionLocked) return;
+    setErrorMessage("");
+    if (!isConnected) {
+      connectSocket();
+    }
     sendMessage("SYNC_LOBBY");
-  }, [sendMessage]);
+  }, [currentUser, isSessionLocked, isConnected, connectSocket, sendMessage]);
 
   const me = lobbyState?.players.find((p) => p.id === myPlayerId);
   const isHost = lobbyState?.hostId === myPlayerId;

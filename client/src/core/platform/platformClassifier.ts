@@ -57,7 +57,7 @@ export function classifyPlatform(input: PlatformInput): PlatformSnapshot {
   } else {
     if (width >= 2100 && height >= 1100) {
       density = "wide";
-    } else if (width <= 1366 || height <= 820) {
+    } else if (width <= 1400 || height <= 820) {
       density = "compact";
     } else {
       density = "standard";

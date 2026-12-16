@@ -12,9 +12,9 @@ function makeCardArt(label: string, accent: string): string {
 export const mockPendingReaction: PendingReactionInfo = {
   id: "mock_reaction_bang_01",
   type: "BANG_DEFENSE",
-  sourcePlayerId: "opp_2",
-  sourcePlayerName: "Opponent B",
-  targetPlayerId: "me",
+  sourcePlayerId: "p_opp_1",
+  sourcePlayerName: "Player B",
+  targetPlayerId: "p_me",
   sourceCard: {
     id: "mock_src_bang",
     name: "BANG!",
@@ -34,11 +34,11 @@ export const mockPendingReaction: PendingReactionInfo = {
 };
 
 export const mockGeneralStore: GeneralStoreInfo = {
-  originPlayerId: "opp_2",
-  originPlayerName: "Opponent B",
-  currentPickerId: "me",
-  currentPickerName: "Player You",
-  draftOrder: ["me", "opp_2", "opp_3", "opp_4"],
+  originPlayerId: "p_opp_1",
+  originPlayerName: "Player B",
+  currentPickerId: "p_me",
+  currentPickerName: "You",
+  draftOrder: ["p_me", "p_opp_1", "p_opp_2", "p_sheriff"],
   currentPickerIndex: 0,
   pool: [
     {

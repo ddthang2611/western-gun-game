@@ -30,6 +30,7 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
 }) => {
   const { t, tOutcome } = useI18n();
   const fanRef = useRef<HTMLDivElement | null>(null);
+  const lastLayoutRef = useRef<{ slotW: number; gap: number }>({ slotW: -1, gap: -1 });
   const safeCards = cards || [];
   const cardCount = safeCards.length;
 
@@ -39,47 +40,53 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
     if (!fan) return;
 
     const chainEl = fan.parentElement;
+    const stageEl = chainEl?.closest<HTMLElement>(".game-table__center-stage") ?? null;
+    const observeTarget = stageEl ?? chainEl;
+
     const updateOverlap = () => {
-      const baseCardW = resolveArenaBaseCardWidth(chainEl);
+      const baseCardW = resolveArenaBaseCardWidth(chainEl, stageEl);
       const isCompact = window.innerWidth <= 640 || baseCardW <= 68;
       const slotCardW = computeArenaCardWidth(baseCardW, cardCount, isCompact);
-      fan.style.setProperty("--arena-slot-w", `${slotCardW}px`);
 
-      if (cardCount <= 1) {
-        fan.style.setProperty("--chain-overlap", "0px");
-        return;
+      let nextGap = 0;
+      if (cardCount > 1) {
+        const chainStyle = chainEl ? getComputedStyle(chainEl) : null;
+        const fanStyle = getComputedStyle(fan);
+        const padX =
+          (parseFloat(chainStyle?.paddingLeft || "0") || 0) +
+          (parseFloat(chainStyle?.paddingRight || "0") || 0) +
+          (parseFloat(fanStyle.paddingLeft || "0") || 0) +
+          (parseFloat(fanStyle.paddingRight || "0") || 0);
+        const measureW = stageEl?.clientWidth || chainEl?.clientWidth || 0;
+        const availableW = measureW > 0 ? Math.max(0, measureW - padX) : undefined;
+        const { overlapPx } = computeArenaFanLayout(
+          slotCardW,
+          cardCount,
+          availableW
+        );
+        nextGap = overlapPx > 0 ? -overlapPx : 0;
       }
 
-      const chainStyle = chainEl ? getComputedStyle(chainEl) : null;
-      const fanStyle = getComputedStyle(fan);
-      const padX =
-        (parseFloat(chainStyle?.paddingLeft || "0") || 0) +
-        (parseFloat(chainStyle?.paddingRight || "0") || 0) +
-        (parseFloat(fanStyle.paddingLeft || "0") || 0) +
-        (parseFloat(fanStyle.paddingRight || "0") || 0);
-      const availableW = chainEl
-        ? Math.max(0, chainEl.clientWidth - padX)
-        : undefined;
-      const { overlapPx } = computeArenaFanLayout(
-        slotCardW,
-        cardCount,
-        availableW
-      );
-      fan.style.setProperty(
-        "--chain-overlap",
-        overlapPx > 0 ? `-${overlapPx}px` : "0px"
-      );
+      const prev = lastLayoutRef.current;
+      if (
+        Math.abs(slotCardW - prev.slotW) >= 1 ||
+        Math.abs(nextGap - prev.gap) >= 1
+      ) {
+        lastLayoutRef.current = { slotW: slotCardW, gap: nextGap };
+        fan.style.setProperty("--arena-slot-w", `${slotCardW}px`);
+        fan.style.setProperty("--chain-overlap", `${nextGap}px`);
+      }
     };
 
     updateOverlap();
     window.addEventListener("resize", updateOverlap);
     window.addEventListener("orientationchange", updateOverlap);
     const observer =
-      typeof ResizeObserver !== "undefined" && chainEl
+      typeof ResizeObserver !== "undefined" && observeTarget
         ? new ResizeObserver(updateOverlap)
         : null;
-    if (observer && chainEl) {
-      observer.observe(chainEl);
+    if (observer && observeTarget) {
+      observer.observe(observeTarget);
     }
     return () => {
       observer?.disconnect();

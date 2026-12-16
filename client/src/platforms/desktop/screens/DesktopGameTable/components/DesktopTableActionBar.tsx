@@ -159,16 +159,6 @@ export const DesktopTableActionBar: React.FC<DesktopTableActionBarProps> = ({
       }`}
     >
       <div className="game-table__action-left">
-        {timerSeconds !== null && (
-          <span
-            className={`game-table__turn-timer${timerTone}${
-              turnTimer?.isPaused ? " game-table__turn-timer--paused" : ""
-            }`}
-            aria-label={`Turn timer ${timerSeconds}s`}
-          >
-            {timerSeconds}s
-          </span>
-        )}
         <div
           className="game-table__judgement-tags"
           data-flight-anchor="my-judgements"
@@ -204,6 +194,16 @@ export const DesktopTableActionBar: React.FC<DesktopTableActionBarProps> = ({
         </div>
 
         <div className="game-table__action-buttons">
+          {timerSeconds !== null && (
+            <span
+              className={`game-table__turn-timer${timerTone}${
+                turnTimer?.isPaused ? " game-table__turn-timer--paused" : ""
+              }`}
+              aria-label={`Turn timer ${timerSeconds}s`}
+            >
+              {timerSeconds}s
+            </span>
+          )}
           {onTriggerSkill &&
             activeSkillCharacters.map((character) => {
               const skillCap = myCapabilities?.activeSkills.find(

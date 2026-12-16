@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import type { Character } from "@core/domain/types";
 import type { HpRuleType } from "@core/table/modals/types";
 import { useCharacterSelectModal } from "@core/table/modals/useCharacterSelectModal";
@@ -33,7 +33,8 @@ export const DesktopCharacterSelectModal: React.FC<
   onConfirm,
   onCancel,
 }) => {
-  const { t, tChar } = useI18n();
+  const { t, tChar, bilingualCards } = useI18n();
+  const [inspectedCharId, setInspectedCharId] = useState<string | null>(null);
   const {
     targetCount,
     selectedIds,
@@ -51,12 +52,21 @@ export const DesktopCharacterSelectModal: React.FC<
     onConfirm,
   });
 
+  const activeCandidate =
+    candidates.find((c) => c.id === inspectedCharId) ??
+    selectedChars[selectedChars.length - 1] ??
+    null;
+  const activeLoc = activeCandidate ? tChar(activeCandidate) : null;
+  const hpBonusLabel = isSheriff
+    ? t("modals.charSelect.sheriffBonus")
+    : t("modals.charSelect.baseBonus");
+
   return (
     <DesktopDialog isOpen={true} size="large" onClose={onCancel}>
       <DesktopDialog.Header
         title={t("modals.charSelect.title", {
           selected: selectedIds.length,
-          total: targetCount,
+          target: targetCount,
         })}
         extra={
           <div
@@ -70,72 +80,109 @@ export const DesktopCharacterSelectModal: React.FC<
       />
 
       <DesktopDialog.Body>
-        <Panel>
-          <div className="char-select__grid">
-            {candidates.map((char) => {
-              const charLoc = tChar(char);
-              const isSelected = selectedIds.includes(char.id);
-              return (
-                <DesktopPopover
-                  key={char.id}
-                  content={
-                    <CardTooltipContent
-                      primaryDesc={charLoc.primary.desc}
-                      secondaryDesc={charLoc.secondary?.desc}
-                    />
-                  }
-                  delayMs={200}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => toggleSelect(char)}
-                    className={`char-select__candidate-card ${
-                      isSelected ? "char-select__candidate-card--selected" : ""
-                    }`.trim()}
+        <div className="char-select__layout">
+          <Panel className="char-select__grid-panel">
+            <div className="char-select__grid">
+              {candidates.map((char) => {
+                const charLoc = tChar(char);
+                const isSelected = selectedIds.includes(char.id);
+                return (
+                  <DesktopPopover
+                    key={char.id}
+                    content={
+                      <CardTooltipContent
+                        primaryDesc={charLoc.primary.desc}
+                        secondaryDesc={charLoc.secondary?.desc}
+                      />
+                    }
+                    delayMs={200}
                   >
-                    <CharacterPortrait character={char} size="modal" />
-                  </button>
-                </DesktopPopover>
-              );
-            })}
-          </div>
-        </Panel>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onMouseEnter={() => setInspectedCharId(char.id)}
+                      onFocus={() => setInspectedCharId(char.id)}
+                      onClick={() => {
+                        setInspectedCharId(char.id);
+                        toggleSelect(char);
+                      }}
+                      className={`char-select__candidate-card ${
+                        isSelected ? "char-select__candidate-card--selected" : ""
+                      }`.trim()}
+                    >
+                      <CharacterPortrait character={char} size="modal" />
+                    </button>
+                  </DesktopPopover>
+                );
+              })}
+            </div>
+          </Panel>
 
-        <Panel
-          headerExtra={
-            selectedChars.length > 0 ? (
-              <div className="char-select__preview-hp">
-                <span className="char-select__preview-hp-label">
-                  {t("modals.charSelect.maxHp", {
-                    rule: t(`modals.charSelect.rule.${hpRule}`),
-                  })}
-                </span>
-                <BulletMeter
-                  currentHp={calculatedHp}
-                  maxHp={calculatedHp}
-                  size="small"
-                  orientation="horizontal"
-                  showText={false}
-                />
-              </div>
-            ) : undefined
-          }
-        >
-          <div className="char-select__preview-list">
-            {selectedChars.length === 0 ? (
-              <span className="char-select__preview-empty">
-                {t("modals.charSelect.emptyPreview", { total: targetCount })}
-              </span>
-            ) : (
-              selectedChars.map((c) => (
-                <div key={c.id} className="char-select__preview-card">
-                  <CharacterPortrait character={c} size="modal" />
+          <Panel
+            className="char-select__preview-panel"
+            headerExtra={
+              selectedChars.length > 0 ? (
+                <div className="char-select__preview-hp">
+                  <span className="char-select__preview-hp-label">
+                    {t("modals.charSelect.maxHp", {
+                      bonus: hpBonusLabel,
+                    })}
+                  </span>
+                  <BulletMeter
+                    currentHp={calculatedHp}
+                    maxHp={calculatedHp}
+                    size="small"
+                    orientation="horizontal"
+                    showText={false}
+                  />
                 </div>
-              ))
+              ) : undefined
+            }
+          >
+            {!activeCandidate || !activeLoc ? (
+              <div className="char-select__preview-empty">
+                {t("modals.charSelect.emptyPreview")}
+              </div>
+            ) : (
+              <div className="char-select__preview-detail">
+                <div className="char-select__preview-top">
+                  <div className="char-select__preview-card">
+                    <CharacterPortrait character={activeCandidate} size="modal" />
+                  </div>
+                  <div className="char-select__preview-meta">
+                    <h4 className="char-select__preview-name">
+                      {activeLoc.primary.name}
+                    </h4>
+                    {activeCandidate.isActiveSkill && (
+                      <span className="char-select__preview-skill">
+                        {activeCandidate.skillName ||
+                          t("popover.type.character")}
+                      </span>
+                    )}
+                    <p className="char-select__preview-desc">
+                      {activeLoc.primary.desc}
+                    </p>
+                    {bilingualCards && activeLoc.secondary?.desc && (
+                      <p className="char-select__preview-desc char-select__preview-desc--secondary">
+                        {activeLoc.secondary.desc}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {selectedChars.length > 0 && (
+                  <div className="char-select__selected-strip">
+                    {selectedChars.map((c) => (
+                      <span key={c.id} className="char-select__selected-chip">
+                        {tChar(c).primary.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-          </div>
-        </Panel>
+          </Panel>
+        </div>
       </DesktopDialog.Body>
 
       <DesktopDialog.Footer>
@@ -149,9 +196,9 @@ export const DesktopCharacterSelectModal: React.FC<
           disabled={!isComplete}
           onClick={handleConfirm}
         >
-          {t("modals.charSelect.confirmBtn", {
+          {t("modals.charSelect.lockIn", {
             selected: selectedIds.length,
-            total: targetCount,
+            target: targetCount,
           })}
         </Button>
       </DesktopDialog.Footer>

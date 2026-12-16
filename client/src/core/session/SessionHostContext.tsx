@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import type { Card } from "@core/domain/types";
 import type { AuthUser } from "@core/network/useAuthSession";
+import { useGameSocket } from "@core/network/useGameSocket";
 import type { GameEventMessage } from "@core/table/utils/gameEventChoreography";
 import type {
   TableSessionController,
@@ -61,6 +62,7 @@ export const SessionHostProvider: React.FC<{ children: React.ReactNode }> = ({
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [returnedFromTable, setReturnedFromTable] = useState(false);
 
+  const { reconnectSocket } = useGameSocket();
   const tableUi = useTableUi();
   const handReconcileRef = useRef<(hand: Card[]) => void>(NOOP);
   const newHandCardsRef = useRef<(cardIds: string[]) => void>(NOOP);
@@ -83,11 +85,15 @@ export const SessionHostProvider: React.FC<{ children: React.ReactNode }> = ({
     matchResetRef.current = fn;
   }, []);
 
-  const handleAuthenticated = useCallback((user: AuthUser) => {
-    setAuthNotice(null);
-    setCurrentUser(user);
-    setCurrentScreen((prev) => (prev === "dev-test" ? prev : "lobby"));
-  }, []);
+  const handleAuthenticated = useCallback(
+    (user: AuthUser) => {
+      reconnectSocket();
+      setAuthNotice(null);
+      setCurrentUser(user);
+      setCurrentScreen((prev) => (prev === "dev-test" ? prev : "lobby"));
+    },
+    [reconnectSocket]
+  );
 
   const handleLogout = useCallback(() => {
     setCurrentUser(null);

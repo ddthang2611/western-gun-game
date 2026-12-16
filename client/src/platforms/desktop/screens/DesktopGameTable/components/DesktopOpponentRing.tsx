@@ -170,11 +170,13 @@ export const DesktopOpponentRing: React.FC<DesktopOpponentRingProps> = ({
 
   const hasWings = leftOpps.length > 0 || rightOpps.length > 0;
   const hasTop = topOpps.length > 0;
+  const wingRows = Math.max(leftOpps.length, rightOpps.length, 1);
 
   return (
     <section
       className="game-table__opponents-arena"
       data-opponent-count={opponents.length}
+      data-wing-rows={wingRows}
       data-has-wings={hasWings ? "true" : "false"}
       data-has-top={hasTop ? "true" : "false"}
     >

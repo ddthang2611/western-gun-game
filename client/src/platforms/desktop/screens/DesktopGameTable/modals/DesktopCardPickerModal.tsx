@@ -44,14 +44,14 @@ export const DesktopCardPickerModal: React.FC<DesktopCardPickerModalProps> = ({
   const headerTitle = renderWithPlayerHighlights(
     action === "steal"
       ? t("modals.picker.stealTitle", { name: PLAYER_MARKER })
-      : t("modals.picker.destroyTitle", { name: PLAYER_MARKER }),
+      : t("modals.picker.removeTitle", { name: PLAYER_MARKER }),
     [{ marker: PLAYER_MARKER, node: <ModalPlayerName name={targetPlayer.name} /> }]
   );
 
   const confirmButtonText = selected
     ? action === "steal"
-      ? t("modals.picker.confirmSteal", { label: selected.label })
-      : t("modals.picker.confirmDestroy", { label: selected.label })
+      ? t("modals.picker.confirmSteal")
+      : t("modals.picker.confirmRemove")
     : action === "steal"
     ? t("modals.picker.pickTargetSteal")
     : t("modals.picker.pickTargetDestroy");
@@ -146,10 +146,10 @@ export const DesktopCardPickerModal: React.FC<DesktopCardPickerModalProps> = ({
               className={`card-picker__zone${
                 equippedCards.length === 0 ? " card-picker__zone--empty" : ""
               }`}
-              aria-label={t("modals.picker.zoneEquipment")}
+              aria-label={t("modals.picker.zoneEquip")}
             >
               <div className="card-picker__zone-title">
-                {t("modals.picker.zoneEquipment")}
+                {t("modals.picker.zoneEquip")}
               </div>
               <div className="card-picker__card-list">
                 {equippedCards.map((eq: Card) => {

@@ -62,10 +62,10 @@ export const VFX_COLORS: Record<VfxBeam["type"], string> = {
   draw: "#fbbf24",
 };
 
-// Normalize card asset image URL
+// Preserve absolute, remote, data, and blob URLs
 export function normImg(img?: unknown): string | undefined {
   if (typeof img !== "string" || !img) return undefined;
-  return img.startsWith("/") || img.startsWith("http") ? img : `/${img}`;
+  return /^(?:\/|https?:|data:|blob:)/i.test(img) ? img : `/${img}`;
 }
 
 export function playerHandAnchor(myPlayerId: string, id?: string): string {

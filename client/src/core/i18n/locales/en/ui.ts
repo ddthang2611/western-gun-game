@@ -17,6 +17,7 @@ export const UI_EN: Record<string, string> = {
   "common.loading": "Loading...",
   "common.unknown": "Unknown",
   "common.player": "Player",
+  "common.you": "You",
   "common.range": "Range {range}",
   "common.cardsCount": "{count} cards",
   "common.host": "Host: {name}",
@@ -350,6 +351,11 @@ export const UI_EN: Record<string, string> = {
   "modals.picker.blindCardLabel": "Face-down card number {num}",
   "modals.picker.confirmSteal": "Confirm Steal",
   "modals.picker.confirmRemove": "Confirm Remove",
+  "modals.picker.pickTargetSteal": "Choose a target to steal from",
+  "modals.picker.pickTargetDestroy": "Choose a target to discard from",
+  "modals.picker.actionDesc": "{action} 1 card from {name}.",
+  "modals.picker.stealVerb": "Steal",
+  "modals.picker.destroyVerb": "Discard",
   "modals.picker.randomHandHint": "Pick a face-down hand card or choose a card in play.",
 
   "modals.generalStore.title": "General Store ({name})",
@@ -357,6 +363,7 @@ export const UI_EN: Record<string, string> = {
   "modals.generalStore.yourPick": "Your turn ({order})",
   "modals.generalStore.takeCard": "Take Card",
   "modals.generalStore.waitingBtn": "Waiting...",
+  "modals.generalStore.closePreview": "Close Preview",
 
   "modals.luckyDuke.title": "Lucky Duke ({reason})",
   "modals.luckyDuke.subtitle": "Choose 1 of the 2 checked cards to apply as the Check result.",
@@ -377,6 +384,7 @@ export const UI_EN: Record<string, string> = {
   "modals.charSelect.baseBonus": "Base",
   "modals.charSelect.sheriffBonus": "+1 Sheriff",
   "modals.charSelect.lockIn": "Confirm ({selected}/{target})",
+  "modals.charSelect.emptyPreview": "Select a character to inspect their ability.",
   "modals.charSelect.waiting": "Waiting for other players...",
 
   "modals.prompt.drawTitle": "Draw Phase",

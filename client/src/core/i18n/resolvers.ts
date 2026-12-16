@@ -206,6 +206,9 @@ function matchLegacyError(locale: Locale, msg: string): string {
   if (minPlayersMatch) {
     return interpolate(errorsDict.NOT_ENOUGH_PLAYERS, { min: minPlayersMatch[1] });
   }
+  if (/session expired/i.test(trimmed)) {
+    return errorsDict.SESSION_EXPIRED ?? BUNDLES.en.errors.SESSION_EXPIRED ?? trimmed;
+  }
 
   for (const [code, enText] of Object.entries(BUNDLES.en.errors)) {
     if (enText.replace(/\.$/, "").toLowerCase() === trimmed.replace(/\.$/, "").toLowerCase()) {

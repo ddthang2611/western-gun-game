@@ -3,16 +3,33 @@ export interface ArenaFanLayout {
   stepX: number;
 }
 
-export function resolveArenaBaseCardWidth(chainEl: HTMLElement | null): number {
+// Resolve base arena card width without transform feedback
+export function resolveArenaBaseCardWidth(
+  chainEl: HTMLElement | null,
+  stageEl?: HTMLElement | null
+): number {
   if (chainEl) {
-    const cssVar = parseFloat(getComputedStyle(chainEl).getPropertyValue("--arena-card-w"));
-    if (Number.isFinite(cssVar) && cssVar > 0) {
-      return cssVar;
+    const rawCss = getComputedStyle(chainEl).getPropertyValue("--arena-card-w").trim();
+    if (/^\d+(?:\.\d+)?px$/i.test(rawCss)) {
+      const numericCss = parseFloat(rawCss);
+      if (Number.isFinite(numericCss) && numericCss > 0) {
+        return Math.round(numericCss);
+      }
     }
-    const slotCard = chainEl.querySelector<HTMLElement>(".inflight-chain__card-slot .game-card");
-    const rectW = slotCard?.getBoundingClientRect().width || 0;
-    if (rectW > 0) return rectW;
   }
+
+  const hostStage =
+    stageEl ?? chainEl?.closest<HTMLElement>(".game-table__center-stage") ?? null;
+  if (hostStage && hostStage.clientHeight > 0) {
+    const maxSafeByHeight = Math.floor(
+      ((Math.max(72, hostStage.clientHeight - 12)) / 1.14) * (250 / 389)
+    );
+    if (typeof window !== "undefined" && window.innerWidth <= 540) {
+      return Math.max(46, Math.min(72, maxSafeByHeight));
+    }
+    return Math.round(Math.min(144, Math.max(72, maxSafeByHeight)));
+  }
+
   if (typeof window === "undefined") return 112;
   if (window.innerWidth <= 540) {
     return window.innerHeight <= 690 ? 50 : 56;
@@ -23,7 +40,7 @@ export function resolveArenaBaseCardWidth(chainEl: HTMLElement | null): number {
   if (window.innerWidth >= 2100 && window.innerHeight >= 1100) {
     return 136;
   }
-  return Math.min(128, Math.max(84, Math.round(window.innerWidth * 0.072)));
+  return Math.min(128, Math.max(76, Math.round(window.innerWidth * 0.068)));
 }
 
 // Scale dense arena card width

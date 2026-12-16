@@ -18,9 +18,17 @@ import { DesktopTurnPromptModal } from "./DesktopTurnPromptModal";
 export type DesktopTableModalsProps = UseTableModalActionsParams;
 
 export const DesktopTableModals: React.FC<DesktopTableModalsProps> = (props) => {
-  const { ui } = props;
+  const { ui, onCloseForcedModal } = props;
   const { t } = useI18n();
   const m = useTableModalActions(props);
+  const generalStorePlayers = m.state.players.some(
+    (p) => p.id === m.state.myPlayerId
+  )
+    ? m.state.players
+    : [
+        ...m.state.players,
+        ...(m.vm.myPlayer ? [m.vm.myPlayer] : []),
+      ];
 
   return (
     <>
@@ -55,9 +63,10 @@ export const DesktopTableModals: React.FC<DesktopTableModalsProps> = (props) => 
         <DesktopGeneralStoreModal
           store={m.effectiveGeneralStore}
           myPlayerId={m.state.myPlayerId}
-          players={m.state.players}
+          players={generalStorePlayers}
           disabled={m.vm.isTurnLocked}
           onPickCard={m.handleGeneralStorePick}
+          onClosePreview={m.isMock ? onCloseForcedModal : undefined}
         />
       )}
 

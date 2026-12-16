@@ -2,6 +2,7 @@ export const ERRORS_VI: Record<string, string> = {
   INVALID_MESSAGE_FORMAT: "Định dạng thông điệp không hợp lệ.",
   RATE_LIMIT_EXCEEDED: "Thao tác quá nhanh, vui lòng chậm lại.",
   UNAUTHENTICATED_SESSION: "Phiên đăng nhập chưa được xác thực.",
+  SESSION_EXPIRED: "Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.",
   PLAYER_NAME_AND_PIN_REQUIRED: "Vui lòng nhập tên người chơi và mã PIN.",
   PLAYER_NAME_LENGTH: "Tên người chơi phải từ 1 đến 24 ký tự.",
   PIN_LENGTH: "Mã PIN phải từ 1 đến 16 ký tự.",

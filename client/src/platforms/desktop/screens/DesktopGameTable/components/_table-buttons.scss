@@ -22,7 +22,9 @@
   }
 
   &:disabled {
-    opacity: 0.45;
+    opacity: 0.68;
+    color: #d6cec2;
+    border-color: rgba(212, 163, 75, 0.35);
     cursor: not-allowed;
   }
 

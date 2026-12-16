@@ -15,10 +15,27 @@
     }
   }
 
+  &__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  &__grid-panel {
+    max-height: 54dvh;
+    overflow-y: auto;
+  }
+
+  &__preview-panel {
+    position: sticky;
+    top: 0;
+  }
+
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
     justify-items: center;
     padding: 6px 4px 10px;
 
@@ -26,11 +43,11 @@
       display: flex;
       justify-content: center;
       width: 100%;
-      max-width: 210px;
+      max-width: 184px;
     }
 
     .char-portrait--modal {
-      width: 174px;
+      width: 152px;
     }
   }
 
@@ -76,20 +93,87 @@
     color: $western-text-muted;
   }
 
-  &__preview-list {
+  &__preview-detail {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 12px;
-    flex-wrap: wrap;
-    min-height: 152px;
+  }
+
+  &__preview-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
   }
 
   &__preview-card {
-    width: 126px;
+    width: 146px;
+    flex-shrink: 0;
+  }
+
+  &__preview-meta {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__preview-name {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: $western-text-gold;
+  }
+
+  &__preview-skill {
+    align-self: flex-start;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    background-color: rgba(250, 204, 21, 0.16);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    color: #fde047;
+  }
+
+  &__preview-desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: $western-text-main;
+
+    &--secondary {
+      color: $western-text-muted;
+      border-top: 1px dashed rgba(180, 140, 90, 0.28);
+      padding-top: 6px;
+    }
+  }
+
+  &__selected-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid $western-border-wood;
+  }
+
+  &__selected-chip {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background-color: rgba(212, 163, 75, 0.2);
+    border: 1px solid $western-border-gold;
+    color: $western-text-gold;
   }
 
   &__preview-empty {
-    font-size: 12px;
+    min-height: 152px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 12.5px;
     color: $western-text-muted;
     font-style: italic;
   }
