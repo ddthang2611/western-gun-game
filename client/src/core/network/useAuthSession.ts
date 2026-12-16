@@ -150,11 +150,11 @@ export function useAuthSession({
       const cleanPin = pin.trim();
 
       if (!cleanName) {
-        setErrorMessage(tError("PLAYER_NAME_LENGTH"));
+        setErrorMessage(tError({ code: "PLAYER_NAME_LENGTH" }));
         return;
       }
       if (!cleanPin || cleanPin.length !== 4) {
-        setErrorMessage(tError("PIN_LENGTH"));
+        setErrorMessage(tError({ code: "PIN_LENGTH" }));
         return;
       }
 

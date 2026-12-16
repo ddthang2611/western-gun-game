@@ -15,7 +15,7 @@ export const MobileAuth: React.FC<MobileAuthProps> = ({
   noticeMessage,
   onOpenDevTest,
 }) => {
-  const { t } = useI18n();
+  const { t, tError } = useI18n();
   const {
     name,
     setName,
@@ -42,8 +42,8 @@ export const MobileAuth: React.FC<MobileAuthProps> = ({
       <div className="mobile-auth__card">
         <div className="mobile-auth__header">
           <img
-            src="/assets/images/ui/saloon_crest.png"
-            alt="Western Gun Crest"
+            src="/favicon.svg"
+            alt="Western Gun"
             className="mobile-auth__logo"
             width={64}
             height={64}
@@ -62,7 +62,7 @@ export const MobileAuth: React.FC<MobileAuthProps> = ({
 
         {noticeMessage && (
           <div role="alert" className="mobile-auth__error">
-            {noticeMessage}
+            {tError(noticeMessage)}
           </div>
         )}
 

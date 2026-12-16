@@ -144,7 +144,7 @@
     gap: 8px;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 10px 10px 10px;
+    padding: 6px 10px 4px;
 
     .game-card {
       width: var(--hand-card-w, clamp(102px, 7.2vw, 118px));
@@ -261,11 +261,11 @@
     }
 
     &--delay {
-      border: 1px solid rgba(74, 105, 82, 0.45);
-      background-color: rgba(12, 18, 14, 0.88);
-      color: #6b7280;
+      border: 1px solid rgba(134, 239, 172, 0.45);
+      background-color: rgba(14, 22, 16, 0.9);
+      color: #cbd5e1;
       font-weight: 600;
-      filter: brightness(0.6);
+      filter: brightness(0.86);
       cursor: not-allowed;
     }
 
@@ -295,7 +295,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 8px;
+    padding: 2px 6px;
   }
 
   &__character-columns-player {
@@ -349,7 +349,7 @@
     }
 
     &__hand-fan {
-      padding: 8px 10px 6px;
+      padding: 6px 8px 4px;
     }
 
     &__equip-slot {

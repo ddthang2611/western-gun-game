@@ -317,7 +317,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                         secondaryDesc={cardLoc.secondary?.desc}
                       />
                     }
-                    delayMs={250}
+                    delayMs={150}
                   >
                     <div
                       data-flight-anchor={anchor}
@@ -374,7 +374,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                         secondaryDesc={gLoc.secondary?.desc}
                       />
                     }
-                    delayMs={250}
+                    delayMs={150}
                   >
                     <div
                       className={`opponent-seat__equip-row ${

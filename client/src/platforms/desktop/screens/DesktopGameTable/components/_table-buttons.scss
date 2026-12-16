@@ -22,9 +22,7 @@
   }
 
   &:disabled {
-    opacity: 0.68;
-    color: #d6cec2;
-    border-color: rgba(212, 163, 75, 0.35);
+    opacity: 0.78;
     cursor: not-allowed;
   }
 
@@ -32,6 +30,11 @@
     background-color: #3b2a20;
     color: #e5e7eb;
     font-size: 12px;
+
+    &:disabled {
+      color: #f3ece0;
+      border-color: rgba(212, 163, 75, 0.42);
+    }
 
     @include bp.hover-fine {
       &:hover {
@@ -45,6 +48,11 @@
     color: #1a1512;
     border-color: $western-border-gold;
 
+    &:disabled {
+      color: #2b1d0e;
+      border-color: rgba(212, 163, 75, 0.5);
+    }
+
     @include bp.hover-fine {
       &:hover {
         background-color: color.adjust($western-text-gold, $lightness: 6%);
@@ -56,6 +64,10 @@
     background-color: $western-danger-dark;
     color: #ffffff;
     border-color: $western-danger;
+
+    &:disabled {
+      color: #fee2e2;
+    }
 
     @include bp.hover-fine {
       &:hover {

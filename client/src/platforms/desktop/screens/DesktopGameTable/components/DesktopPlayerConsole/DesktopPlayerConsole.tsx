@@ -23,6 +23,7 @@ export interface DesktopPlayerConsoleProps {
   discardCardIds?: string[];
   concealedCardIds?: string[];
   concealedInPlayCardIds?: string[];
+  unplayableCardIds?: string[];
   selectedGreenCardId?: string | null;
   forcedPlayCardId?: string | null;
   isCurrentTurn?: boolean;
@@ -46,6 +47,7 @@ export const DesktopPlayerConsole: React.FC<DesktopPlayerConsoleProps> = ({
   discardCardIds,
   concealedCardIds,
   concealedInPlayCardIds,
+  unplayableCardIds,
   selectedGreenCardId,
   forcedPlayCardId,
   isCurrentTurn = false,
@@ -79,6 +81,7 @@ export const DesktopPlayerConsole: React.FC<DesktopPlayerConsoleProps> = ({
         selectedCardIds={selectedCardIds}
         discardCardIds={discardCardIds}
         concealedCardIds={concealedCardIds}
+        unplayableCardIds={unplayableCardIds}
         forcedPlayCardId={forcedPlayCardId}
         onSelectCard={(card) => {
           if (!isLocked) onSelectCard(card);

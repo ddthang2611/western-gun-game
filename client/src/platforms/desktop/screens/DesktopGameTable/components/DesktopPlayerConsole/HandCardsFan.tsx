@@ -8,6 +8,7 @@ export interface HandCardsFanProps {
   selectedCardIds?: string[];
   discardCardIds?: string[];
   concealedCardIds?: string[];
+  unplayableCardIds?: string[];
   forcedPlayCardId?: string | null;
   onSelectCard: (card: Card) => void;
 }
@@ -18,10 +19,12 @@ export const HandCardsFan: React.FC<HandCardsFanProps> = ({
   selectedCardIds,
   discardCardIds,
   concealedCardIds,
+  unplayableCardIds,
   forcedPlayCardId,
   onSelectCard,
 }) => {
   const fanRef = useRef<HTMLDivElement | null>(null);
+  const unplayableSet = new Set(unplayableCardIds || []);
   const visibleHand = concealedCardIds?.length
     ? hand.filter((c) => !concealedCardIds.includes(c.id))
     : hand;
@@ -114,6 +117,7 @@ export const HandCardsFan: React.FC<HandCardsFanProps> = ({
                 card={card}
                 isSelected={isSelected}
                 isDiscardCost={isDiscardCost}
+                isPlayable={!unplayableSet.has(card.id)}
                 onClick={() => onSelectCard(card)}
               />
             </div>

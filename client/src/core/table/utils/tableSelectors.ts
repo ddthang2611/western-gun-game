@@ -19,6 +19,8 @@ import {
   countInPlayCards,
   getPhase3HandLimit,
   isBangCardForCapabilities,
+  isManipulationCard,
+  isTargetedSingleCard,
   requiresExtraHandDiscard,
 } from "./cardRules";
 import {
@@ -126,6 +128,19 @@ export interface TableViewModel {
   canConfirmSkill: boolean;
   canConfirmAction: boolean;
   forcedTargetMode: string | null;
+  unplayableHandCardIds: string[];
+}
+
+const REACTION_ONLY_HAND_CARDS = new Set(["MISSED!", "MISSED", "DODGE"]);
+
+function isReactionOnlyHandCard(
+  card: Card,
+  capabilities: PlayerCapabilitySummary | undefined,
+  effectiveSkillCharacters: Character[]
+): boolean {
+  if (card.border === "green") return false;
+  if (!REACTION_ONLY_HAND_CARDS.has(card.name)) return false;
+  return !isBangCardForCapabilities(card, capabilities, effectiveSkillCharacters);
 }
 
 export interface BaseTableContext {
@@ -476,15 +491,90 @@ export function computeTableViewModel({
           ? skillDiscardIds.length === 2 && Boolean(selectedTargetId)
           : false));
 
+  const selectedCardBlocked = Boolean(
+    selectedCard &&
+      (blockedCardErrorKey ||
+        (state.currentPhase !== 3 &&
+          isReactionOnlyHandCard(
+            selectedCard,
+            state.myCapabilities,
+            effectiveSkillCharacters
+          )) ||
+        (!isMock &&
+          state.currentPhase === 2 &&
+          forcedPlayCard &&
+          selectedCard.id !== forcedPlayCard.id))
+  );
+  const selectedCardNeedsTarget = Boolean(
+    selectedCard &&
+      state.currentPhase !== 3 &&
+      selectedCard.border !== "green" &&
+      (isTargetedSingleCard(selectedCard.name, state.cardRulesCatalog) ||
+        isManipulationCard(selectedCard.name, state.cardRulesCatalog) ||
+        isBangSelected)
+  );
+  const selectedGreenNeedsTarget = Boolean(
+    selectedGreenCard &&
+      (isTargetedSingleCard(selectedGreenCard.card.name, state.cardRulesCatalog) ||
+        isManipulationCard(selectedGreenCard.card.name, state.cardRulesCatalog))
+  );
   const canConfirmAction =
     !isTurnLocked &&
     !isArenaLocked &&
     !isSkillMode &&
     Boolean(
       (!isMock && isMyTurn && state.currentPhase === 3 && phase3DiscardIds.length > 0) ||
-        (selectedCard && (!requiresExtraDiscard || discardCostIds.length >= 1)) ||
-        selectedGreenCard
+        ((!isActionLocked || isMock) &&
+          ((selectedCard &&
+            !selectedCardBlocked &&
+            (!requiresExtraDiscard || discardCostIds.length >= 1) &&
+            (!selectedCardNeedsTarget || Boolean(selectedTargetId))) ||
+            (selectedGreenCard &&
+              !selectedGreenCard.isDelay &&
+              (!selectedGreenNeedsTarget || Boolean(selectedTargetId)))))
     );
+
+  const unplayableHandCardIds = activeHand
+    .filter((card) => {
+      if (isTurnLocked || isArenaLocked) return true;
+      if (skillMode === "SID_KETCHUM_HEAL" || skillMode === "DOC_HOLYDAY_BANG") {
+        return false;
+      }
+      if (skillMode === "JOSE_DELGADO_DRAW") {
+        return card.border !== "blue";
+      }
+      if (skillMode === "CHUCK_WENGAM_SACRIFICE") {
+        return true;
+      }
+      if (!isMock && isMyTurn && state.currentPhase === 3) {
+        return false;
+      }
+      if (!isMock && (!isMyTurn || state.currentPhase !== 2)) {
+        return true;
+      }
+      if (requiresExtraDiscard && selectedCard && card.id !== selectedCard.id) {
+        return false;
+      }
+      if (isReactionOnlyHandCard(card, state.myCapabilities, effectiveSkillCharacters)) {
+        return true;
+      }
+      if (
+        getEventCardPlayRestrictionKey(card, {
+          isMyTurn,
+          currentPhase: state.currentPhase,
+          eventCaps,
+          capabilities: state.myCapabilities,
+          effectiveSkillCharacters,
+        }) !== null
+      ) {
+        return true;
+      }
+      if (!isMock && forcedPlayCard && card.id !== forcedPlayCard.id) {
+        return true;
+      }
+      return false;
+    })
+    .map((card) => card.id);
 
   const forcedTargetMode =
     skillMode === "DOC_HOLYDAY_BANG"
@@ -533,5 +623,6 @@ export function computeTableViewModel({
     canConfirmSkill,
     canConfirmAction,
     forcedTargetMode,
+    unplayableHandCardIds,
   };
 }

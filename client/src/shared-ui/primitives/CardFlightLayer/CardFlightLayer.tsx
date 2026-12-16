@@ -13,9 +13,17 @@ interface FlightNodeProps {
   item: FlyingCardItem;
 }
 
+interface AnchorBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 const resolveFlightCardWidth = (item?: FlyingCardItem): number => {
   const chainEl = document.querySelector<HTMLElement>(".inflight-chain");
-  const baseCardW = resolveArenaBaseCardWidth(chainEl);
+  const stageEl = chainEl?.closest<HTMLElement>(".game-table__center-stage") ?? null;
+  const baseCardW = resolveArenaBaseCardWidth(chainEl, stageEl);
   if (item?.arenaQueueTotal !== undefined && item.arenaQueueTotal > 0) {
     const isCompact = window.innerWidth <= 640 || baseCardW <= 68;
     return computeArenaCardWidth(baseCardW, item.arenaQueueTotal, isCompact);
@@ -23,26 +31,18 @@ const resolveFlightCardWidth = (item?: FlyingCardItem): number => {
   return baseCardW;
 };
 
-const resolveArenaTailCenter = (
-  item?: FlyingCardItem
-): { x: number; y: number } | null => {
+const resolveArenaTailCenter = (item?: FlyingCardItem): AnchorBox | null => {
   const chainEl = document.querySelector<HTMLElement>(".inflight-chain");
   if (!chainEl) return null;
   const chainRect = chainEl.getBoundingClientRect();
   if (chainRect.width === 0 && chainRect.height === 0) return null;
 
-  const slots = document.querySelectorAll<HTMLElement>(
+  const stageEl = chainEl.closest<HTMLElement>(".game-table__center-stage") ?? null;
+  const fanEl = chainEl.querySelector<HTMLElement>(".inflight-chain__fan");
+  const slots = chainEl.querySelectorAll<HTMLElement>(
     ".inflight-chain__fan .inflight-chain__card-slot"
   );
   const firstRect = slots[0]?.getBoundingClientRect();
-  const lastSlotRect =
-    slots.length > 0 ? slots[slots.length - 1].getBoundingClientRect() : undefined;
-  const centerY =
-    lastSlotRect && lastSlotRect.height > 0
-      ? lastSlotRect.top + lastSlotRect.height / 2
-      : firstRect && firstRect.height > 0
-      ? firstRect.top + firstRect.height / 2
-      : chainRect.top + chainRect.height / 2;
 
   const total =
     item?.arenaQueueTotal !== undefined && item.arenaQueueTotal > 0
@@ -53,59 +53,42 @@ const resolveArenaTailCenter = (
       ? Math.min(total - 1, Math.max(0, item.arenaQueueIndex))
       : slots.length;
 
-  const baseCardW = resolveArenaBaseCardWidth(chainEl);
+  const baseCardW = resolveArenaBaseCardWidth(chainEl, stageEl);
   const isCompact = window.innerWidth <= 640 || baseCardW <= 68;
   const slotCardW = computeArenaCardWidth(baseCardW, total, isCompact);
-  const availableW = Math.max(0, chainRect.width - 16);
-  const { stepX: formulaStepX } = computeArenaFanLayout(
-    slotCardW,
-    total,
-    availableW
-  );
+  const slotCardH = slotCardW * (389 / 250);
 
-  const prevSlotRect =
-    slots.length >= 2 ? slots[slots.length - 2].getBoundingClientRect() : undefined;
-  const domStepX =
-    lastSlotRect &&
-    prevSlotRect &&
-    lastSlotRect.width > 0 &&
-    prevSlotRect.width > 0
-      ? lastSlotRect.left +
-        lastSlotRect.width / 2 -
-        (prevSlotRect.left + prevSlotRect.width / 2)
-      : 0;
-  const stepX = domStepX > 0 ? domStepX : formulaStepX;
+  const chainStyle = getComputedStyle(chainEl);
+  const fanStyle = fanEl ? getComputedStyle(fanEl) : null;
+  const padX =
+    (parseFloat(chainStyle.paddingLeft || "0") || 0) +
+    (parseFloat(chainStyle.paddingRight || "0") || 0) +
+    (parseFloat(fanStyle?.paddingLeft || "0") || 0) +
+    (parseFloat(fanStyle?.paddingRight || "0") || 0);
+  const fanPadTop = fanStyle ? parseFloat(fanStyle.paddingTop || "0") || 0 : 8;
+  const fanPadBottom = fanStyle ? parseFloat(fanStyle.paddingBottom || "0") || 0 : 4;
+  const measureW = stageEl?.clientWidth || chainRect.width;
+  const availableW = Math.max(0, measureW - padX);
 
-  let rawX: number;
-  if (slots.length > 0 && lastSlotRect && lastSlotRect.width > 0) {
-    if (idx < slots.length) {
-      const targetRect = slots[idx].getBoundingClientRect();
-      if (targetRect.width > 0 && targetRect.height > 0) {
-        return {
-          x: targetRect.left + targetRect.width / 2,
-          y: targetRect.top + targetRect.height / 2,
-        };
-      }
-    }
-    const lastCenterX = lastSlotRect.left + lastSlotRect.width / 2;
-    const offsetSlots = Math.max(1, idx - (slots.length - 1));
-    rawX = lastCenterX + offsetSlots * stepX;
-  } else {
-    const arenaCenterX = chainRect.left + chainRect.width / 2;
-    rawX = arenaCenterX + (idx - (total - 1) / 2) * formulaStepX;
-  }
+  const { stepX } = computeArenaFanLayout(slotCardW, total, availableW);
+  const arenaCenterX = chainRect.left + chainRect.width / 2;
+  const rawX = arenaCenterX + (idx - (total - 1) / 2) * stepX;
+  const centerY =
+    firstRect && firstRect.height > 0
+      ? firstRect.top + firstRect.height / 2
+      : chainRect.top + chainRect.height / 2 + (fanPadTop - fanPadBottom) / 2;
 
   const clampedX = Math.max(
     chainRect.left + slotCardW * 0.48,
     Math.min(rawX, chainRect.right - slotCardW * 0.48)
   );
-  return { x: clampedX, y: centerY };
+  return { x: clampedX, y: centerY, width: slotCardW, height: slotCardH };
 };
 
-const getElementCenter = (
+const getElementBox = (
   selector: string,
   item?: FlyingCardItem
-): { x: number; y: number } | null => {
+): AnchorBox | null => {
   const candidates = selector
     .split(",")
     .map((s) => s.trim())
@@ -124,6 +107,8 @@ const getElementCenter = (
     return {
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
+      width: rect.width,
+      height: rect.height,
     };
   }
   return null;
@@ -136,8 +121,8 @@ const FlightNode: React.FC<FlightNodeProps> = ({ item }) => {
     const el = nodeRef.current;
     if (!el) return;
 
-    const from = getElementCenter(item.fromSelector);
-    const to = getElementCenter(item.toSelector, item);
+    const from = getElementBox(item.fromSelector);
+    const to = getElementBox(item.toSelector, item);
     if (!from || !to) {
       el.style.opacity = "0";
       return;
@@ -146,11 +131,16 @@ const FlightNode: React.FC<FlightNodeProps> = ({ item }) => {
     const dx = to.x + (item.targetOffsetX ?? 0) - from.x;
     const dy = to.y - from.y;
     const duration = item.durationMs ?? 720;
-    const startScale = item.startScale ?? 0.9;
+    const flightWidth = resolveFlightCardWidth(item);
+    const measuredScale =
+      from.width > 0 && from.height > 0 && flightWidth > 0
+        ? Math.min(from.width, from.height * 0.72) / flightWidth
+        : 0.85;
+    const startScale =
+      item.startScale ?? Math.max(0.42, Math.min(1.05, measuredScale));
     const endScale = item.endScale ?? 1;
     const fadeOutAtEnd = item.fadeOutAtEnd ?? false;
 
-    const flightWidth = resolveFlightCardWidth(item);
     el.style.setProperty("--flight-card-w", `${flightWidth}px`);
     el.style.left = `${from.x}px`;
     el.style.top = `${from.y}px`;

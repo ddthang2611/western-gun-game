@@ -359,7 +359,12 @@ export function formatCardAndSkillLog(
       return pub(
         `${actor} activated [${p.skill}]${p.detail ? `: ${p.detail}` : ""}.`,
         ev.type,
-        { actor, skill: p.skill, detail: p.detail ?? "" }
+        {
+          actor,
+          skill: p.skill,
+          detailCode: typeof p.detailCode === "string" ? p.detailCode : undefined,
+          detail: p.detail ?? "",
+        }
       );
     }
     case "CARD_DISCARDED_PHASE_3": {

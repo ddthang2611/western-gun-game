@@ -3,27 +3,38 @@ export interface ArenaFanLayout {
   stepX: number;
 }
 
-// Resolve base arena card width without transform feedback
+// Resolve base arena card width from resolved CSS token and stage bounds
 export function resolveArenaBaseCardWidth(
   chainEl: HTMLElement | null,
   stageEl?: HTMLElement | null
 ): number {
+  const hostStage =
+    stageEl ?? chainEl?.closest<HTMLElement>(".game-table__center-stage") ?? null;
+  const maxSafeByHeight =
+    hostStage && hostStage.clientHeight > 0
+      ? Math.floor(Math.max(72, hostStage.clientHeight - 22) * (250 / 389))
+      : undefined;
+
   if (chainEl) {
     const rawCss = getComputedStyle(chainEl).getPropertyValue("--arena-card-w").trim();
-    if (/^\d+(?:\.\d+)?px$/i.test(rawCss)) {
-      const numericCss = parseFloat(rawCss);
-      if (Number.isFinite(numericCss) && numericCss > 0) {
-        return Math.round(numericCss);
+    let cssPx = /^\d+(?:\.\d+)?px$/i.test(rawCss) ? parseFloat(rawCss) : NaN;
+    if (!Number.isFinite(cssPx) || cssPx <= 0) {
+      const probeEl = chainEl.querySelector<HTMLElement>(".inflight-chain__tail-anchor");
+      if (probeEl) {
+        const resolvedMaxW = parseFloat(getComputedStyle(probeEl).maxWidth);
+        if (Number.isFinite(resolvedMaxW) && resolvedMaxW > 0) {
+          cssPx = resolvedMaxW;
+        }
       }
+    }
+    if (Number.isFinite(cssPx) && cssPx > 0) {
+      const bounded =
+        maxSafeByHeight !== undefined ? Math.min(cssPx, maxSafeByHeight) : cssPx;
+      return Math.round(bounded);
     }
   }
 
-  const hostStage =
-    stageEl ?? chainEl?.closest<HTMLElement>(".game-table__center-stage") ?? null;
-  if (hostStage && hostStage.clientHeight > 0) {
-    const maxSafeByHeight = Math.floor(
-      ((Math.max(72, hostStage.clientHeight - 12)) / 1.14) * (250 / 389)
-    );
+  if (maxSafeByHeight !== undefined) {
     if (typeof window !== "undefined" && window.innerWidth <= 540) {
       return Math.max(46, Math.min(72, maxSafeByHeight));
     }

@@ -22,7 +22,7 @@ export interface DesktopPopoverProps {
 export const DesktopPopover: React.FC<DesktopPopoverProps> = ({
   content,
   title,
-  delayMs = 300,
+  delayMs = 150,
   children,
   position = "auto",
   className = "",

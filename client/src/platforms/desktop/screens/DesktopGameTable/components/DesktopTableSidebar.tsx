@@ -99,7 +99,7 @@ export const DesktopTableSidebar: React.FC<DesktopTableSidebarProps> = ({
                     secondaryDesc={topCardLoc.secondary?.desc}
                   />
                 }
-                delayMs={200}
+                delayMs={150}
               >
                 <div
                   className="game-table__pile-card game-table__pile-card--discard"

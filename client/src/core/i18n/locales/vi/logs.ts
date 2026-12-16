@@ -83,5 +83,8 @@ export const LOGS_VI: Record<string, string> = {
   RUSSIAN_ROULETTE_SURVIVED: "{actor} vượt qua Cò quay Nga.",
   RUSSIAN_ROULETTE_HIT: "Cò quay Nga bắn trúng {actor}, mất 2 máu.",
   ACTIVE_SKILL_USED: "{actor} kích hoạt [{skill}]{detail}.",
+  SKILL_DETAIL_CALAMITY_MISSED_AS_BANG: "đánh lá MISSED! thay BANG!",
+  SKILL_DETAIL_WILLY_UNLIMITED_BANG: "không giới hạn BANG! mỗi lượt",
+  SKILL_DETAIL_ELENA_HAND_AS_MISSED: "dùng bài trên tay làm MISSED!",
   CARD_DISCARDED_PHASE_3: "{actor} bỏ bài {card}.",
 };

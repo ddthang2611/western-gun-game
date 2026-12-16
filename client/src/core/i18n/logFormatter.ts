@@ -257,7 +257,17 @@ function formatStructuredLogInternal(
       });
     }
     case "ACTIVE_SKILL_USED": {
-      const detail = str("detail") ? `: ${str("detail")}` : "";
+      const LEGACY_SKILL_DETAIL_CODES: Record<string, string> = {
+        "played MISSED! as BANG!": "CALAMITY_MISSED_AS_BANG",
+        "unlimited BANG! per turn": "WILLY_UNLIMITED_BANG",
+        "used hand card as MISSED!": "ELENA_HAND_AS_MISSED",
+      };
+      const rawDetail = str("detail");
+      const detailCode = str("detailCode") || LEGACY_SKILL_DETAIL_CODES[rawDetail] || "";
+      const localizedDetail = detailCode
+        ? resolveLogTemplate(locale, `SKILL_DETAIL_${detailCode}`, {}) || rawDetail
+        : rawDetail;
+      const detail = localizedDetail ? `: ${localizedDetail}` : "";
       return resolveLogTemplate(locale, "ACTIVE_SKILL_USED", {
         actor: str("actor"),
         skill: str("skill"),

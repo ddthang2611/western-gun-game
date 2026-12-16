@@ -16,7 +16,7 @@
 
   &--empty {
     min-height: var(--arena-chain-h, 196px);
-    border: 1px dashed rgba(212, 163, 75, 0.28);
+    border: 1px dashed rgba(212, 163, 75, 0.38);
     border-radius: 10px;
     background: rgba(16, 11, 8, 0.24);
     pointer-events: none;
@@ -32,7 +32,7 @@
     font-weight: 700;
     letter-spacing: 2px;
     text-transform: uppercase;
-    color: rgba(212, 163, 75, 0.4);
+    color: rgba(229, 190, 112, 0.72);
   }
 
   &__fan {
@@ -43,8 +43,11 @@
   }
 
   &__tail-anchor {
+    position: absolute;
     width: 0;
-    height: 1px;
+    max-width: var(--arena-card-w, 112px);
+    height: 0;
+    overflow: hidden;
     flex-shrink: 0;
     pointer-events: none;
   }
@@ -56,7 +59,7 @@
     align-items: center;
     gap: 4px;
     z-index: 10;
-    animation: settleInArena 1.9s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: settleInArena 0.22s ease-out;
     transition: transform 0.2s ease, margin 0.2s ease;
 
     &:last-of-type {

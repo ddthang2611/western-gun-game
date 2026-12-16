@@ -95,7 +95,7 @@ export const DesktopCharacterSelectModal: React.FC<
                         secondaryDesc={charLoc.secondary?.desc}
                       />
                     }
-                    delayMs={200}
+                    delayMs={150}
                   >
                     <button
                       type="button"

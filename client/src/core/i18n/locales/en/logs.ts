@@ -83,5 +83,8 @@ export const LOGS_EN: Record<string, string> = {
   RUSSIAN_ROULETTE_SURVIVED: "{actor} survived Russian Roulette.",
   RUSSIAN_ROULETTE_HIT: "Russian Roulette hit {actor} for 2 damage.",
   ACTIVE_SKILL_USED: "{actor} activated [{skill}]{detail}.",
+  SKILL_DETAIL_CALAMITY_MISSED_AS_BANG: "played MISSED! as BANG!",
+  SKILL_DETAIL_WILLY_UNLIMITED_BANG: "unlimited BANG! per turn",
+  SKILL_DETAIL_ELENA_HAND_AS_MISSED: "used hand card as MISSED!",
   CARD_DISCARDED_PHASE_3: "{actor} discarded {card}.",
 };

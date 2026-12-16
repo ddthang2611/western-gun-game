@@ -122,6 +122,9 @@ export const DesktopGameTable: React.FC<GameTableViewProps> = (props) => {
             centerNode={
               <InFlightChain
                 cards={vm.displayInFlightCards}
+                expectedCount={
+                  state.arenaChain?.entries.length || vm.displayInFlightCards.length
+                }
                 isExiting={animations.isArenaExiting}
               />
             }
@@ -191,6 +194,7 @@ export const DesktopGameTable: React.FC<GameTableViewProps> = (props) => {
         discardCardIds={selection.discardCostIds}
         concealedCardIds={animations.concealedHandCardIds}
         concealedInPlayCardIds={animations.concealedInPlayCardIds}
+        unplayableCardIds={vm.unplayableHandCardIds}
         selectedGreenCardId={selection.selectedGreenCardId}
         forcedPlayCardId={vm.forcedPlayCard?.id ?? null}
         isCurrentTurn={vm.isMyTurn && state.matchPhase !== "CHARACTER_SELECT"}

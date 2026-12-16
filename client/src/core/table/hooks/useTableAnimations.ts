@@ -346,10 +346,6 @@ export function useTableAnimations(
       newlyAdded.forEach((entry, idx) => {
         const launchDelay = idx * ARENA_BATCH_STAGGER_MS;
         const fromAnchor = resolveOriginAnchor(entry, myId);
-        const isSmallOrigin =
-          entry.originZone === "EQUIPMENT" ||
-          entry.originZone === "GREEN" ||
-          entry.originZone === "JUDGEMENT";
         const arenaQueueIndex = nextEntries.findIndex((e) => e.id === entry.id);
         const arenaQueueTotal = nextEntries.length;
 
@@ -359,8 +355,7 @@ export function useTableAnimations(
             cardImage: normImg(entry.card.image),
             label: entry.card.name,
             durationMs: ARENA_FLIGHT_MS,
-            startScale: isSmallOrigin ? 0.72 : 1.05,
-            endScale: 1.38,
+            endScale: 1,
             fadeOutAtEnd: false,
             arenaQueueIndex: arenaQueueIndex >= 0 ? arenaQueueIndex : idx,
             arenaQueueTotal,

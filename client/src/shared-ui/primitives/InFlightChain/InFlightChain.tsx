@@ -11,6 +11,7 @@ import "./InFlightChain.scss";
 
 export interface InFlightChainProps {
   cards: InFlightCard[];
+  expectedCount?: number;
   isExiting?: boolean;
 }
 
@@ -26,6 +27,7 @@ const OUTCOME_TONE: Record<ArenaOutcomeTag, "good" | "bad"> = {
 
 export const InFlightChain: React.FC<InFlightChainProps> = ({
   cards,
+  expectedCount,
   isExiting = false,
 }) => {
   const { t, tOutcome } = useI18n();
@@ -33,6 +35,7 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
   const lastLayoutRef = useRef<{ slotW: number; gap: number }>({ slotW: -1, gap: -1 });
   const safeCards = cards || [];
   const cardCount = safeCards.length;
+  const layoutCount = Math.max(cardCount, expectedCount ?? 0);
 
   // Dynamically shrink and overlap fan slots
   useLayoutEffect(() => {
@@ -46,7 +49,7 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
     const updateOverlap = () => {
       const baseCardW = resolveArenaBaseCardWidth(chainEl, stageEl);
       const isCompact = window.innerWidth <= 640 || baseCardW <= 68;
-      const slotCardW = computeArenaCardWidth(baseCardW, cardCount, isCompact);
+      const slotCardW = computeArenaCardWidth(baseCardW, layoutCount, isCompact);
 
       let nextGap = 0;
       if (cardCount > 1) {
@@ -93,7 +96,7 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
       window.removeEventListener("resize", updateOverlap);
       window.removeEventListener("orientationchange", updateOverlap);
     };
-  }, [cardCount]);
+  }, [cardCount, layoutCount]);
 
   if (cardCount === 0) {
     return (
@@ -104,6 +107,11 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
         <span className="inflight-chain__placeholder">
           {t("arena.defaultTitle")}
         </span>
+        <span
+          className="inflight-chain__tail-anchor"
+          data-flight-anchor="card-arena-tail"
+          aria-hidden="true"
+        />
       </div>
     );
   }

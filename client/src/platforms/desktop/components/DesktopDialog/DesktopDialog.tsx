@@ -99,6 +99,8 @@ export const DesktopDialog: DesktopDialogComponent = ({
       <dialog
         ref={dialogRef}
         className="ui-modal"
+        role="dialog"
+        aria-modal="true"
         aria-labelledby={titleId}
         onCancel={(e) => {
           e.preventDefault();
