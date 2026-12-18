@@ -55,12 +55,12 @@ export const MobileApp: React.FC = () => {
 
   return (
     <CardPopoverProvider
-      renderPopover={({ card, touchMode, tooltipNode, children }) => {
+      renderPopover={({ card, tooltipNode, children }) => {
         const loc = tCard(card);
         return (
           <MobileCardPopover
             title={loc.primary.name || card.name}
-            touchMode={touchMode}
+            touchMode="hold"
             content={tooltipNode}
           >
             {children}

@@ -4,6 +4,7 @@
 
 .m-table {
   width: 100%;
+  max-width: 100vw;
   height: var(--app-vh, 100dvh);
   max-height: var(--app-vh, 100dvh);
   overflow: hidden;
@@ -22,12 +23,29 @@
   );
   color: $western-text-main;
   display: grid;
-  grid-template-rows: var(--topbar-h, 42px) minmax(0, 1fr) auto auto auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--topbar-h, 42px) minmax(0, 1fr) auto auto auto;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
   user-select: none;
   box-sizing: border-box;
   position: relative;
+
+  > header,
+  > section,
+  > footer {
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  &--spotlight {
+    .m-arena,
+    .m-actionbar,
+    .m-dock {
+      filter: brightness(0.45);
+      transition: filter 0.2s ease;
+    }
+  }
 
   &__banner {
     position: fixed;

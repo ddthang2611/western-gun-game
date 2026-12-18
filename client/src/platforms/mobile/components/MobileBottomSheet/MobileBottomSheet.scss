@@ -31,6 +31,40 @@
   justify-content: flex-end;
   overflow: hidden;
 
+  &--center {
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+    box-sizing: border-box;
+
+    .mobile-sheet__panel {
+      width: min(360px, calc(100vw - 24px));
+      max-height: min(84dvh, 660px);
+      border: 1.5px solid $western-border-gold;
+      border-radius: 14px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.88);
+    }
+
+    .mobile-sheet__footer {
+      padding-bottom: 12px;
+    }
+  }
+
+  &--peek {
+    inset: auto 0 0 0;
+    height: auto;
+    max-height: 46dvh;
+    pointer-events: none;
+
+    .mobile-sheet__panel {
+      width: min(100%, 520px);
+      max-height: 46dvh;
+      pointer-events: auto;
+      border-radius: 12px 12px 0 0;
+      box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.7);
+    }
+  }
+
   &::backdrop {
     background-color: rgba(0, 0, 0, 0.74);
     overscroll-behavior: contain;

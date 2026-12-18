@@ -94,7 +94,7 @@ export const MobileCreateRoomCard: React.FC<MobileCreateRoomCardProps> = ({
             >
               {TABLE_SIZE_OPTIONS.map((count) => (
                 <option key={count} value={count}>
-                  {t(`lobby.sizeOption${count}`)}
+                  {t("mobile.lobby.playersOption", { count })}
                 </option>
               ))}
             </select>
@@ -113,12 +113,13 @@ export const MobileCreateRoomCard: React.FC<MobileCreateRoomCardProps> = ({
           </div>
         </div>
 
+        <p className="mobile-lobby__note mobile-lobby__role-split">
+          {t(`mobile.lobby.roleSplit${createTargetPlayers}`)}
+        </p>
+
         <div className="mobile-lobby__field">
           <div className="mobile-lobby__label-row">
             <span className="mobile-lobby__label">{t("lobby.expansions")}</span>
-            <span className="mobile-lobby__note">
-              {t("lobby.expansionHostControl")}
-            </span>
           </div>
           <MobileExpansionsGrid
             catalog={createCatalog}

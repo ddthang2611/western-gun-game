@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { getAllEquipments } from "@core/domain/equipments";
 import { useI18n } from "@core/i18n";
 import { usePlatform } from "@core/platform/PlatformContext";
 import { useTableController } from "@core/table/hooks/useTableController";
@@ -7,21 +6,21 @@ import type { GameTableViewProps } from "@core/table/types/tableSession";
 import {
   CardFlightLayer,
   EventRevealToast,
+  InFlightChain,
   TargetingArrow,
   VfxLayer,
 } from "@shared-ui/primitives";
 import { MobileActionBar } from "./components/MobileActionBar";
 import { MobileArenaStrip } from "./components/MobileArenaStrip";
-import {
-  MobileHandDock,
-  type MobileDockTab,
-} from "./components/MobileHandDock";
+import { MobileHandDock } from "./components/MobileHandDock";
 import { MobileOpponentGrid } from "./components/MobileOpponentGrid";
-import { MobileSelfHud } from "./components/MobileSelfHud";
 import { MobileTopBar } from "./components/MobileTopBar";
 import { MobilePlayerInspectorSheet } from "./sheets/MobilePlayerInspectorSheet";
 import { MobileTableModals } from "./sheets/MobileTableModals";
+import { MobileCountdown } from "../../components/MobileCountdown/MobileCountdown";
 import "./MobileGameTable.scss";
+
+const SPOTLIGHT_AOE_CARDS = new Set(["GATLING", "INDIANS!", "HOWITZER"]);
 
 export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
   const { session, ui, onBackToLobby, forcedModal = null, onCloseForcedModal } =
@@ -47,10 +46,10 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
   } = controller;
   const { state, isMock, topDiscardFallback } = session;
 
-  const [dockTab, setDockTab] = useState<MobileDockTab>("hand");
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(
     null
   );
+  const [pileModal, setPileModal] = useState<"deck" | "discard" | null>(null);
 
   const inspectedPlayer = useMemo(
     () => state.players.find((p) => p.id === inspectedPlayerId) || null,
@@ -63,11 +62,60 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
   const nearDeathPlayerIds = (state.pendingReactions || [])
     .filter((r) => r.type === "NEAR_DEATH_RESCUE" && r.targetPlayerId)
     .map((r) => r.targetPlayerId as string);
-  const boardCount =
-    getAllEquipments(vm.activeEquipments).length + vm.activeGreenCards.length;
+
+  const spotlightState = useMemo(() => {
+    const cards = vm.displayInFlightCards;
+    if (cards.length === 0) {
+      return { active: false, playerIds: new Set<string>() };
+    }
+    const entries = state.arenaChain?.entries || [];
+    const hasCheck =
+      cards.some(
+        (c) =>
+          c.meta?.kind === "CHECK_SOURCE" || c.meta?.kind === "CHECK_RESULT"
+      ) ||
+      entries.some(
+        (e) => e.kind === "CHECK_SOURCE" || e.kind === "CHECK_RESULT"
+      );
+    const hasAoe = cards.some((c) => SPOTLIGHT_AOE_CARDS.has(c.card.name));
+    if (!hasCheck && !hasAoe) {
+      return { active: false, playerIds: new Set<string>() };
+    }
+    const ids = new Set<string>();
+    entries.forEach((e) => {
+      if (e.actorPlayerId) ids.add(e.actorPlayerId);
+      if (e.targetPlayerId) ids.add(e.targetPlayerId);
+    });
+    cards.forEach((c) => {
+      if (c.meta?.actor) {
+        const match = state.players.find((p) => p.name === c.meta?.actor);
+        if (match) ids.add(match.id);
+      }
+      if (c.meta?.target) {
+        const match = state.players.find((p) => p.name === c.meta?.target);
+        if (match) ids.add(match.id);
+      }
+    });
+    return { active: true, playerIds: ids };
+  }, [state.arenaChain?.entries, state.players, vm.displayInFlightCards]);
+
+  const topDiscard = state.topDiscard || topDiscardFallback;
+  const isEliminated = Boolean(vm.myPlayer?.isDead) && !vm.myIsGhost;
+  // Bar timer only when the countdown belongs to this player
+  const isMyCountdown =
+    isMock || Boolean(state.myPendingReaction) || (vm.isMyTurn && !isEliminated);
+  // Otherwise the countdown sits on the seat that must act
+  const timerPlayerId = isMyCountdown
+    ? null
+    : state.pendingReactions?.find((r) => r.targetPlayerId)?.targetPlayerId ??
+      state.activePlayerId ??
+      null;
 
   return (
-    <div className="m-table" data-density={density}>
+    <div
+      className={`m-table${spotlightState.active ? " m-table--spotlight" : ""}`}
+      data-density={density}
+    >
       <CardFlightLayer flights={animations.flyingCards} />
       <VfxLayer beams={animations.vfxBeams} />
       <TargetingArrow
@@ -127,46 +175,59 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
         canTarget={!vm.isActionLocked}
         disabled={vm.isTurnLocked || vm.isArenaLocked}
         concealedInPlayCardIds={animations.concealedInPlayCardIds}
+        spotlightActive={spotlightState.active}
+        spotlightPlayerIds={spotlightState.playerIds}
+        timerPlayerId={timerPlayerId}
+        timerNode={
+          <MobileCountdown
+            turnTimer={state.turnTimer}
+            stateSeq={state.stateSeq}
+            isPaused={vm.isTurnLocked}
+            size="seat"
+          />
+        }
+        hideDistance={isEliminated}
         onSelectTarget={actions.handleSelectTarget}
+        onOutOfRangeTap={(opp) =>
+          ui.showError(
+            t(
+              "table.errors.outOfRange",
+              { target: opp.name },
+              `${opp.name} is out of range.`
+            )
+          )
+        }
         onInspectPlayer={(player) => setInspectedPlayerId(player.id)}
+        centerNode={
+          <InFlightChain
+            cards={vm.displayInFlightCards}
+            isExiting={animations.isArenaExiting}
+            mobileSplitCheck={true}
+          />
+        }
       />
 
       <MobileArenaStrip
-        cards={vm.displayInFlightCards}
-        isExiting={animations.isArenaExiting}
         deckCount={state.deckCount}
         discardCount={state.discardCount}
-        topDiscard={state.topDiscard || topDiscardFallback}
+        topDiscard={topDiscard}
         myRole={state.myRole}
         roleCounts={state.roleCounts}
         logCount={state.combatLog.length}
         activeEvent={state.activeEvent}
         direction={state.direction}
         onOpenCombatLog={() => ui.setIsCombatLogModalOpen(true)}
-      />
-
-      <MobileSelfHud
-        characters={vm.activeCharacters}
-        myHp={vm.activeHp}
-        myMaxHp={vm.activeMaxHp}
-        myJudgements={vm.activeJudgements}
-        myCapabilities={state.myCapabilities}
-        isCurrentTurn={vm.isMyTurn && state.matchPhase !== "CHARACTER_SELECT"}
-        isNearDeath={isNearDeath}
-        isGhost={vm.myIsGhost}
-        isLocked={vm.isTurnLocked}
-        isArenaLocked={vm.isArenaLocked}
-        skillsSuppressed={vm.eventCaps.suppressesSkills}
-        hasBlockingPrompt={vm.hasBlockingPrompt}
-        isSkillMode={vm.isSkillMode}
-        currentPhase={state.currentPhase}
-        isMock={isMock}
-        boardCount={boardCount}
-        onTriggerSkill={selection.handleTriggerSkill}
-        onOpenBoard={() => setDockTab("board")}
+        onOpenDeckModal={() => setPileModal("deck")}
+        onOpenDiscardModal={() => setPileModal("discard")}
       />
 
       <MobileActionBar
+        characters={vm.effectiveSkillCharacters}
+        myCapabilities={state.myCapabilities}
+        myHp={vm.activeHp}
+        myMaxHp={vm.activeMaxHp}
+        skillsSuppressed={vm.eventCaps.suppressesSkills}
+        hasBlockingPrompt={vm.hasBlockingPrompt}
         selectedCard={vm.selectedCard}
         selectedGreenCard={vm.selectedGreenCard}
         selectedTargetId={selection.selectedTargetId}
@@ -184,20 +245,23 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
         canRicochetEquip={vm.canRicochetEquip}
         turnTimer={state.turnTimer}
         stateSeq={state.stateSeq}
+        showTimer={isMyCountdown}
         onPlayCard={actions.handlePlayCard}
         onRicochetEquip={actions.handleOpenRicochetEquip}
+        onTriggerSkill={selection.handleTriggerSkill}
         onConfirmSkill={actions.handleConfirmSkill}
         onCancel={selection.handleCancelSelection}
         onEndTurn={actions.handleEndTurn}
       />
 
       <MobileHandDock
-        activeTab={dockTab}
-        onChangeTab={setDockTab}
-        showSimultaneousBoard={density === "tablet-portrait"}
         hand={vm.activeHand}
         equipments={vm.activeEquipments}
         greenCards={vm.activeGreenCards}
+        characters={vm.activeCharacters}
+        myHp={vm.activeHp}
+        myMaxHp={vm.activeMaxHp}
+        myJudgements={vm.activeJudgements}
         selectedCardId={selection.selectedHandCardId}
         selectedCardIds={
           !isMock && state.currentPhase === 3 && !vm.isSkillMode
@@ -205,10 +269,15 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
             : selection.skillDiscardIds
         }
         discardCardIds={selection.discardCostIds}
+        unplayableCardIds={vm.unplayableHandCardIds}
         concealedCardIds={animations.concealedHandCardIds}
         concealedInPlayCardIds={animations.concealedInPlayCardIds}
         selectedGreenCardId={selection.selectedGreenCardId}
         forcedPlayCardId={vm.forcedPlayCard?.id ?? null}
+        isCurrentTurn={vm.isMyTurn && state.matchPhase !== "CHARACTER_SELECT"}
+        isNearDeath={isNearDeath}
+        isGhost={vm.myIsGhost}
+        isEliminated={isEliminated}
         equipmentNegated={vm.eventCaps.negatesEquipment}
         isLocked={vm.isTurnLocked || vm.isArenaLocked}
         onSelectCard={selection.handleSelectHandCard}
@@ -224,6 +293,10 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
         mockScenarioReaction={mockScenarioReaction}
         mockScenarioGeneralStore={mockScenarioGeneralStore}
         mockScenarioGameOver={mockScenarioGameOver}
+        pileModal={pileModal}
+        onClosePileModal={() => setPileModal(null)}
+        deckCount={state.deckCount}
+        topDiscard={topDiscard}
       />
 
       <MobilePlayerInspectorSheet

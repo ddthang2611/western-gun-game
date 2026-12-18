@@ -13,6 +13,7 @@ export interface InFlightChainProps {
   cards: InFlightCard[];
   expectedCount?: number;
   isExiting?: boolean;
+  mobileSplitCheck?: boolean;
 }
 
 const OUTCOME_TONE: Record<ArenaOutcomeTag, "good" | "bad"> = {
@@ -29,11 +30,21 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
   cards,
   expectedCount,
   isExiting = false,
+  mobileSplitCheck = false,
 }) => {
   const { t, tOutcome } = useI18n();
   const fanRef = useRef<HTMLDivElement | null>(null);
   const lastLayoutRef = useRef<{ slotW: number; gap: number }>({ slotW: -1, gap: -1 });
   const safeCards = cards || [];
+  const checkSourceCards = mobileSplitCheck
+    ? safeCards.filter((c) => c.meta?.kind === "CHECK_SOURCE")
+    : [];
+  const checkResultCards = mobileSplitCheck
+    ? safeCards.filter((c) => c.meta?.kind === "CHECK_RESULT")
+    : [];
+  const hasSplitCheck =
+    mobileSplitCheck &&
+    (checkSourceCards.length > 0 || checkResultCards.length > 0);
   const cardCount = safeCards.length;
   const layoutCount = Math.max(cardCount, expectedCount ?? 0);
 
@@ -49,10 +60,11 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
     const updateOverlap = () => {
       const baseCardW = resolveArenaBaseCardWidth(chainEl, stageEl);
       const isCompact = window.innerWidth <= 640 || baseCardW <= 68;
-      const slotCardW = computeArenaCardWidth(baseCardW, layoutCount, isCompact);
+      const effectiveCount = mobileSplitCheck ? 1 : layoutCount;
+      const slotCardW = computeArenaCardWidth(baseCardW, effectiveCount, isCompact);
 
       let nextGap = 0;
-      if (cardCount > 1) {
+      if (!mobileSplitCheck && cardCount > 1) {
         const chainStyle = chainEl ? getComputedStyle(chainEl) : null;
         const fanStyle = getComputedStyle(fan);
         const padX =
@@ -96,7 +108,70 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
       window.removeEventListener("resize", updateOverlap);
       window.removeEventListener("orientationchange", updateOverlap);
     };
-  }, [cardCount, layoutCount]);
+  }, [cardCount, layoutCount, mobileSplitCheck]);
+
+  const renderCardSlot = (item: InFlightCard, index: number) => {
+    const outcome = item.outcome ?? item.meta?.outcome;
+    const outcomeTone = outcome ? OUTCOME_TONE[outcome] : undefined;
+    return (
+      <div key={item.id || index} className="inflight-chain__card-slot">
+        <div className="inflight-chain__card-frame">
+          <CardView card={item.card} isPlayable={false} />
+          {outcome && (
+            <span
+              className={`inflight-chain__outcome inflight-chain__outcome--${outcomeTone}`}
+            >
+              {tOutcome(outcome)}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  if (mobileSplitCheck) {
+    const normalLastCard =
+      !hasSplitCheck && safeCards.length > 0
+        ? [safeCards[safeCards.length - 1]]
+        : [];
+    const boxCards = hasSplitCheck ? checkResultCards : normalLastCard;
+
+    return (
+      <div
+        className={`inflight-chain inflight-chain--split${
+          isExiting ? " inflight-chain--exiting" : ""
+        }`.trim()}
+      >
+        {hasSplitCheck && checkSourceCards.length > 0 && (
+          <div className="inflight-chain__check-source">
+            {checkSourceCards.map((item, idx) => renderCardSlot(item, idx))}
+          </div>
+        )}
+
+        <div
+          className={`inflight-chain__arena-box${
+            boxCards.length === 0 ? " inflight-chain__arena-box--empty" : ""
+          }`.trim()}
+          data-flight-anchor="arena-center"
+        >
+          {boxCards.length === 0 ? (
+            <span className="inflight-chain__placeholder">
+              {t("arena.defaultTitle")}
+            </span>
+          ) : (
+            <div ref={fanRef} className="inflight-chain__fan">
+              {boxCards.map((item, idx) => renderCardSlot(item, idx))}
+            </div>
+          )}
+          <span
+            className="inflight-chain__tail-anchor"
+            data-flight-anchor="card-arena-tail"
+            aria-hidden="true"
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (cardCount === 0) {
     return (
@@ -124,24 +199,7 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
       data-flight-anchor="arena-center"
     >
       <div ref={fanRef} className="inflight-chain__fan">
-        {safeCards.map((item, index) => {
-          const outcome = item.outcome ?? item.meta?.outcome;
-          const outcomeTone = outcome ? OUTCOME_TONE[outcome] : undefined;
-          return (
-            <div key={item.id || index} className="inflight-chain__card-slot">
-              <div className="inflight-chain__card-frame">
-                <CardView card={item.card} isPlayable={false} />
-                {outcome && (
-                  <span
-                    className={`inflight-chain__outcome inflight-chain__outcome--${outcomeTone}`}
-                  >
-                    {tOutcome(outcome)}
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })}
+        {safeCards.map((item, index) => renderCardSlot(item, index))}
         <span
           className="inflight-chain__tail-anchor"
           data-flight-anchor="card-arena-tail"

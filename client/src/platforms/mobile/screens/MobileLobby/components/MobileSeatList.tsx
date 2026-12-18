@@ -33,7 +33,7 @@ export const MobileSeatList: React.FC<MobileSeatListProps> = ({
 
   return (
     <div className="mobile-lobby__panel">
-      {isHost && roomStatus === "waiting" && (
+      {isHost && roomStatus === "waiting" && !autoFillBots && (
         <div className="mobile-lobby__bot-actions">
           <button
             type="button"

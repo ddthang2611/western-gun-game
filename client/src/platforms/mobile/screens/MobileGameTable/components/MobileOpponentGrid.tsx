@@ -12,7 +12,10 @@ import {
   isManipulationCard,
   isTargetedCard,
 } from "@core/table/utils/cardRules";
-import { getCircularMobileGridPlacement } from "../mobileGridLayout";
+import {
+  getCircularMobileRingSlots,
+  type MobileRingZone,
+} from "../mobileGridLayout";
 import { MobileOpponentCard } from "./MobileOpponentCard";
 import "./MobileOpponentGrid.scss";
 
@@ -31,8 +34,21 @@ export interface MobileOpponentGridProps {
   canTarget?: boolean;
   disabled?: boolean;
   concealedInPlayCardIds?: string[];
+  centerNode?: React.ReactNode;
+  spotlightActive?: boolean;
+  spotlightPlayerIds?: ReadonlySet<string>;
+  timerPlayerId?: string | null;
+  timerNode?: React.ReactNode;
+  hideDistance?: boolean;
   onSelectTarget: (id: string) => void;
+  onOutOfRangeTap?: (player: Player) => void;
   onInspectPlayer: (player: Player) => void;
+}
+
+interface PlacedOpponent {
+  player: Player;
+  zone: MobileRingZone;
+  order: number;
 }
 
 export const MobileOpponentGrid: React.FC<MobileOpponentGridProps> = ({
@@ -50,7 +66,14 @@ export const MobileOpponentGrid: React.FC<MobileOpponentGridProps> = ({
   canTarget = true,
   disabled = false,
   concealedInPlayCardIds,
+  centerNode,
+  spotlightActive = false,
+  spotlightPlayerIds,
+  timerPlayerId = null,
+  timerNode,
+  hideDistance = false,
   onSelectTarget,
+  onOutOfRangeTap,
   onInspectPlayer,
 }) => {
   const nearDeathSet = useMemo(
@@ -106,57 +129,132 @@ export const MobileOpponentGrid: React.FC<MobileOpponentGridProps> = ({
     return true;
   };
 
-  const totalRows = Math.max(1, Math.ceil(opponents.length / 2));
+  const slots = getCircularMobileRingSlots(opponents.length);
+  const placed: PlacedOpponent[] = opponents.map((player, index) => {
+    const slot = slots[index] || { zone: "topCrown", order: index };
+    return { player, zone: slot.zone, order: slot.order };
+  });
+
+  const isSixOpponents = opponents.length === 6;
+  const topSeats = placed
+    .filter((entry) =>
+      isSixOpponents
+        ? entry.zone === "topCrown"
+        : entry.zone === "upperLeft" ||
+          entry.zone === "topCrown" ||
+          entry.zone === "upperRight"
+    )
+    .sort((a, b) => {
+      const rank: Record<MobileRingZone, number> = {
+        upperLeft: 0,
+        topCrown: 1,
+        upperRight: 2,
+        leftFlank: 3,
+        rightFlank: 4,
+      };
+      if (rank[a.zone] !== rank[b.zone]) return rank[a.zone] - rank[b.zone];
+      return a.order - b.order;
+    });
+
+  const leftSeats = placed
+    .filter((entry) =>
+      isSixOpponents
+        ? entry.zone === "upperLeft" || entry.zone === "leftFlank"
+        : entry.zone === "leftFlank"
+    )
+    .sort((a, b) => {
+      if (isSixOpponents && a.zone !== b.zone) {
+        return a.zone === "upperLeft" ? -1 : 1;
+      }
+      return a.order - b.order;
+    });
+
+  const rightSeats = placed
+    .filter((entry) =>
+      isSixOpponents
+        ? entry.zone === "upperRight" || entry.zone === "rightFlank"
+        : entry.zone === "rightFlank"
+    )
+    .sort((a, b) => {
+      if (isSixOpponents && a.zone !== b.zone) {
+        return a.zone === "upperRight" ? -1 : 1;
+      }
+      return a.order - b.order;
+    });
+
+  const renderCard = (entry: PlacedOpponent) => {
+    const opp = entry.player;
+    const isAliveOrGhost =
+      !opp.isDead && (opp.hp > 0 || Boolean(opp.isGhost));
+    const inRange = isCardTargeted
+      ? isOpponentValidTarget(opp)
+      : isAliveOrGhost;
+    const isSpotlit = spotlightActive && Boolean(spotlightPlayerIds?.has(opp.id));
+    const isSpotDimmed = spotlightActive && !isSpotlit;
+    const isArcShoulder =
+      !isSixOpponents &&
+      opponents.length >= 5 &&
+      (entry.zone === "upperLeft" || entry.zone === "upperRight");
+
+    return (
+      <div
+        key={opp.id}
+        className={`m-opp-ring__seat${
+          isArcShoulder ? " m-opp-ring__seat--shoulder" : ""
+        }`}
+      >
+        <MobileOpponentCard
+          player={opp}
+          isCurrentTurn={Boolean(activePlayerId && opp.id === activePlayerId)}
+          isNearDeath={
+            nearDeathSet.has(opp.id) ||
+            (!opp.isDead && !opp.isGhost && opp.hp <= 0)
+          }
+          equipmentNegated={equipmentNegated}
+          isTargetSelected={selectedTargetId === opp.id}
+          isTargetable={isCardTargeted}
+          isInRange={inRange}
+          isSpotlight={isSpotlit}
+          isSpotlightDimmed={isSpotDimmed}
+          distance={hideDistance ? undefined : opp.distanceFromMe}
+          concealedInPlayCardIds={concealedInPlayCardIds}
+          timerNode={timerPlayerId === opp.id ? timerNode : undefined}
+          onSelectTarget={() => {
+            if (targetingAllowed) onSelectTarget(opp.id);
+          }}
+          onOutOfRangeTap={() => onOutOfRangeTap?.(opp)}
+          onInspect={() => onInspectPlayer(opp)}
+        />
+      </div>
+    );
+  };
 
   return (
     <section
-      className="m-opp-grid"
-      style={{ "--m-opp-rows": totalRows } as React.CSSProperties}
+      className={`m-opp-ring${
+        opponents.length <= 4 ? " m-opp-ring--spacious" : ""
+      }`}
       aria-label="Opponents"
     >
-      {opponents.map((opp, index) => {
-        const placement = getCircularMobileGridPlacement(
-          index,
-          opponents.length
-        );
-        const isAliveOrGhost =
-          !opp.isDead && (opp.hp > 0 || Boolean(opp.isGhost));
-        const inRange = isCardTargeted
-          ? isOpponentValidTarget(opp)
-          : isAliveOrGhost;
-        return (
-          <div
-            key={opp.id}
-            className="m-opp-grid__slot"
-            data-top-center={placement.isTopCenter ? "true" : undefined}
-            style={{
-              gridRow: placement.row,
-              gridColumn: placement.col,
-            }}
-          >
-            <MobileOpponentCard
-              player={opp}
-              isCurrentTurn={Boolean(
-                activePlayerId && opp.id === activePlayerId
-              )}
-              isNearDeath={
-                nearDeathSet.has(opp.id) ||
-                (!opp.isDead && !opp.isGhost && opp.hp <= 0)
-              }
-              equipmentNegated={equipmentNegated}
-              isTargetSelected={selectedTargetId === opp.id}
-              isTargetable={isCardTargeted}
-              isInRange={inRange}
-              distance={opp.distanceFromMe}
-              concealedInPlayCardIds={concealedInPlayCardIds}
-              onSelectTarget={() => {
-                if (targetingAllowed) onSelectTarget(opp.id);
-              }}
-              onInspect={() => onInspectPlayer(opp)}
-            />
-          </div>
-        );
-      })}
+      <div className="m-opp-ring__track" aria-hidden="true" />
+
+      {topSeats.length > 0 && (
+        <div className="m-opp-ring__top">
+          {topSeats.map((entry) => renderCard(entry))}
+        </div>
+      )}
+
+      <div className="m-opp-ring__middle">
+        <div className="m-opp-ring__flank m-opp-ring__flank--left">
+          {leftSeats.map((entry) => renderCard(entry))}
+        </div>
+
+        <div className="m-opp-ring__center">{centerNode}</div>
+
+        <div className="m-opp-ring__flank m-opp-ring__flank--right">
+          {rightSeats.map((entry) => renderCard(entry))}
+        </div>
+      </div>
     </section>
   );
 };

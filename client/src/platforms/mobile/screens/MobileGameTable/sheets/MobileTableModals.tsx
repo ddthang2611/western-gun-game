@@ -1,10 +1,11 @@
 import React from "react";
+import type { Card } from "@core/domain/types";
 import { useI18n } from "@core/i18n";
 import {
   useTableModalActions,
   type UseTableModalActionsParams,
 } from "@core/table/modals/useTableModalActions";
-import { Button } from "@shared-ui/primitives";
+import { Button, CardView, Panel } from "@shared-ui/primitives";
 import { MobileBottomSheet } from "../../../components/MobileBottomSheet/MobileBottomSheet";
 import { MobileCardPickerSheet } from "./MobileCardPickerSheet";
 import { MobileCharacterSelectSheet } from "./MobileCharacterSelectSheet";
@@ -15,12 +16,28 @@ import { MobileGeneralStoreSheet } from "./MobileGeneralStoreSheet";
 import { MobileLuckyDukeSheet } from "./MobileLuckyDukeSheet";
 import { MobileTurnPromptSheet } from "./MobileTurnPromptSheet";
 
-export type MobileTableModalsProps = UseTableModalActionsParams;
+export interface MobileTableModalsProps extends UseTableModalActionsParams {
+  pileModal?: "deck" | "discard" | null;
+  onClosePileModal?: () => void;
+  deckCount?: number;
+  topDiscard?: Card;
+}
 
 export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
-  const { ui } = props;
-  const { t } = useI18n();
+  const {
+    ui,
+    pileModal = null,
+    onClosePileModal,
+    deckCount = 0,
+    topDiscard,
+  } = props;
+  const { locale, t, tCard, tSuitSymbol } = useI18n();
   const m = useTableModalActions(props);
+  const topDiscardLoc = topDiscard ? tCard(topDiscard) : null;
+  const topDiscardSub =
+    topDiscardLoc && locale === "vi" && topDiscardLoc.primary.subtitleVi
+      ? ` (${topDiscardLoc.primary.subtitleVi})`
+      : "";
 
   return (
     <>
@@ -57,6 +74,8 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
           myPlayerId={m.state.myPlayerId}
           players={m.state.players}
           disabled={m.vm.isTurnLocked}
+          turnTimer={m.state.turnTimer}
+          stateSeq={m.state.stateSeq}
           onPickCard={m.handleGeneralStorePick}
         />
       )}
@@ -72,6 +91,8 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
           cardRulesCatalog={m.state.cardRulesCatalog}
           myCapabilities={m.state.myCapabilities}
           disabled={m.vm.isTurnLocked}
+          turnTimer={m.state.turnTimer}
+          stateSeq={m.state.stateSeq}
           onDrawCheck={m.handleDefenseDrawCheck}
           onPlayCard={m.handleDefensePlayCard}
           onUseGreenDefense={m.handleDefenseUseGreen}
@@ -134,6 +155,7 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
           gameOver={m.effectiveGameOver}
           players={m.state.players}
           myRole={m.state.myRole}
+          myPlayerId={m.state.myPlayerId}
           onReturnToLobby={m.handleReturnToLobby}
         />
       )}
@@ -149,6 +171,7 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
       {m.modalGates.isDeleteMatchConfirmOpen && (
         <MobileBottomSheet
           isOpen={true}
+          variant="center"
           onClose={() => ui.setIsDeleteMatchConfirmOpen(false)}
         >
           <MobileBottomSheet.Header
@@ -156,7 +179,9 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
             subtitle={t("table.hostMatchManagement")}
           />
           <MobileBottomSheet.Body>
-            <p>{t("table.deleteMatchConfirmBody")}</p>
+            <p className="m-sheet__source-meta">
+              {t("table.deleteMatchConfirmBody")}
+            </p>
           </MobileBottomSheet.Body>
           <MobileBottomSheet.Footer>
             <Button
@@ -167,6 +192,84 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
             </Button>
             <Button variant="danger" onClick={m.confirmDeleteMatch}>
               {t("table.deleteMatch")}
+            </Button>
+          </MobileBottomSheet.Footer>
+        </MobileBottomSheet>
+      )}
+
+      {pileModal === "discard" && (
+        <MobileBottomSheet
+          isOpen={true}
+          variant="center"
+          onClose={onClosePileModal}
+        >
+          <MobileBottomSheet.Header
+            title={t("modals.pile.discardTitle", undefined, "Top Discard Card")}
+          />
+          <MobileBottomSheet.Body>
+            {topDiscard && topDiscardLoc ? (
+              <div className="m-sheet__pile-view">
+                <CardView
+                  card={topDiscard}
+                  isPlayable={false}
+                  className="m-sheet__pile-card"
+                />
+                <Panel>
+                  <div className="m-sheet__source-meta">
+                    <strong>
+                      {topDiscardLoc.primary.name}
+                      {topDiscardSub}
+                    </strong>{" "}
+                    ({topDiscard.rank}
+                    {tSuitSymbol(topDiscard.suit)})
+                  </div>
+                </Panel>
+              </div>
+            ) : (
+              <div className="m-sheet__empty">
+                {t("modals.pile.discardEmpty", undefined, "Discard pile is empty.")}
+              </div>
+            )}
+          </MobileBottomSheet.Body>
+          <MobileBottomSheet.Footer>
+            <Button variant="secondary" onClick={onClosePileModal}>
+              {t("common.close")}
+            </Button>
+          </MobileBottomSheet.Footer>
+        </MobileBottomSheet>
+      )}
+
+      {pileModal === "deck" && (
+        <MobileBottomSheet
+          isOpen={true}
+          variant="center"
+          onClose={onClosePileModal}
+        >
+          <MobileBottomSheet.Header
+            title={t("modals.pile.deckTitle", undefined, "Draw Deck")}
+          />
+          <MobileBottomSheet.Body>
+            <div className="m-sheet__pile-view">
+              <img
+                src="/assets/images/ui/card_back.png"
+                alt={t("table.deckShort")}
+                className="m-sheet__pile-back"
+                draggable={false}
+              />
+              <Panel>
+                <div className="m-sheet__source-meta">
+                  {t(
+                    "modals.pile.deckCount",
+                    { count: deckCount },
+                    `Remaining cards in deck: ${deckCount}`
+                  )}
+                </div>
+              </Panel>
+            </div>
+          </MobileBottomSheet.Body>
+          <MobileBottomSheet.Footer>
+            <Button variant="secondary" onClick={onClosePileModal}>
+              {t("common.close")}
             </Button>
           </MobileBottomSheet.Footer>
         </MobileBottomSheet>

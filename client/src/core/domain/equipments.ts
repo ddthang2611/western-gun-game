@@ -129,3 +129,58 @@ export function getAllEquipments(eq?: EquipmentSlot | null): Card[] {
   const extras = getExtraEquipments(eq).filter((c) => !seen.has(c.id));
   return [...fixed, ...extras];
 }
+
+const DEFAULT_WEAPON_RANGE: Record<string, number> = {
+  VOLCANIC: 1,
+  SCHOFIELD: 2,
+  REMINGTON: 3,
+  "REV. CARABINE": 4,
+  CARABINE: 4,
+  WINCHESTER: 5,
+};
+
+export interface WeaponBadgeInfo {
+  rangeText: string;
+  isUnlimited: boolean;
+}
+
+// Resolve range number and rapid-fire badge
+export function getWeaponBadgeInfo(
+  card?: Pick<Card, "name" | "range"> | null
+): WeaponBadgeInfo | null {
+  if (!card) return null;
+  const upper = normalizeEquipmentName(card.name);
+  const range = card.range ?? DEFAULT_WEAPON_RANGE[upper] ?? 1;
+  return {
+    rangeText: String(range),
+    isUnlimited: upper === "VOLCANIC",
+  };
+}
+
+const GREEN_CARD_ABBR: Record<string, string> = {
+  "PONY EXPRESS": "PONY",
+  BIBLE: "BIBL",
+  "CAN CAN": "CANC",
+  "IRON PLATE": "IRON",
+  HOWITZER: "HOWI",
+  CANTEEN: "CANT",
+  DERRINGER: "DERR",
+  SOMBRERO: "SOM",
+  "TEN GALLON HAT": "HAT",
+  PEPPERBOX: "PEPP",
+  "BUFFALO RIFLE": "BUFF",
+  KNIFE: "KNIF",
+  SPRINGFIELD: "SPR",
+  CONESTOGA: "CONE",
+  PUNCH: "PUNC",
+  RAGTIME: "RAGT",
+};
+
+// Return 3-4 char label for compact green slot
+export function abbreviateGreenCardName(name: string): string {
+  const upper = String(name || "").trim().toUpperCase();
+  if (!upper) return "";
+  if (GREEN_CARD_ABBR[upper]) return GREEN_CARD_ABBR[upper];
+  const compact = upper.replace(/[^A-Z0-9]/g, "");
+  return compact.slice(0, 4);
+}

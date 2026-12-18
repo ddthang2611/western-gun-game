@@ -59,7 +59,7 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
           >
             {TABLE_SIZE_OPTIONS.map((count) => (
               <option key={count} value={count} disabled={count < humanCount}>
-                {t(`lobby.sizeOption${count}`)}
+                {t("mobile.lobby.playersOption", { count })}
               </option>
             ))}
           </select>
@@ -85,16 +85,20 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
         </div>
       </div>
 
+      <p className="mobile-lobby__note mobile-lobby__role-split">
+        {t(`mobile.lobby.roleSplit${targetPlayers}`)}
+      </p>
+
       <div className="mobile-lobby__field">
         <div className="mobile-lobby__label-row">
           <span className="mobile-lobby__label">{t("lobby.expansions")}</span>
-          <span className="mobile-lobby__note">
-            {roomStatus === "in_game"
-              ? t("lobby.expansionLockedInMatch")
-              : isHost
-              ? t("lobby.expansionHostControl")
-              : t("lobby.expansionHostOnly")}
-          </span>
+          {(roomStatus === "in_game" || !isHost) && (
+            <span className="mobile-lobby__note">
+              {roomStatus === "in_game"
+                ? t("lobby.expansionLockedInMatch")
+                : t("lobby.expansionHostOnly")}
+            </span>
+          )}
         </div>
         <MobileExpansionsGrid
           catalog={catalog}

@@ -209,6 +209,9 @@ export const MobileLobby: React.FC<MobileLobbyProps> = ({
           </div>
         ) : (
           <div className="mobile-lobby__room">
+            {lobbyState.roomName && (
+              <h2 className="mobile-lobby__room-name">{lobbyState.roomName}</h2>
+            )}
             <div className="mobile-lobby__tabs" role="tablist">
               <button
                 type="button"

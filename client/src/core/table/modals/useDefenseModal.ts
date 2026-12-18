@@ -260,10 +260,30 @@ export function useDefenseModal({
     1,
     reaction.requiredCount - reaction.currentCount
   );
+  const selectedPendingCount = selectedCardId || selectedGreenId ? 1 : 0;
+  const displayedProgress = Math.min(
+    reaction.requiredCount,
+    reaction.currentCount + selectedPendingCount
+  );
+  const requiredActionText =
+    reaction.requiredCard === "MISSED"
+      ? t("modals.defense.requireMissed")
+      : reaction.requiredCard === "BANG"
+      ? t("modals.defense.requireBang")
+      : reaction.requiredCard === "ANY_HAND"
+      ? t("modals.defense.requireAnyHand")
+      : reaction.requiredCard === "BLUE_EQUIP"
+      ? t("modals.defense.requireBlueEquip")
+      : reaction.requiredCard;
   const headerSubtitle =
     isNearDeathRescue || isDaltonsDiscard
       ? undefined
-      : `${remainingNeeded}x ${reaction.requiredCard} (${reaction.currentCount}/${reaction.requiredCount})`;
+      : reaction.requiredCount > 1
+      ? `${t("modals.defense.progress", {
+          current: displayedProgress,
+          required: reaction.requiredCount,
+        })} · ${requiredActionText}`
+      : requiredActionText;
 
   const handItems: DefenseCardItem[] = useMemo(
     () =>

@@ -59,7 +59,7 @@
   &__right {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     flex-shrink: 0;
   }
 
@@ -67,36 +67,67 @@
     position: relative;
   }
 
-  &__opt-btn,
+  // 44px touch target; visible face stays compact
   &__btn {
-    min-height: 30px;
-    padding: 0 8px;
-    border-radius: 5px;
-    border: 1px solid $western-border-wood;
-    background-color: $western-bg-panel;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: transparent;
     color: $western-text-main;
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
 
-    &--gold {
-      background-color: $western-text-gold;
-      color: #1a1512;
-      border-color: $western-border-gold;
+    &--isolated {
+      margin-left: 10px;
     }
+  }
 
-    &--danger {
-      background-color: $western-danger-dark;
-      color: #ffffff;
-      border-color: $western-danger;
-    }
+  &__btn-face {
+    min-height: 30px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1px solid $western-border-wood;
+    background-color: $western-bg-panel;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    box-sizing: border-box;
+  }
+
+  &__btn--gold &__btn-face {
+    background-color: $western-text-gold;
+    color: #1a1512;
+    border-color: $western-border-gold;
+  }
+
+  &__btn--danger &__btn-face {
+    background-color: transparent;
+    color: #fca5a5;
+    border-color: $western-danger;
+  }
+
+  &__btn--menu[aria-expanded="true"] &__btn-face {
+    border-color: $western-border-gold;
+    color: $western-text-gold;
+  }
+
+  &__caret {
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid currentColor;
   }
 
   &__opt-menu {
     position: absolute;
-    top: calc(100% + 6px);
+    top: calc(100% + 2px);
     right: 0;
+    min-width: 180px;
     z-index: 80;
     padding: 8px;
     border-radius: 8px;

@@ -52,10 +52,16 @@ export const MobileCardPickerSheet: React.FC<MobileCardPickerSheetProps> = ({
   const confirmText = selected
     ? action === "steal"
       ? t("modals.picker.confirmSteal", { label: selected.label })
-      : t("modals.picker.confirmDestroy", { label: selected.label })
+      : t("mobile.picker.confirmDestroy", { label: selected.label })
     : action === "steal"
     ? t("modals.picker.pickTargetSteal")
-    : t("modals.picker.pickTargetDestroy");
+    : t("mobile.picker.pickTargetDestroy");
+
+  const otherInPlayCount =
+    (targetPlayer.greenCards?.length ?? 0) + judgementEntries.length;
+  const showHand = allowHand && targetPlayer.handCount > 0;
+  const showEquipment = allowInPlay && equippedCards.length > 0;
+  const showOtherInPlay = allowInPlay && otherInPlayCount > 0;
 
   const displayCardName = cardName
     ? tCard({ name: cardName }).primary.name
@@ -64,7 +70,7 @@ export const MobileCardPickerSheet: React.FC<MobileCardPickerSheetProps> = ({
     : tCard({ name: "CAT BALOU" }).primary.name;
 
   return (
-    <MobileBottomSheet isOpen={true} onClose={onCancel}>
+    <MobileBottomSheet isOpen={true} variant="center" onClose={onCancel}>
       <MobileBottomSheet.Header
         title={headerTitle}
         subtitle={renderWithPlayerHighlights(
@@ -86,7 +92,7 @@ export const MobileCardPickerSheet: React.FC<MobileCardPickerSheetProps> = ({
       />
 
       <MobileBottomSheet.Body>
-        {allowHand && (
+        {showHand && (
           <Panel>
             <div className="m-sheet__section-label">
               {t("modals.picker.zoneHand", { count: targetPlayer.handCount })}
@@ -121,7 +127,7 @@ export const MobileCardPickerSheet: React.FC<MobileCardPickerSheetProps> = ({
           </Panel>
         )}
 
-        {allowInPlay && (
+        {showEquipment && (
           <Panel>
             <div className="m-sheet__section-label">
               {t("modals.picker.zoneEquipment")}
@@ -148,7 +154,7 @@ export const MobileCardPickerSheet: React.FC<MobileCardPickerSheetProps> = ({
           </Panel>
         )}
 
-        {allowInPlay && (
+        {showOtherInPlay && (
           <Panel>
             <div className="m-sheet__section-label">
               {t("modals.picker.zoneInPlayOther")}

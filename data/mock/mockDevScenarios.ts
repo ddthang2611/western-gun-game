@@ -3,6 +3,7 @@ import type {
   GeneralStoreInfo,
   PendingReactionInfo,
 } from "../../client/src/core/domain/types";
+import { MOCK_SELF_NAME } from "./mockGameTable";
 
 function makeCardArt(label: string, accent: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="290" viewBox="0 0 200 290"><rect width="200" height="290" rx="12" fill="#efe2c6"/><rect x="10" y="10" width="180" height="270" rx="8" fill="#faf2df" stroke="${accent}" stroke-width="4"/><text x="100" y="150" text-anchor="middle" fill="#2b211a" font-family="sans-serif" font-size="18" font-weight="700">${label}</text></svg>`;
@@ -37,7 +38,7 @@ export const mockGeneralStore: GeneralStoreInfo = {
   originPlayerId: "p_opp_1",
   originPlayerName: "Player B",
   currentPickerId: "p_me",
-  currentPickerName: "You",
+  currentPickerName: MOCK_SELF_NAME,
   draftOrder: ["p_me", "p_opp_1", "p_opp_2", "p_sheriff"],
   currentPickerIndex: 0,
   pool: [

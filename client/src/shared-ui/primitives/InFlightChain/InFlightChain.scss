@@ -27,6 +27,59 @@
     pointer-events: none;
   }
 
+  &--split {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding: 2px;
+    min-height: 0;
+  }
+
+  &__check-source {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    .game-card {
+      width: var(--arena-card-w, 68px);
+      height: auto;
+      aspect-ratio: 250 / 389;
+      border-radius: 6px;
+    }
+  }
+
+  &__arena-box {
+    width: 96px;
+    min-height: 114px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(212, 163, 75, 0.55);
+    background: rgba(16, 11, 8, 0.42);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    box-sizing: border-box;
+    position: relative;
+
+    &--empty {
+      border-style: dashed;
+      border-color: rgba(212, 163, 75, 0.38);
+      background: rgba(16, 11, 8, 0.24);
+    }
+
+    .inflight-chain__fan {
+      padding: 0;
+    }
+
+    .game-card {
+      width: var(--arena-card-w, 68px);
+      height: auto;
+      aspect-ratio: 250 / 389;
+      border-radius: 6px;
+    }
+  }
+
   &__placeholder {
     font-size: 11px;
     font-weight: 700;

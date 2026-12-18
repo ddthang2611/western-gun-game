@@ -1,9 +1,23 @@
-import React, { useEffect, useState } from "react";
-import type { Card, GreenCard } from "@core/domain/types";
+import React from "react";
+import type {
+  Card,
+  Character,
+  GreenCard,
+  PlayerCapabilitySummary,
+} from "@core/domain/types";
 import { useI18n } from "@core/i18n";
+import { MobileCountdown } from "../../../components/MobileCountdown/MobileCountdown";
 import "./MobileActionBar.scss";
 
+const MOCK_TIMER = { remainingMs: 30_000, durationMs: 30_000, isPaused: true };
+
 export interface MobileActionBarProps {
+  characters?: Character[];
+  myCapabilities?: PlayerCapabilitySummary;
+  myHp?: number;
+  myMaxHp?: number;
+  skillsSuppressed?: boolean;
+  hasBlockingPrompt?: boolean;
   selectedCard?: Card;
   selectedGreenCard?: GreenCard;
   selectedTargetId: string | null;
@@ -25,14 +39,22 @@ export interface MobileActionBarProps {
     isPaused?: boolean;
   } | null;
   stateSeq?: number;
+  showTimer?: boolean;
   onPlayCard: () => void;
   onRicochetEquip?: () => void;
+  onTriggerSkill?: (characterId: string) => void;
   onConfirmSkill?: () => void;
   onCancel: () => void;
   onEndTurn: () => void;
 }
 
 export const MobileActionBar: React.FC<MobileActionBarProps> = ({
+  characters = [],
+  myCapabilities,
+  myHp = 0,
+  myMaxHp = 0,
+  skillsSuppressed = false,
+  hasBlockingPrompt = false,
   selectedCard,
   selectedGreenCard,
   selectedTargetId,
@@ -50,60 +72,56 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({
   canRicochetEquip = false,
   turnTimer,
   stateSeq,
+  showTimer = true,
   onPlayCard,
   onRicochetEquip,
+  onTriggerSkill,
   onConfirmSkill,
   onCancel,
   onEndTurn,
 }) => {
   const { t } = useI18n();
-  const [liveRemainingMs, setLiveRemainingMs] = useState<number | null>(
-    turnTimer ? turnTimer.remainingMs : null
-  );
-
-  useEffect(() => {
-    if (!turnTimer) {
-      const clearId = window.setTimeout(() => setLiveRemainingMs(null), 0);
-      return () => window.clearTimeout(clearId);
-    }
-    const syncedAt = Date.now();
-    const initialMs = turnTimer.remainingMs;
-    const syncId = window.setTimeout(() => setLiveRemainingMs(initialMs), 0);
-    if (turnTimer.isPaused || isLocked || isArenaLocked) {
-      return () => window.clearTimeout(syncId);
-    }
-    const intervalId = window.setInterval(() => {
-      setLiveRemainingMs(Math.max(0, initialMs - (Date.now() - syncedAt)));
-    }, 250);
-    return () => {
-      window.clearTimeout(syncId);
-      window.clearInterval(intervalId);
-    };
-  }, [turnTimer, stateSeq, isLocked, isArenaLocked]);
-
-  const timerMs = turnTimer
-    ? liveRemainingMs ?? turnTimer.remainingMs
-    : isMock
-    ? 30_000
-    : null;
-  const timerSeconds =
-    timerMs !== null ? Math.max(0, Math.ceil(timerMs / 1000)) : null;
-  const timerTone =
-    timerSeconds === null
-      ? ""
-      : timerSeconds <= 5
-      ? " m-actionbar__timer--urgent"
-      : timerSeconds <= 10
-      ? " m-actionbar__timer--warn"
-      : "";
+  const timerInput = showTimer ? turnTimer ?? (isMock ? MOCK_TIMER : null) : null;
   const isBlocked = isLocked || isArenaLocked;
   const isPhase3Discard = !isMock && isMyTurn && currentPhase === 3;
   const isActionPhase = isMock || currentPhase === 2 || isPhase3Discard;
   const canActInTurn = !isBlocked && isMyTurn && isActionPhase;
+
+  const canUseTurnSkill =
+    !isBlocked &&
+    !skillsSuppressed &&
+    isMyTurn &&
+    (isMock || currentPhase === 2);
+  const canUseSidAnytime =
+    !isBlocked &&
+    !skillsSuppressed &&
+    !hasBlockingPrompt &&
+    myHp > 0 &&
+    myHp < myMaxHp;
+
+  const activeSkills = characters.filter((c) => c.isActiveSkill);
+  const primarySkill = activeSkills[0];
+  const primarySkillCap = primarySkill
+    ? myCapabilities?.activeSkills.find(
+        (s) =>
+          s.characterId === primarySkill.id ||
+          s.characterName === primarySkill.name
+      )
+    : undefined;
+  const isPrimaryAnytime = primarySkill
+    ? primarySkillCap
+      ? Boolean(primarySkillCap.allowOutOfTurn)
+      : primarySkill.name === "Sid Ketchum"
+    : false;
+  const isPrimarySkillEnabled = primarySkill
+    ? isPrimaryAnytime
+      ? canUseSidAnytime
+      : canUseTurnSkill
+    : false;
+
+  const discardRemaining = Math.max(0, excessCardsCount - phase3DiscardCount);
   const primaryLabel = isPhase3Discard
-    ? phase3DiscardCount > 0
-      ? t("table.discardSelected", { count: phase3DiscardCount })
-      : t("table.discardBtn")
+    ? t("table.discardBtn")
     : selectedGreenCard
     ? t("table.activateGreen")
     : t("table.playBtn");
@@ -114,86 +132,105 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({
 
   return (
     <section className="m-actionbar" aria-label="Action Controls">
-      <div className="m-actionbar__hint-slot">
-        {isLocked ? (
-          <span className="m-actionbar__hint m-actionbar__hint--warn">
-            {t("table.matchPausedLock")}
-          </span>
-        ) : activeSkillHint ? (
-          <span className="m-actionbar__hint m-actionbar__hint--skill">
-            {activeSkillHint}
-          </span>
-        ) : isPhase3Discard && excessCardsCount > 0 ? (
-          <span className="m-actionbar__hint m-actionbar__hint--warn">
-            {t("table.excessDiscardHint", { count: excessCardsCount })}
-          </span>
-        ) : null}
-      </div>
+      {(isLocked || activeSkillHint || (isPhase3Discard && discardRemaining > 0)) && (
+        <div className="m-actionbar__hint-slot">
+          {isLocked ? (
+            <span className="m-actionbar__hint m-actionbar__hint--warn">
+              {t("table.matchPausedLock")}
+            </span>
+          ) : activeSkillHint ? (
+            <span className="m-actionbar__hint m-actionbar__hint--skill">
+              {activeSkillHint}
+            </span>
+          ) : (
+            <span className="m-actionbar__hint m-actionbar__hint--warn">
+              {t("table.excessDiscardHint", { count: discardRemaining })}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="m-actionbar__row">
-        {timerSeconds !== null && (
-          <span className={`m-actionbar__timer${timerTone}`}>
-            {timerSeconds}s
-          </span>
-        )}
+        <MobileCountdown
+          turnTimer={timerInput}
+          stateSeq={stateSeq}
+          isPaused={isBlocked}
+          size="bar"
+        />
 
-        {isSkillMode ? (
+        <div className="m-actionbar__grid">
+          {!isSkillMode && canRicochetEquip && onRicochetEquip ? (
+            <button
+              type="button"
+              onClick={onRicochetEquip}
+              disabled={!canActInTurn}
+              className="m-actionbar__btn m-actionbar__btn--skill"
+            >
+              {t("table.ricochetEquip")}
+            </button>
+          ) : primarySkill && onTriggerSkill ? (
+            <button
+              type="button"
+              onClick={() => onTriggerSkill(primarySkill.id)}
+              disabled={!isPrimarySkillEnabled}
+              className={`m-actionbar__btn m-actionbar__btn--skill${
+                isSkillMode ? " m-actionbar__btn--skill-active" : ""
+              }`}
+              title={t("table.skillLabel", { name: primarySkill.name })}
+            >
+              {t("table.skillShort", undefined, "Skill")}
+            </button>
+          ) : (
+            <span className="m-actionbar__spacer" aria-hidden="true" />
+          )}
+
+          {isSkillMode ? (
+            <button
+              type="button"
+              onClick={onConfirmSkill}
+              disabled={!canConfirmSkill}
+              className="m-actionbar__btn m-actionbar__btn--skill-confirm"
+            >
+              {t("table.confirmSkill")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onPlayCard}
+              disabled={!canPlayNow}
+              className="m-actionbar__btn m-actionbar__btn--primary"
+            >
+              {primaryLabel}
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={onConfirmSkill}
-            disabled={!canConfirmSkill}
-            className="m-actionbar__btn m-actionbar__btn--skill-confirm"
+            onClick={onCancel}
+            disabled={
+              isBlocked ||
+              (!isSkillMode &&
+                (!canActInTurn ||
+                  (!selectedCard &&
+                    !selectedGreenCard &&
+                    !selectedTargetId &&
+                    !activeSkillHint &&
+                    phase3DiscardCount === 0)))
+            }
+            className="m-actionbar__btn m-actionbar__btn--secondary"
           >
-            {t("table.confirmSkill")}
+            {t("common.cancel")}
           </button>
-        ) : (
+
           <button
             type="button"
-            onClick={onPlayCard}
-            disabled={!canPlayNow}
-            className="m-actionbar__btn m-actionbar__btn--primary"
+            onClick={onEndTurn}
+            disabled={!canActInTurn || (isPhase3Discard && excessCardsCount > 0)}
+            className="m-actionbar__btn m-actionbar__btn--danger"
           >
-            {primaryLabel}
+            {t("table.endTurn")}
           </button>
-        )}
-
-        {!isSkillMode && canRicochetEquip && onRicochetEquip && (
-          <button
-            type="button"
-            onClick={onRicochetEquip}
-            disabled={!canActInTurn}
-            className="m-actionbar__btn m-actionbar__btn--skill"
-          >
-            {t("table.ricochetEquip")}
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={
-            isBlocked ||
-            (!isSkillMode &&
-              (!canActInTurn ||
-                (!selectedCard &&
-                  !selectedGreenCard &&
-                  !selectedTargetId &&
-                  !activeSkillHint &&
-                  phase3DiscardCount === 0)))
-          }
-          className="m-actionbar__btn m-actionbar__btn--secondary"
-        >
-          {t("common.cancel")}
-        </button>
-
-        <button
-          type="button"
-          onClick={onEndTurn}
-          disabled={!canActInTurn || (isPhase3Discard && excessCardsCount > 0)}
-          className="m-actionbar__btn m-actionbar__btn--danger"
-        >
-          {t("table.endTurn")}
-        </button>
+        </div>
       </div>
     </section>
   );

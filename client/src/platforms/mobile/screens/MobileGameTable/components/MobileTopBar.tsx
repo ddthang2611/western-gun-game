@@ -28,7 +28,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   onDeleteMatch,
   onBackToLobby,
 }) => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [optionsOpen, setOptionsOpen] = useState(false);
   const optionsRef = useRef<HTMLDivElement | null>(null);
 
@@ -39,8 +39,15 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
         setOptionsOpen(false);
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOptionsOpen(false);
+    };
     document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [optionsOpen]);
 
   const phaseLabel = t(
@@ -80,16 +87,19 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
         <div ref={optionsRef} className="m-topbar__options">
           <button
             type="button"
-            className="m-topbar__opt-btn"
+            className="m-topbar__btn m-topbar__btn--menu"
+            aria-haspopup="menu"
             aria-expanded={optionsOpen}
-            aria-label={t("common.options")}
             onClick={() => setOptionsOpen((prev) => !prev)}
           >
-            {locale.toUpperCase()}
+            <span className="m-topbar__btn-face">
+              {t("mobile.optionsMenu")}
+              <span className="m-topbar__caret" aria-hidden="true" />
+            </span>
           </button>
           {optionsOpen && (
-            <div className="m-topbar__opt-menu">
-              <LanguageSwitcher compact />
+            <div className="m-topbar__opt-menu" role="menu">
+              <LanguageSwitcher />
             </div>
           )}
         </div>
@@ -100,17 +110,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             onClick={onOpenCharSelect}
             className="m-topbar__btn m-topbar__btn--gold"
           >
-            {t("table.resetMock")}
-          </button>
-        )}
-
-        {!isMock && isHost && onDeleteMatch && (
-          <button
-            type="button"
-            onClick={onDeleteMatch}
-            className="m-topbar__btn m-topbar__btn--danger"
-          >
-            {t("table.deleteMatch")}
+            <span className="m-topbar__btn-face">{t("table.resetMock")}</span>
           </button>
         )}
 
@@ -119,8 +119,20 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
           onClick={onBackToLobby}
           className="m-topbar__btn"
         >
-          {isMock ? t("common.back") : t("table.lobby")}
+          <span className="m-topbar__btn-face">
+            {isMock ? t("common.back") : t("table.lobby")}
+          </span>
         </button>
+
+        {!isMock && isHost && onDeleteMatch && (
+          <button
+            type="button"
+            onClick={onDeleteMatch}
+            className="m-topbar__btn m-topbar__btn--danger m-topbar__btn--isolated"
+          >
+            <span className="m-topbar__btn-face">{t("mobile.endMatch")}</span>
+          </button>
+        )}
       </div>
     </header>
   );

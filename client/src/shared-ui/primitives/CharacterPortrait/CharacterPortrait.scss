@@ -74,7 +74,7 @@
       height: 100%;
       object-fit: cover;
       object-position: 50% 18%;
-      transform: scale(1.34);
+      transform: scale(var(--seat-portrait-scale, 1.24));
       transform-origin: 50% 18%;
     }
   }

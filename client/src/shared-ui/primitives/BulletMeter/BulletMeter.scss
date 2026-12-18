@@ -11,10 +11,14 @@
     flex-direction: column;
     gap: 2px;
     padding: var(--bullet-vertical-pad, 3px 6px);
+    height: var(--bullet-vertical-h, auto);
+    box-sizing: border-box;
 
     .bullet-meter__bullets {
       flex-direction: column;
       gap: 0;
+      height: var(--bullet-vertical-h, auto);
+      justify-content: var(--bullet-vertical-justify, center);
     }
 
     .bullet-meter__bullet {

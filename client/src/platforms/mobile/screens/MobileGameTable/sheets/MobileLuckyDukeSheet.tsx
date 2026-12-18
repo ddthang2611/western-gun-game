@@ -33,7 +33,7 @@ export const MobileLuckyDukeSheet: React.FC<MobileLuckyDukeSheetProps> = ({
   );
 
   return (
-    <MobileBottomSheet isOpen={true}>
+    <MobileBottomSheet isOpen={true} variant="center">
       <MobileBottomSheet.Header
         title={t("modals.luckyDuke.title", { reason: reasonLabel })}
         subtitle={t("modals.luckyDuke.subtitle")}

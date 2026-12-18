@@ -149,7 +149,7 @@ export function useAuthSession({
       const cleanName = name.trim();
       const cleanPin = pin.trim();
 
-      if (!cleanName) {
+      if (!cleanName || cleanName.length > 24) {
         setErrorMessage(tError({ code: "PLAYER_NAME_LENGTH" }));
         return;
       }

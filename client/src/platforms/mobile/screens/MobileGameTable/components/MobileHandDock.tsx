@@ -1,32 +1,49 @@
-import React, { useLayoutEffect, useRef } from "react";
-import type { Card, EquipmentSlot, GreenCard } from "@core/domain/types";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type {
+  Card,
+  Character,
+  EquipmentSlot,
+  GreenCard,
+} from "@core/domain/types";
 import { resolveCardTacticalTag } from "@core/domain/cardTags";
-import { getFixedEquipmentSlots } from "@core/domain/equipments";
+import {
+  getFixedEquipmentSlots,
+  getWeaponBadgeInfo,
+} from "@core/domain/equipments";
 import { useI18n } from "@core/i18n";
 import {
   CardTooltipContent,
   CardView,
+  CharacterPortrait,
   EquipmentSlotIcon,
 } from "@shared-ui/primitives";
 import { MobileCardPopover } from "../../../components/MobilePopover/MobileCardPopover";
+import { MobileJudgementBadges } from "../../../components/MobileJudgementBadges/MobileJudgementBadges";
 import "./MobileHandDock.scss";
 
-export type MobileDockTab = "hand" | "board";
+const GREEN_GRID_COLUMNS = 3;
+const HP_FLASH_MS = 420;
 
 export interface MobileHandDockProps {
-  activeTab: MobileDockTab;
-  onChangeTab: (tab: MobileDockTab) => void;
-  showSimultaneousBoard?: boolean;
   hand: Card[];
   equipments: EquipmentSlot;
   greenCards: GreenCard[];
+  characters: Character[];
+  myHp: number;
+  myMaxHp: number;
+  myJudgements: { hasJail: boolean; hasDynamite: boolean };
   selectedCardId: string | null;
   selectedCardIds?: string[];
   discardCardIds?: string[];
+  unplayableCardIds?: string[];
   concealedCardIds?: string[];
   concealedInPlayCardIds?: string[];
   selectedGreenCardId?: string | null;
   forcedPlayCardId?: string | null;
+  isCurrentTurn?: boolean;
+  isNearDeath?: boolean;
+  isGhost?: boolean;
+  isEliminated?: boolean;
   equipmentNegated?: boolean;
   isLocked?: boolean;
   onSelectCard: (card: Card) => void;
@@ -34,26 +51,35 @@ export interface MobileHandDockProps {
 }
 
 export const MobileHandDock: React.FC<MobileHandDockProps> = ({
-  activeTab,
-  onChangeTab,
-  showSimultaneousBoard = false,
   hand,
   equipments,
   greenCards,
+  characters,
+  myHp,
+  myMaxHp,
+  myJudgements,
   selectedCardId,
   selectedCardIds,
   discardCardIds,
+  unplayableCardIds,
   concealedCardIds,
   concealedInPlayCardIds,
   selectedGreenCardId,
   forcedPlayCardId,
+  isCurrentTurn = false,
+  isNearDeath = false,
+  isGhost = false,
+  isEliminated = false,
   equipmentNegated = false,
   isLocked = false,
   onSelectCard,
   onTriggerGreenCard,
 }) => {
-  const { t, tCard } = useI18n();
+  const { t, tCard, tChar } = useI18n();
+  const [hpFlash, setHpFlash] = useState<"loss" | "gain" | null>(null);
+  const prevHpRef = useRef(myHp);
   const fanRef = useRef<HTMLDivElement | null>(null);
+  const unplayableSet = new Set(unplayableCardIds || []);
   const visibleHand = concealedCardIds?.length
     ? hand.filter((c) => !concealedCardIds.includes(c.id))
     : hand;
@@ -67,8 +93,26 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
         (g) => !concealedSet.has(g.card.id) && !concealedSet.has(g.id)
       )
     : greenCards;
-  const installedCount =
-    equipSlots.filter((s) => Boolean(s.card)).length + visibleGreens.length;
+  const greenSlotTotal =
+    Math.ceil(visibleGreens.length / GREEN_GRID_COLUMNS) * GREEN_GRID_COLUMNS;
+  const displayChars = characters.slice(0, 2);
+  const handLocked = isLocked || isEliminated;
+
+  // Short flash on HP change replaces the bullet meter feedback
+  useEffect(() => {
+    const prev = prevHpRef.current;
+    prevHpRef.current = myHp;
+    if (prev === myHp) return;
+    const startId = window.setTimeout(
+      () => setHpFlash(myHp < prev ? "loss" : "gain"),
+      0
+    );
+    const endId = window.setTimeout(() => setHpFlash(null), HP_FLASH_MS);
+    return () => {
+      window.clearTimeout(startId);
+      window.clearTimeout(endId);
+    };
+  }, [myHp]);
 
   useLayoutEffect(() => {
     const fanEl = fanRef.current;
@@ -84,22 +128,19 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
         (parseFloat(style.paddingLeft) || 0) +
         (parseFloat(style.paddingRight) || 0);
       const availableW = Math.max(0, fanEl.clientWidth - paddingX);
-      const gap = parseFloat(style.columnGap || style.gap) || 6;
+      const gap = parseFloat(style.columnGap || style.gap) || 4;
       const cardEl = fanEl.querySelector<HTMLElement>(".game-card");
       const cardW = cardEl
         ? cardEl.offsetWidth || cardEl.getBoundingClientRect().width
-        : 82;
+        : 76;
       const totalW = handCount * cardW + Math.max(0, handCount - 1) * gap;
       if (totalW <= availableW) {
         fanEl.style.setProperty("--m-hand-overlap", "0px");
         return;
       }
-      // Always expose >= 48px for touch tapping
-      const maxOverlap = Math.max(0, Math.floor(cardW - 48));
-      const overlap = -Math.min(
-        maxOverlap,
-        Math.ceil((totalW - availableW) / Math.max(1, handCount - 1))
-      );
+      // Last card fully visible; remaining width split evenly across the rest
+      const step = Math.max(0, availableW - cardW) / (handCount - 1);
+      const overlap = Math.floor((step - cardW - gap) * 100) / 100;
       fanEl.style.setProperty("--m-hand-overlap", `${overlap}px`);
     };
 
@@ -114,181 +155,239 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
       observer?.disconnect();
       window.removeEventListener("resize", updateOverlap);
     };
-  }, [handCount, activeTab, showSimultaneousBoard]);
+  }, [handCount]);
 
-  const showBoard = showSimultaneousBoard || activeTab === "board";
-  const showHand = showSimultaneousBoard || activeTab === "hand";
+  const identityTone = isEliminated
+    ? " m-dock__identity--eliminated"
+    : isNearDeath && !isGhost
+    ? " m-dock__identity--near-death"
+    : isCurrentTurn
+    ? " m-dock__identity--active-turn"
+    : isGhost
+    ? " m-dock__identity--ghost"
+    : "";
 
   return (
-    <footer className="m-dock" aria-label="Hand & Board">
-      {!showSimultaneousBoard && (
-        <div className="m-dock__tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "hand"}
-            onClick={() => onChangeTab("hand")}
-            data-flight-anchor={showHand ? undefined : "my-hand"}
-            className={`m-dock__tab${
-              activeTab === "hand" ? " m-dock__tab--active" : ""
-            }`}
-          >
-            {t("mobile.handTab", undefined, "Hand")} ({handCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "board"}
-            onClick={() => onChangeTab("board")}
-            data-flight-anchor={showBoard ? undefined : "my-equip"}
-            className={`m-dock__tab${
-              activeTab === "board" ? " m-dock__tab--active" : ""
-            }`}
-          >
-            {t("mobile.boardTab", undefined, "Board")} ({installedCount})
-          </button>
-        </div>
-      )}
-
+    <footer className="m-dock" aria-label="Player Console">
       <div
-        className={`m-dock__content${
-          showSimultaneousBoard ? " m-dock__content--split" : ""
+        className={`m-dock__greens-grid${
+          greenSlotTotal === 0 ? " m-dock__greens-grid--empty" : ""
         }`}
+        data-flight-anchor="my-green"
       >
-        {showBoard && (
-          <div
-            className={`m-dock__board${
-              equipmentNegated ? " m-dock__board--negated" : ""
-            }`}
-          >
-            <div className="m-dock__equip-grid" data-flight-anchor="my-equip">
-              {equipSlots.map((slot) => {
-                if (!slot.card) {
-                  return (
-                    <div
-                      key={slot.slotKey}
-                      data-flight-anchor={`my-equip-${slot.slotKey}`}
-                      className="m-dock__slot m-dock__slot--empty"
-                    >
-                      <EquipmentSlotIcon
-                        slotKey={slot.slotKey}
-                        active={false}
-                        size={16}
-                      />
-                    </div>
-                  );
+        {Array.from({ length: greenSlotTotal }).map((_, idx) => {
+          const green = visibleGreens[idx];
+          if (!green) {
+            return (
+              <div
+                key={`empty-green-${idx}`}
+                className="m-dock__green-slot m-dock__green-slot--empty"
+              />
+            );
+          }
+          const loc = tCard(green.card);
+          const isSelected = selectedGreenCardId === green.id;
+          return (
+            <MobileCardPopover
+              key={green.id}
+              touchMode="hold"
+              content={
+                <CardTooltipContent
+                  tacticalTag={resolveCardTacticalTag(green.card)}
+                  primaryDesc={loc.primary.desc || green.card.desc}
+                  secondaryDesc={loc.secondary?.desc}
+                />
+              }
+            >
+              <button
+                type="button"
+                disabled={handLocked || green.isDelay}
+                onClick={() => {
+                  if (!handLocked && !green.isDelay) {
+                    onTriggerGreenCard(green);
+                  }
+                }}
+                className={[
+                  "m-dock__green-slot",
+                  green.isDelay
+                    ? "m-dock__green-slot--delay"
+                    : "m-dock__green-slot--ready",
+                  isSelected ? "m-dock__green-slot--selected" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <span className="m-dock__green-name">
+                  {loc.primary.name || green.card.name}
+                </span>
+              </button>
+            </MobileCardPopover>
+          );
+        })}
+      </div>
+
+      <div className="m-dock__console">
+        <div
+          className={`m-dock__equip-grid${
+            equipmentNegated ? " m-dock__equip-grid--negated" : ""
+          }`}
+          data-flight-anchor="my-equip"
+        >
+          {equipSlots.map((slot) => {
+            if (!slot.card) {
+              return (
+                <div
+                  key={slot.slotKey}
+                  data-flight-anchor={`my-equip-${slot.slotKey}`}
+                  className="m-dock__slot m-dock__slot--empty"
+                >
+                  <EquipmentSlotIcon
+                    slotKey={slot.slotKey}
+                    active={false}
+                    size={13}
+                  />
+                </div>
+              );
+            }
+            const loc = tCard(slot.card);
+            const weaponInfo =
+              slot.slotKey === "weapon" ? getWeaponBadgeInfo(slot.card) : null;
+            return (
+              <MobileCardPopover
+                key={slot.slotKey}
+                touchMode="hold"
+                content={
+                  <CardTooltipContent
+                    tacticalTag={resolveCardTacticalTag(slot.card)}
+                    primaryDesc={loc.primary.desc || slot.card.desc}
+                    secondaryDesc={loc.secondary?.desc}
+                  />
                 }
-                const loc = tCard(slot.card);
-                return (
-                  <MobileCardPopover
-                    key={slot.slotKey}
-                    touchMode="tap"
-                    content={
-                      <CardTooltipContent
-                        tacticalTag={resolveCardTacticalTag(slot.card)}
-                        primaryDesc={loc.primary.desc || slot.card.desc}
-                        secondaryDesc={loc.secondary?.desc}
-                      />
-                    }
-                  >
-                    <div
-                      data-flight-anchor={`my-equip-${slot.slotKey}`}
-                      className="m-dock__slot m-dock__slot--occupied"
-                    >
-                      <EquipmentSlotIcon
-                        slotKey={slot.slotKey}
-                        active
-                        size={16}
-                      />
-                      <span className="m-dock__slot-name">{slot.card.name}</span>
-                    </div>
-                  </MobileCardPopover>
-                );
-              })}
-            </div>
+              >
+                <div
+                  data-flight-anchor={`my-equip-${slot.slotKey}`}
+                  className="m-dock__slot m-dock__slot--occupied"
+                >
+                  <EquipmentSlotIcon
+                    slotKey={slot.slotKey}
+                    active={true}
+                    size={13}
+                  />
+                  {weaponInfo && (
+                    <span className="m-dock__weapon-meta">
+                      {weaponInfo.rangeText}
+                      {weaponInfo.isUnlimited ? "∞" : ""}
+                    </span>
+                  )}
+                </div>
+              </MobileCardPopover>
+            );
+          })}
+        </div>
 
-            {visibleGreens.length > 0 && (
-              <div className="m-dock__green-row" data-flight-anchor="my-green">
-                {visibleGreens.map((g) => {
-                  const loc = tCard(g.card);
-                  const isSelected = selectedGreenCardId === g.id;
-                  return (
-                    <MobileCardPopover
-                      key={g.id}
-                      touchMode="hold"
-                      content={
-                        <CardTooltipContent
-                          tacticalTag={resolveCardTacticalTag(g.card)}
-                          primaryDesc={loc.primary.desc || g.card.desc}
-                          secondaryDesc={loc.secondary?.desc}
-                        />
+        <div className="m-dock__hand" data-flight-anchor="my-hand">
+          <div ref={fanRef} className="m-dock__fan">
+            {visibleHand.map((card, idx) => {
+              const isSelected =
+                selectedCardId === card.id ||
+                Boolean(selectedCardIds?.includes(card.id));
+              const isDiscardCost = Boolean(discardCardIds?.includes(card.id));
+              const isUnplayable = unplayableSet.has(card.id);
+              const isForced = Boolean(
+                forcedPlayCardId && forcedPlayCardId === card.id
+              );
+              const isLast = idx === visibleHand.length - 1;
+              return (
+                <div
+                  key={card.id}
+                  data-flight-anchor={isLast ? "my-hand-last" : undefined}
+                  className={[
+                    "m-dock__card-wrap",
+                    isSelected || isDiscardCost
+                      ? "m-dock__card-wrap--selected"
+                      : "",
+                    isForced ? "m-dock__card-wrap--forced" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <CardView
+                    card={card}
+                    isSelected={isSelected}
+                    isDiscardCost={isDiscardCost}
+                    isPlayable={!handLocked && !isUnplayable}
+                    isDisabled={handLocked || isUnplayable}
+                    onClick={() => {
+                      if (!handLocked && !isUnplayable) {
+                        onSelectCard(card);
                       }
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!isLocked) onTriggerGreenCard(g);
-                        }}
-                        className={[
-                          "m-dock__green-btn",
-                          g.isDelay
-                            ? "m-dock__green-btn--delay"
-                            : "m-dock__green-btn--ready",
-                          isSelected ? "m-dock__green-btn--selected" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        {g.card.name}
-                      </button>
-                    </MobileCardPopover>
-                  );
-                })}
-              </div>
-            )}
+                    }}
+                  />
+                </div>
+              );
+            })}
           </div>
-        )}
+        </div>
 
-        {showHand && (
-          <div className="m-dock__hand" data-flight-anchor="my-hand">
-            <div ref={fanRef} className="m-dock__fan">
-              {visibleHand.map((card, idx) => {
-                const isSelected =
-                  selectedCardId === card.id ||
-                  Boolean(selectedCardIds?.includes(card.id));
-                const isDiscardCost = Boolean(discardCardIds?.includes(card.id));
-                const isForced = Boolean(
-                  forcedPlayCardId && forcedPlayCardId === card.id
-                );
-                const isLast = idx === visibleHand.length - 1;
-                return (
-                  <div
-                    key={card.id}
-                    data-flight-anchor={isLast ? "my-hand-last" : undefined}
-                    className={[
-                      "m-dock__card-wrap",
-                      isSelected || isDiscardCost
-                        ? "m-dock__card-wrap--selected"
-                        : "",
-                      isForced ? "m-dock__card-wrap--forced" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    <CardView
-                      card={card}
-                      isSelected={isSelected}
-                      isDiscardCost={isDiscardCost}
-                      onClick={() => {
-                        if (!isLocked) onSelectCard(card);
-                      }}
+        <div
+          className={`m-dock__identity${identityTone}`}
+          data-flight-anchor="my-characters"
+        >
+          <div
+            className={`m-dock__portraits${
+              displayChars.length > 1 ? " m-dock__portraits--dual" : ""
+            }`}
+            data-target-origin="player"
+          >
+            {displayChars.map((ch, idx) => {
+              const loc = tChar(ch);
+              return (
+                <MobileCardPopover
+                  key={ch.id}
+                  touchMode="hold"
+                  className={`m-dock__portrait-slot m-dock__portrait-slot--${
+                    idx === 0 ? "front" : "back"
+                  }`}
+                  title={loc.primary.name || ch.name}
+                  content={
+                    <CardTooltipContent
+                      primaryDesc={loc.primary.desc || ch.desc}
+                      secondaryDesc={loc.secondary?.desc}
                     />
-                  </div>
-                );
-              })}
-            </div>
+                  }
+                >
+                  <CharacterPortrait character={ch} size="console" />
+                </MobileCardPopover>
+              );
+            })}
+            <MobileJudgementBadges
+              hasJail={myJudgements.hasJail}
+              hasDynamite={myJudgements.hasDynamite}
+              size="console"
+              flightAnchor="my-judgements"
+            />
           </div>
-        )}
+
+          {isEliminated ? (
+            <span className="m-dock__hp m-dock__hp--dead">
+              {t("table.deadTag")}
+            </span>
+          ) : (
+            <span
+              role="img"
+              aria-label={`${myHp} of ${myMaxHp} HP`}
+              className={[
+                "m-dock__hp",
+                myHp <= 1 ? "m-dock__hp--critical" : "",
+                hpFlash ? `m-dock__hp--flash-${hpFlash}` : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              {myHp}/{myMaxHp}
+            </span>
+          )}
+        </div>
       </div>
     </footer>
   );

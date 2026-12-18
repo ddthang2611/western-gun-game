@@ -2,56 +2,159 @@
 
 .m-dock {
   flex-shrink: 0;
+  min-width: 0;
   background-color: rgba(18, 12, 9, 0.96);
   border-top: 1px solid $western-border-wood;
-  padding: 4px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 5px 6px calc(6px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   box-sizing: border-box;
 
-  &__tabs {
+  &__greens-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 22px;
+    gap: 4px;
+    max-height: 48px;
+    overflow-y: auto;
+    scrollbar-width: none;
 
-  &__tab {
-    min-height: 36px;
-    border-radius: 6px;
-    border: 1px solid $western-border-wood;
-    background-color: rgba(34, 24, 18, 0.9);
-    color: $western-text-muted;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
+    &--empty {
+      display: none;
+    }
 
-    &--active {
-      border-color: $western-border-gold;
-      background-color: rgba(212, 163, 75, 0.2);
-      color: $western-text-gold;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    > .mobile-popover {
+      display: flex;
+      min-width: 0;
     }
   }
 
-  &__content--split {
-    display: grid;
-    grid-template-columns: minmax(220px, 0.85fr) 1.4fr;
-    gap: 8px;
+  &__green-slot {
+    width: 100%;
+    height: 22px;
+    min-width: 0;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
     align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    cursor: pointer;
+
+    &--empty {
+      border: 1px dashed rgba(94, 67, 45, 0.42);
+      background-color: rgba(16, 11, 8, 0.52);
+      cursor: default;
+    }
+
+    &--ready {
+      border: 1px solid #4ade80;
+      background-color: rgba(34, 197, 94, 0.28);
+      color: #f0fdf4;
+    }
+
+    &--delay {
+      border: 1px solid rgba(74, 105, 82, 0.42);
+      background-color: rgba(12, 18, 14, 0.85);
+      color: #9ca3af;
+      opacity: 0.62;
+      cursor: not-allowed;
+    }
+
+    &--selected {
+      border-color: $western-border-focus;
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
+    }
+  }
+
+  &__green-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__console {
+    display: grid;
+    grid-template-columns: 78px minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  &__equip-grid {
+    width: 78px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, 30px);
+    gap: 3px;
+    align-content: center;
+
+    &--negated {
+      opacity: 0.45;
+      filter: grayscale(0.75);
+    }
+
+    > .mobile-popover {
+      display: flex;
+      min-width: 0;
+    }
+  }
+
+  &__slot {
+    width: 100%;
+    height: 30px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    box-sizing: border-box;
+    min-width: 0;
+
+    &--empty {
+      border: 1px dashed rgba(94, 67, 45, 0.42);
+      background-color: rgba(16, 11, 8, 0.52);
+      opacity: 0.72;
+    }
+
+    &--occupied {
+      border: 1px solid $western-border-gold;
+      background-color: rgba(212, 163, 75, 0.22);
+      color: $western-text-gold;
+      cursor: pointer;
+    }
+  }
+
+  &__weapon-meta {
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+    color: $western-text-gold;
   }
 
   &__hand {
-    width: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
     overflow: hidden;
   }
 
   &__fan {
+    width: 100%;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 8px 6px 4px;
+    padding: 5px 2px 3px;
     scrollbar-width: none;
 
     &::-webkit-scrollbar {
@@ -80,89 +183,112 @@
     &--forced .game-card {
       box-shadow: 0 0 0 2.5px #f59e0b, 0 0 12px rgba(245, 158, 11, 0.85);
     }
+
+    // Solid dimming so overlapped cards do not show through
+    .game-card--disabled {
+      opacity: 1;
+      filter: grayscale(0.7) brightness(0.55);
+    }
   }
 
-  &__board {
+  &__identity {
+    --character-portrait-w: calc(var(--m-hand-card-w, 74px) * 0.86);
+    padding: 4px;
+    border-radius: 7px;
+    border: 1px solid $western-border-wood;
+    background-color: rgba(28, 20, 15, 0.94);
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 4px 2px;
-
-    &--negated .m-dock__equip-grid {
-      opacity: 0.45;
-      filter: grayscale(0.75);
-    }
-  }
-
-  &__equip-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px;
-
-    > .mobile-popover {
-      display: flex;
-      min-width: 0;
-    }
-  }
-
-  &__slot {
-    width: 100%;
-    min-height: 36px;
-    padding: 0 8px;
-    border-radius: 5px;
-    border: 1px solid rgba(94, 67, 45, 0.42);
-    background-color: rgba(16, 11, 8, 0.55);
-    display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: space-between;
+    gap: 2px;
     box-sizing: border-box;
-    min-width: 0;
-    font-size: 12px;
 
-    &--occupied {
-      border-color: $western-border-gold;
-      background-color: rgba(212, 163, 75, 0.18);
-      color: $western-text-gold;
-      font-weight: 700;
+    &--active-turn {
+      border-color: #a3e635;
+      box-shadow: 0 0 8px rgba(163, 230, 53, 0.45);
+    }
+
+    &--near-death {
+      border-color: #ef4444;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.72);
+    }
+
+    &--ghost {
+      border-style: dashed;
+      border-color: rgba(125, 211, 252, 0.72);
+    }
+
+    &--eliminated {
+      border-color: rgba(120, 113, 108, 0.7);
+
+      .m-dock__portraits {
+        filter: grayscale(1) brightness(0.6);
+      }
     }
   }
 
-  &__slot-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-  }
-
-  &__green-row {
+  &__portraits {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    flex-shrink: 0;
+
+    &--dual {
+      padding-left: 8px;
+    }
   }
 
-  &__green-btn {
-    min-height: 36px;
-    padding: 0 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
+  &__portrait-slot {
+    display: flex;
 
-    &--ready {
-      border: 1.5px solid #4ade80;
-      background-color: rgba(34, 197, 94, 0.3);
-      color: #f0fdf4;
+    &--back {
+      position: absolute;
+      top: -3px;
+      left: 0;
+      z-index: 0;
+      filter: brightness(0.8);
     }
 
-    &--delay {
-      border: 1px solid rgba(74, 105, 82, 0.45);
-      background-color: rgba(12, 18, 14, 0.88);
-      color: #9ca3af;
+    &--front {
+      position: relative;
+      z-index: 1;
     }
 
-    &--selected {
-      border-color: $western-border-focus;
-      box-shadow: 0 0 10px rgba(250, 204, 21, 0.65);
+    .char-portrait__frame {
+      border-radius: 5px;
+    }
+  }
+
+  &__hp {
+    height: 16px;
+    font-size: 13px;
+    font-weight: 900;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+    color: $western-text-gold;
+    text-align: center;
+    border-radius: 4px;
+    padding: 0 4px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+
+    &--critical {
+      color: #ef4444;
+    }
+
+    &--flash-loss {
+      background-color: rgba(239, 68, 68, 0.85);
+      color: #ffffff;
+    }
+
+    &--flash-gain {
+      background-color: rgba(34, 197, 94, 0.85);
+      color: #ffffff;
+    }
+
+    &--dead {
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      color: #a8a29e;
     }
   }
 }

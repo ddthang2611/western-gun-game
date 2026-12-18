@@ -5,6 +5,7 @@ const SheetTitleContext = createContext<string | undefined>(undefined);
 
 export interface MobileBottomSheetProps {
   isOpen?: boolean;
+  variant?: "sheet" | "center" | "peek";
   onClose?: () => void;
   children: React.ReactNode;
 }
@@ -67,6 +68,7 @@ type MobileBottomSheetComponent = React.FC<MobileBottomSheetProps> & {
 
 export const MobileBottomSheet: MobileBottomSheetComponent = ({
   isOpen = true,
+  variant = "sheet",
   onClose,
   children,
 }) => {
@@ -77,14 +79,23 @@ export const MobileBottomSheet: MobileBottomSheetComponent = ({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
+    // Peek stays non-modal so the table remains visible and usable
+    const wantsModal = variant !== "peek";
     if (isOpen) {
+      if (dialog.open && dialog.matches(":modal") !== wantsModal) {
+        dialog.close();
+      }
       if (!dialog.open) {
-        dialog.showModal();
+        if (wantsModal) {
+          dialog.showModal();
+        } else {
+          dialog.show();
+        }
       }
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [isOpen]);
+  }, [isOpen, variant]);
 
   if (!isOpen) return null;
 
@@ -92,7 +103,7 @@ export const MobileBottomSheet: MobileBottomSheetComponent = ({
     <SheetTitleContext.Provider value={titleId}>
       <dialog
         ref={dialogRef}
-        className="mobile-sheet"
+        className={`mobile-sheet mobile-sheet--${variant}`}
         aria-labelledby={titleId}
         onCancel={(e) => {
           e.preventDefault();
@@ -105,7 +116,9 @@ export const MobileBottomSheet: MobileBottomSheetComponent = ({
         }}
       >
         <div className="mobile-sheet__panel">
-          <div className="mobile-sheet__handle" aria-hidden="true" />
+          {variant === "sheet" && (
+            <div className="mobile-sheet__handle" aria-hidden="true" />
+          )}
           {children}
         </div>
       </dialog>

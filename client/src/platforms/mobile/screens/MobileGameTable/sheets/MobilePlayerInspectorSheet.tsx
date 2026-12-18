@@ -14,6 +14,7 @@ import {
 } from "@shared-ui/primitives";
 import { MobileBottomSheet } from "../../../components/MobileBottomSheet/MobileBottomSheet";
 import { MobileCardPopover } from "../../../components/MobilePopover/MobileCardPopover";
+import { MobileJudgementBadges } from "../../../components/MobileJudgementBadges/MobileJudgementBadges";
 import "./MobileSheets.scss";
 
 export interface MobilePlayerInspectorSheetProps {
@@ -30,7 +31,8 @@ export const MobilePlayerInspectorSheet: React.FC<
   if (!player) return null;
 
   const isDead = Boolean(player.isDead || (player.hp <= 0 && !player.isGhost));
-  const dist = player.distanceFromMe ?? 1;
+  const dist = player.distanceFromMe;
+  const hasDistance = !isDead && typeof dist === "number" && dist < 99;
   const fixedSlots = getFixedEquipmentSlots(player.equipments);
   const subtitleParts = [
     player.isSheriff
@@ -40,7 +42,7 @@ export const MobilePlayerInspectorSheet: React.FC<
       : null,
     isDead ? t("modals.gameOver.eliminated") : `${player.hp}/${player.maxHp} HP`,
     t("table.handCount", { count: player.handCount }, `${player.handCount} cards`),
-    t("table.distance", { dist }, `Dist: ${dist}`),
+    hasDistance ? t("table.distance", { dist }, `Dist: ${dist}`) : null,
   ].filter(Boolean);
 
   return (
@@ -50,8 +52,9 @@ export const MobilePlayerInspectorSheet: React.FC<
         subtitle={subtitleParts.join(" · ")}
         extra={
           <div className="m-sheet__inspector-badges">
-            {player.isSheriff && <Badge variant="warning">SHERIFF</Badge>}
-            {player.isGhost && <Badge variant="danger">GHOST</Badge>}
+            {player.isGhost && (
+              <Badge variant="danger">{t("table.ghostTag")}</Badge>
+            )}
           </div>
         }
       />
@@ -60,17 +63,29 @@ export const MobilePlayerInspectorSheet: React.FC<
         <Panel>
           <div className="m-sheet__inspector-character">
             <div className="m-sheet__inspector-chars">
-              {player.characters.map((ch) => {
+              {player.characters.map((ch, idx) => {
                 const charLoc = tChar(ch);
                 return (
                   <div key={ch.id} className="m-sheet__inspector-char">
-                    <CharacterPortrait character={ch} size="console" />
-                    <div className="m-sheet__source-meta">
-                      <strong>{charLoc.primary.name}</strong>
-                      <div className="m-sheet__source-desc">
-                        {charLoc.primary.desc}
-                      </div>
-                    </div>
+                    <MobileCardPopover
+                      touchMode="hold"
+                      title={charLoc.primary.name || ch.name}
+                      content={
+                        <CardTooltipContent
+                          primaryDesc={charLoc.primary.desc || ch.desc}
+                          secondaryDesc={charLoc.secondary?.desc}
+                        />
+                      }
+                    >
+                      <CharacterPortrait character={ch} size="console" />
+                    </MobileCardPopover>
+                    {idx === 0 && (
+                      <MobileJudgementBadges
+                        hasJail={Boolean(player.hasJail)}
+                        hasDynamite={Boolean(player.hasDynamite)}
+                        size="console"
+                      />
+                    )}
                   </div>
                 );
               })}
@@ -83,18 +98,6 @@ export const MobilePlayerInspectorSheet: React.FC<
             />
           </div>
         </Panel>
-
-        {(player.hasJail || player.hasDynamite || (player.judgements?.length ?? 0) > 0) && (
-          <Panel>
-            <div className="m-sheet__section-label">
-              {t("modals.picker.trapsTitle", undefined, "Judgement Traps")}
-            </div>
-            <div className="m-sheet__inspector-chips">
-              {player.hasJail && <Badge variant="info">JAIL</Badge>}
-              {player.hasDynamite && <Badge variant="danger">DYNAMITE</Badge>}
-            </div>
-          </Panel>
-        )}
 
         <Panel>
           <div className="m-sheet__section-label">
@@ -118,7 +121,7 @@ export const MobilePlayerInspectorSheet: React.FC<
                 >
                   {card && loc ? (
                     <MobileCardPopover
-                      touchMode="tap"
+                      touchMode="hold"
                       title={loc.primary.name}
                       content={
                         <CardTooltipContent
@@ -142,9 +145,11 @@ export const MobilePlayerInspectorSheet: React.FC<
                       </div>
                     </MobileCardPopover>
                   ) : (
-                    <div className="m-sheet__inspector-slot-inner m-sheet__inspector-slot-inner--empty">
+                    <div
+                      className="m-sheet__inspector-slot-inner m-sheet__inspector-slot-inner--empty"
+                      aria-label={t(`equipSlots.${slot.slotKey}`, undefined, slot.label)}
+                    >
                       <EquipmentSlotIcon slotKey={slot.slotKey} size={14} />
-                      <span>{t(`equipSlots.${slot.slotKey}`, undefined, slot.label)}</span>
                     </div>
                   )}
                 </div>
@@ -165,7 +170,7 @@ export const MobilePlayerInspectorSheet: React.FC<
                 return (
                   <MobileCardPopover
                     key={g.card.id}
-                    touchMode="tap"
+                    touchMode="hold"
                     title={loc.primary.name}
                     content={
                       <CardTooltipContent

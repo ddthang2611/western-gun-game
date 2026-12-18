@@ -375,7 +375,7 @@ export function useTableAnimations(
               entry.actorPlayerId
             );
           }
-          const readPauseMs = entry.kind === "CHECK_RESULT" ? 1050 : 380;
+          const readPauseMs = entry.kind === "CHECK_RESULT" ? 2400 : 380;
           scheduleTimeout(() => {
             setPendingReadPauseCount((c) => Math.max(0, c - 1));
           }, readPauseMs);

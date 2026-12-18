@@ -37,7 +37,7 @@ export const MobileTurnPromptSheet: React.FC<MobileTurnPromptSheetProps> = (
   if (p.activeKind === "VERA_CUSTER_COPY" && turnStartChoice) {
     const available = turnStartChoice.availableCharacters || [];
     return (
-      <MobileBottomSheet isOpen={true}>
+      <MobileBottomSheet isOpen={true} variant="center">
         <MobileBottomSheet.Header title={t("modals.prompt.veraTitle")} />
         <MobileBottomSheet.Body>
           <div className="m-sheet__list">
@@ -81,7 +81,7 @@ export const MobileTurnPromptSheet: React.FC<MobileTurnPromptSheetProps> = (
 
   if (p.activeKind === "BLOOD_BROTHERS") {
     return (
-      <MobileBottomSheet isOpen={true}>
+      <MobileBottomSheet isOpen={true} variant="center">
         <MobileBottomSheet.Header
           title={t("modals.prompt.bloodBrothersTitle")}
         />
@@ -129,7 +129,7 @@ export const MobileTurnPromptSheet: React.FC<MobileTurnPromptSheetProps> = (
 
   if (p.activeKind === "PEYOTE_GUESS" && phase1Choice) {
     return (
-      <MobileBottomSheet isOpen={true}>
+      <MobileBottomSheet isOpen={true} variant="center">
         <MobileBottomSheet.Header title={t("modals.prompt.peyoteTitle")} />
         <MobileBottomSheet.Body>
           {phase1Choice.drawnSoFar && phase1Choice.drawnSoFar.length > 0 && (
@@ -169,7 +169,7 @@ export const MobileTurnPromptSheet: React.FC<MobileTurnPromptSheetProps> = (
 
   if (p.activeKind === "KIT_CARLSON_PICK") {
     return (
-      <MobileBottomSheet isOpen={true}>
+      <MobileBottomSheet isOpen={true} variant="center">
         <MobileBottomSheet.Header
           title={t("modals.prompt.kitTitle", { count: p.kitNeededCount })}
         />
@@ -204,7 +204,7 @@ export const MobileTurnPromptSheet: React.FC<MobileTurnPromptSheetProps> = (
 
   if (p.activeKind === "RANCH_EXCHANGE") {
     return (
-      <MobileBottomSheet isOpen={true}>
+      <MobileBottomSheet isOpen={true} variant="center">
         <MobileBottomSheet.Header title={t("modals.prompt.ranchTitle")} />
         <MobileBottomSheet.Body>
           <div className="m-sheet__cards-row">
@@ -237,7 +237,7 @@ export const MobileTurnPromptSheet: React.FC<MobileTurnPromptSheetProps> = (
   if (!phase1Choice) return null;
 
   return (
-    <MobileBottomSheet isOpen={true}>
+    <MobileBottomSheet isOpen={true} variant="center">
       <MobileBottomSheet.Header title={t("modals.prompt.drawTitle")} />
       <MobileBottomSheet.Body>
         {phase1Choice.options.includes("PEDRO_DISCARD_AND_DECK") &&

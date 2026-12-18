@@ -1,14 +1,24 @@
-import React, { useState } from "react";
-import type { ActiveEventInfo, Card, InFlightCard, RoleType } from "@core/domain/types";
-import { resolveCardTacticalTag } from "@core/domain/cardTags";
+import React from "react";
+import type { ActiveEventInfo, Card, RoleType } from "@core/domain/types";
 import { useI18n } from "@core/i18n";
-import { CardTooltipContent, InFlightChain } from "@shared-ui/primitives";
+import {
+  CardTooltipContent,
+  DeputyBadgeIcon,
+  OutlawSkullIcon,
+  RenegadeDaggerIcon,
+  SheriffBadgeIcon,
+} from "@shared-ui/primitives";
 import { MobileCardPopover } from "../../../components/MobilePopover/MobileCardPopover";
 import "./MobileArenaStrip.scss";
 
+const ROLE_ICONS: Record<RoleType, React.FC<{ size?: number; className?: string }>> = {
+  sheriff: SheriffBadgeIcon,
+  deputy: DeputyBadgeIcon,
+  outlaw: OutlawSkullIcon,
+  renegade: RenegadeDaggerIcon,
+};
+
 export interface MobileArenaStripProps {
-  cards: InFlightCard[];
-  isExiting?: boolean;
   deckCount: number;
   discardCount: number;
   topDiscard?: Card;
@@ -18,11 +28,11 @@ export interface MobileArenaStripProps {
   activeEvent?: ActiveEventInfo | null;
   direction?: 1 | -1;
   onOpenCombatLog: () => void;
+  onOpenDeckModal: () => void;
+  onOpenDiscardModal: () => void;
 }
 
 export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
-  cards,
-  isExiting = false,
   deckCount,
   discardCount,
   topDiscard,
@@ -32,78 +42,84 @@ export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
   activeEvent,
   direction = 1,
   onOpenCombatLog,
+  onOpenDeckModal,
+  onOpenDiscardModal,
 }) => {
-  const { t, tCard, tEvent, tRole } = useI18n();
-  const [roleRevealed, setRoleRevealed] = useState(false);
-  const topLoc = topDiscard ? tCard(topDiscard) : null;
+  const { t, tEvent, tRole } = useI18n();
+  const MyRoleIcon = myRole ? ROLE_ICONS[myRole] : null;
   const eventLoc = activeEvent ? tEvent(activeEvent) : null;
 
   return (
-    <section className="m-arena" aria-label="Arena & Piles">
-      <div className="m-arena__chain">
-        <InFlightChain cards={cards} isExiting={isExiting} />
-      </div>
-
+    <section className="m-arena" aria-label="Piles & Role Bar">
       <div className="m-arena__strip">
-        <div
+        <button
+          type="button"
           className="m-arena__pile m-arena__pile--deck"
           data-flight-anchor="draw-pile"
-          title={t("table.deckLabel", { count: deckCount })}
+          onClick={onOpenDeckModal}
+          aria-label={t("table.deckLabel", { count: deckCount })}
         >
-          <span className="m-arena__pile-title">{t("table.deckShort")}</span>
-          <strong className="m-arena__pile-val">{deckCount}</strong>
-        </div>
-
-        {topDiscard && topLoc ? (
-          <MobileCardPopover
-            touchMode="tap"
-            content={
-              <CardTooltipContent
-                tacticalTag={resolveCardTacticalTag(topDiscard)}
-                primaryDesc={topLoc.primary.desc || topDiscard.desc}
-                secondaryDesc={topLoc.secondary?.desc}
-              />
-            }
-          >
-            <div
-              className="m-arena__pile m-arena__pile--discard"
-              data-flight-anchor="discard-pile"
-            >
-              <span className="m-arena__pile-title">
-                {t("table.discardShort")}
-              </span>
-              <strong className="m-arena__pile-val">{discardCount}</strong>
-            </div>
-          </MobileCardPopover>
-        ) : (
-          <div
-            className="m-arena__pile m-arena__pile--discard"
-            data-flight-anchor="discard-pile"
-          >
-            <span className="m-arena__pile-title">
-              {t("table.discardShort")}
-            </span>
-            <strong className="m-arena__pile-val">{discardCount}</strong>
-          </div>
-        )}
+          <img
+            src="/assets/images/ui/card_back.png"
+            alt={t("table.deckShort")}
+            className="m-arena__pile-img"
+            draggable={false}
+          />
+          <strong className="m-arena__pile-count">{deckCount}</strong>
+        </button>
 
         <button
           type="button"
-          className="m-arena__pill m-arena__pill--role"
-          onClick={() => setRoleRevealed((prev) => !prev)}
+          className="m-arena__pile m-arena__pile--discard"
+          data-flight-anchor="discard-pile"
+          onClick={onOpenDiscardModal}
+          aria-label={t("table.discardLabel", { count: discardCount })}
         >
-          <span>
-            {roleRevealed
-              ? myRole
-                ? tRole(myRole)
-                : t("table.assigningRole")
-              : `${roleCounts.police}L/${roleCounts.outlaw}O/${roleCounts.renegade}R`}
-          </span>
+          <img
+            src={topDiscard?.image || "/assets/images/ui/card_back.png"}
+            alt={t("table.discardShort")}
+            className={`m-arena__pile-img${
+              topDiscard?.image ? "" : " m-arena__pile-img--empty"
+            }`}
+            draggable={false}
+          />
+          <strong className="m-arena__pile-count">{discardCount}</strong>
         </button>
+
+        <div className="m-arena__pill m-arena__pill--role">
+          <span className={`m-arena__my-role m-arena__my-role--${myRole || "none"}`}>
+            {MyRoleIcon && <MyRoleIcon size={16} className="m-arena__role-icon" />}
+            <span className="m-arena__role-text">
+              {myRole ? tRole(myRole) : t("table.assigningRole")}
+            </span>
+          </span>
+          <span
+            className="m-arena__role-counts"
+            role="img"
+            aria-label={t("mobile.roleCountsLabel", {
+              law: roleCounts.police,
+              outlaw: roleCounts.outlaw,
+              renegade: roleCounts.renegade,
+            })}
+          >
+            <span className="m-arena__role-count m-arena__role-count--law">
+              <SheriffBadgeIcon size={13} />
+              {roleCounts.police}
+            </span>
+            <span className="m-arena__role-count m-arena__role-count--outlaw">
+              <OutlawSkullIcon size={13} />
+              {roleCounts.outlaw}
+            </span>
+            <span className="m-arena__role-count m-arena__role-count--renegade">
+              <RenegadeDaggerIcon size={13} />
+              {roleCounts.renegade}
+            </span>
+          </span>
+        </div>
 
         {activeEvent && eventLoc && (
           <MobileCardPopover
-            touchMode="tap"
+            touchMode="hold"
             title={eventLoc.primary.name || activeEvent.name}
             content={
               <CardTooltipContent

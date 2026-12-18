@@ -16,16 +16,38 @@ export interface MobileGameOverSheetProps {
   gameOver: GameOverInfo;
   players: Player[];
   myRole?: RoleType;
+  myPlayerId?: string;
   onReturnToLobby: () => void;
 }
+
+const WINNING_ROLES: Record<string, RoleType[]> = {
+  SHERIFF_AND_DEPUTIES: ["sheriff", "deputy"],
+  OUTLAWS: ["outlaw"],
+  RENEGADE: ["renegade"],
+};
 
 export const MobileGameOverSheet: React.FC<MobileGameOverSheetProps> = ({
   gameOver,
   players,
   myRole,
+  myPlayerId,
   onReturnToLobby,
 }) => {
   const { t, tRole } = useI18n();
+  const me = myPlayerId ? players.find((p) => p.id === myPlayerId) : undefined;
+  const resolvedRole = myRole ?? me?.role;
+  const winningRoles = gameOver.winner ? WINNING_ROLES[gameOver.winner] : undefined;
+  const survivorName = gameOver.outcomeParams?.survivorName;
+  const isVictory =
+    resolvedRole && winningRoles
+      ? winningRoles.includes(resolvedRole) &&
+        !(
+          resolvedRole === "renegade" &&
+          survivorName &&
+          me &&
+          String(survivorName) !== me.name
+        )
+      : null;
   const headline = gameOver.winner
     ? t(
         `modals.gameOver.winner.${gameOver.winner}`,
@@ -93,15 +115,28 @@ export const MobileGameOverSheet: React.FC<MobileGameOverSheetProps> = ({
       : outcomeTemplate;
 
   return (
-    <MobileBottomSheet isOpen={true}>
+    <MobileBottomSheet isOpen={true} variant="center">
       <MobileBottomSheet.Header
         title={headline}
-        subtitle={t("modals.gameOver.roleSubtitle", {
-          role: tRole(myRole).toUpperCase(),
-        })}
+        subtitle={
+          resolvedRole
+            ? t("modals.gameOver.roleSubtitle", {
+                role: tRole(resolvedRole).toUpperCase(),
+              })
+            : undefined
+        }
       />
 
       <MobileBottomSheet.Body>
+        {isVictory !== null && (
+          <div
+            className={`m-sheet__result m-sheet__result--${
+              isVictory ? "victory" : "defeat"
+            }`}
+          >
+            {isVictory ? t("mobile.result.victory") : t("mobile.result.defeat")}
+          </div>
+        )}
         <Panel>
           <div className="m-sheet__source-meta">{outcomeMessage}</div>
         </Panel>
