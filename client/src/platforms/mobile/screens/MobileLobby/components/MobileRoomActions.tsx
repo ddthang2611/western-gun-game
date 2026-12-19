@@ -123,8 +123,8 @@ export const MobileRoomActions: React.FC<MobileRoomActionsProps> = ({
             </button>
           )}
 
-          {(!isHost || humanCount <= 1) && (
-            <div className="mobile-lobby__footer-row">
+          <div className="mobile-lobby__footer-row">
+            {(!isHost || humanCount <= 1) && (
               <button
                 type="button"
                 disabled={!isConnected}
@@ -133,18 +133,18 @@ export const MobileRoomActions: React.FC<MobileRoomActionsProps> = ({
               >
                 {t("lobby.leaveRoom")}
               </button>
-            </div>
-          )}
-          {isHost && (
-            <button
-              type="button"
-              disabled={!isConnected}
-              onClick={() => onConfirmAction("delete_room")}
-              className="mobile-lobby__danger-link-btn"
-            >
-              {t("lobby.deleteRoom")}
-            </button>
-          )}
+            )}
+            {isHost && (
+              <button
+                type="button"
+                disabled={!isConnected}
+                onClick={() => onConfirmAction("delete_room")}
+                className="mobile-lobby__danger-outline-btn"
+              >
+                {t("lobby.deleteRoom")}
+              </button>
+            )}
+          </div>
         </div>
       )}
     </footer>

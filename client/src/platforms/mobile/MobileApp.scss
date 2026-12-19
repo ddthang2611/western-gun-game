@@ -10,7 +10,7 @@
   -webkit-tap-highlight-color: transparent;
 
   // Mobile layout defaults (phone-standard)
-  --topbar-h: 46px;
+  --topbar-h: 42px;
   --m-font-min: 11px;
   --m-touch-min: 44px;
   --arena-card-w: 68px;
@@ -52,7 +52,7 @@
   --event-toast-desc-font: 11.5px;
 
   &[data-density="phone-compact"] {
-    --topbar-h: 44px;
+    --topbar-h: 40px;
     --arena-card-w: 68px;
     --arena-chain-h: 114px;
     --m-hand-card-w: 74px;

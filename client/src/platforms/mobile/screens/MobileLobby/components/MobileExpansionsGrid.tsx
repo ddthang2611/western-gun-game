@@ -32,8 +32,12 @@ export const MobileExpansionsGrid: React.FC<MobileExpansionsGridProps> = ({
     const hostCanToggle = isExpansionHostToggleable(exp);
     const isRowDisabled = disabled || !hostCanToggle;
     const isChecked = exp.active && selectedIds.includes(exp.id);
-    // Checkbox already shows on/off; badge only for locked packs
-    const isLocked = !exp.active;
+    const badgeKey = !exp.active
+      ? "lobby.expansionLockedBadge"
+      : isChecked
+      ? "lobby.expansionEnabledBadge"
+      : "lobby.expansionOffBadge";
+    const badgeModifier = !exp.active ? "locked" : isChecked ? "active" : "off";
 
     return (
       <label
@@ -53,11 +57,11 @@ export const MobileExpansionsGrid: React.FC<MobileExpansionsGridProps> = ({
           />
           <span className="mobile-lobby__exp-name">{exp.label}</span>
         </span>
-        {isLocked && (
-          <span className="mobile-lobby__exp-badge mobile-lobby__exp-badge--locked">
-            {t("lobby.expansionLockedBadge")}
-          </span>
-        )}
+        <span
+          className={`mobile-lobby__exp-badge mobile-lobby__exp-badge--${badgeModifier}`}
+        >
+          {t(badgeKey)}
+        </span>
       </label>
     );
   };

@@ -18,7 +18,7 @@ export const MobileConfirmSheet: React.FC<MobileConfirmSheetProps> = ({
   if (action === null) return null;
 
   return (
-    <MobileBottomSheet isOpen={true} onClose={onCancel}>
+    <MobileBottomSheet isOpen={true} variant="center" onClose={onCancel}>
       <MobileBottomSheet.Header
         title={
           action === "delete_match"

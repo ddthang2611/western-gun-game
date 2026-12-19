@@ -74,8 +74,6 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
           myPlayerId={m.state.myPlayerId}
           players={m.state.players}
           disabled={m.vm.isTurnLocked}
-          turnTimer={m.state.turnTimer}
-          stateSeq={m.state.stateSeq}
           onPickCard={m.handleGeneralStorePick}
         />
       )}
@@ -91,8 +89,6 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
           cardRulesCatalog={m.state.cardRulesCatalog}
           myCapabilities={m.state.myCapabilities}
           disabled={m.vm.isTurnLocked}
-          turnTimer={m.state.turnTimer}
-          stateSeq={m.state.stateSeq}
           onDrawCheck={m.handleDefenseDrawCheck}
           onPlayCard={m.handleDefensePlayCard}
           onUseGreenDefense={m.handleDefenseUseGreen}
@@ -155,7 +151,6 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
           gameOver={m.effectiveGameOver}
           players={m.state.players}
           myRole={m.state.myRole}
-          myPlayerId={m.state.myPlayerId}
           onReturnToLobby={m.handleReturnToLobby}
         />
       )}

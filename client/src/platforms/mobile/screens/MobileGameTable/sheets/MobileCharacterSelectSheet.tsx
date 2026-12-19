@@ -6,12 +6,10 @@ import { useI18n } from "@core/i18n";
 import {
   BulletMeter,
   Button,
-  CardTooltipContent,
   CharacterPortrait,
   Panel,
 } from "@shared-ui/primitives";
 import { MobileBottomSheet } from "../../../components/MobileBottomSheet/MobileBottomSheet";
-import { MobileCardPopover } from "../../../components/MobilePopover/MobileCardPopover";
 import "./MobileSheets.scss";
 
 export interface MobileCharacterSelectSheetProps {
@@ -88,18 +86,10 @@ export const MobileCharacterSelectSheet: React.FC<
                   isSelected ? " m-sheet__char-card--selected" : ""
                 }`}
               >
-                <MobileCardPopover
-                  touchMode="hold"
-                  title={loc.primary.name || ch.name}
-                  content={
-                    <CardTooltipContent
-                      primaryDesc={loc.primary.desc || ch.desc}
-                      secondaryDesc={loc.secondary?.desc}
-                    />
-                  }
-                >
-                  <CharacterPortrait character={ch} size="modal" />
-                </MobileCardPopover>
+                <CharacterPortrait character={ch} size="modal" />
+                <div className="m-sheet__char-name">
+                  {loc.primary.name || ch.name}
+                </div>
               </button>
             );
           })}

@@ -16,6 +16,7 @@ import {
   getCircularMobileRingSlots,
   type MobileRingZone,
 } from "../mobileGridLayout";
+import type { TurnTimerInfo } from "../useTurnCountdown";
 import { MobileOpponentCard } from "./MobileOpponentCard";
 import "./MobileOpponentGrid.scss";
 
@@ -37,9 +38,10 @@ export interface MobileOpponentGridProps {
   centerNode?: React.ReactNode;
   spotlightActive?: boolean;
   spotlightPlayerIds?: ReadonlySet<string>;
-  timerPlayerId?: string | null;
-  timerNode?: React.ReactNode;
-  hideDistance?: boolean;
+  timerActorId?: string;
+  turnTimer?: TurnTimerInfo | null;
+  stateSeq?: number;
+  timerFrozen?: boolean;
   onSelectTarget: (id: string) => void;
   onOutOfRangeTap?: (player: Player) => void;
   onInspectPlayer: (player: Player) => void;
@@ -69,9 +71,10 @@ export const MobileOpponentGrid: React.FC<MobileOpponentGridProps> = ({
   centerNode,
   spotlightActive = false,
   spotlightPlayerIds,
-  timerPlayerId = null,
-  timerNode,
-  hideDistance = false,
+  timerActorId,
+  turnTimer,
+  stateSeq,
+  timerFrozen = false,
   onSelectTarget,
   onOutOfRangeTap,
   onInspectPlayer,
@@ -216,9 +219,12 @@ export const MobileOpponentGrid: React.FC<MobileOpponentGridProps> = ({
           isInRange={inRange}
           isSpotlight={isSpotlit}
           isSpotlightDimmed={isSpotDimmed}
-          distance={hideDistance ? undefined : opp.distanceFromMe}
+          distance={opp.distanceFromMe}
+          timerActive={Boolean(timerActorId && opp.id === timerActorId)}
+          turnTimer={turnTimer}
+          stateSeq={stateSeq}
+          timerFrozen={timerFrozen}
           concealedInPlayCardIds={concealedInPlayCardIds}
-          timerNode={timerPlayerId === opp.id ? timerNode : undefined}
           onSelectTarget={() => {
             if (targetingAllowed) onSelectTarget(opp.id);
           }}

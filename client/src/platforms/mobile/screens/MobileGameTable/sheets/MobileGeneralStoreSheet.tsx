@@ -1,9 +1,16 @@
 import React, { useState } from "react";
 import type { GeneralStoreInfo, Player } from "@core/domain/types";
 import { useI18n } from "@core/i18n";
-import { Button, CardView, Panel } from "@shared-ui/primitives";
-import { MobileBottomSheet } from "../../../components/MobileBottomSheet/MobileBottomSheet";
-import { MobileCountdown } from "../../../components/MobileCountdown/MobileCountdown";
+import {
+  Button,
+  CardView,
+  Panel,
+  renderWithPlayerHighlights,
+} from "@shared-ui/primitives";
+import {
+  MobileBottomSheet,
+  SheetPlayerName,
+} from "../../../components/MobileBottomSheet/MobileBottomSheet";
 import "./MobileSheets.scss";
 
 export interface MobileGeneralStoreSheetProps {
@@ -11,27 +18,13 @@ export interface MobileGeneralStoreSheetProps {
   myPlayerId: string;
   players: Player[];
   disabled?: boolean;
-  turnTimer?: {
-    remainingMs: number;
-    durationMs: number;
-    isPaused?: boolean;
-  } | null;
-  stateSeq?: number;
   onPickCard: (cardId: string) => void;
 }
 
 export const MobileGeneralStoreSheet: React.FC<
   MobileGeneralStoreSheetProps
-> = ({
-  store,
-  myPlayerId,
-  players,
-  disabled = false,
-  turnTimer,
-  stateSeq,
-  onPickCard,
-}) => {
-  const { t } = useI18n();
+> = ({ store, myPlayerId, players, disabled = false, onPickCard }) => {
+  const { t, tCard } = useI18n();
   const isMyPick = store.currentPickerId === myPlayerId;
   const canPick = isMyPick && !disabled;
   const defaultCardId =
@@ -46,68 +39,54 @@ export const MobileGeneralStoreSheet: React.FC<
     selectionState.key === selectionKey
       ? selectionState.cardId
       : defaultCardId;
+  const originName = store.originPlayerName || t("common.player");
   const pickerPlayer = players.find((p) => p.id === store.currentPickerId);
   const currentPickerName =
     store.currentPickerName || pickerPlayer?.name || t("common.unknown");
 
-  const orderEntries = store.draftOrder
+  const remainingOrderNodes = store.draftOrder
     .slice(store.currentPickerIndex)
-    .map((id, idx) => ({
-      key: `${id}-${idx}`,
-      name:
-        id === myPlayerId
-          ? t("common.you", undefined, "You")
-          : players.find((p) => p.id === id)?.name || id,
-      isCurrent: idx === 0,
-      isMe: id === myPlayerId,
-    }));
+    .map((id, idx) => {
+      const name = players.find((p) => p.id === id)?.name || id;
+      return (
+        <React.Fragment key={`${id}-${idx}`}>
+          {idx > 0 && " → "}
+          <SheetPlayerName name={name} />
+        </React.Fragment>
+      );
+    });
+
+  const headerTitle = isMyPick
+    ? tCard({ name: "GENERAL STORE" }).primary.name
+    : renderWithPlayerHighlights(
+        t("modals.generalStore.title", { name: "__WG_ORIGIN__" }),
+        [{ marker: "__WG_ORIGIN__", node: <SheetPlayerName name={originName} /> }]
+      );
+  const subtitle = isMyPick
+    ? renderWithPlayerHighlights(
+        t("modals.generalStore.yourPick", { order: "__WG_ORDER__" }),
+        [{ marker: "__WG_ORDER__", node: <>{remainingOrderNodes}</> }]
+      )
+    : renderWithPlayerHighlights(
+        t("modals.generalStore.picking", {
+          name: "__WG_PICKER__",
+          order: "__WG_ORDER__",
+        }),
+        [
+          {
+            marker: "__WG_PICKER__",
+            node: <SheetPlayerName name={currentPickerName} />,
+          },
+          { marker: "__WG_ORDER__", node: <>{remainingOrderNodes}</> },
+        ]
+      );
 
   return (
-    <MobileBottomSheet isOpen={true} variant={isMyPick ? "center" : "peek"}>
-      <MobileBottomSheet.Header
-        title={t("mobile.generalStore.title")}
-        subtitle={
-          <span
-            className={`m-sheet__store-status${
-              isMyPick ? " m-sheet__store-status--mine" : ""
-            }`}
-          >
-            {isMyPick
-              ? t("mobile.generalStore.yourPick")
-              : t("mobile.generalStore.picking", { name: currentPickerName })}
-          </span>
-        }
-        extra={
-          <MobileCountdown
-            turnTimer={turnTimer}
-            stateSeq={stateSeq}
-            isPaused={disabled}
-          />
-        }
-      />
+    <MobileBottomSheet isOpen={true} variant="center">
+      <MobileBottomSheet.Header title={headerTitle} subtitle={subtitle} />
       <MobileBottomSheet.Body>
-        <ol className="m-sheet__store-order">
-          {orderEntries.map((entry) => (
-            <li
-              key={entry.key}
-              className={[
-                "m-sheet__store-order-item",
-                entry.isCurrent ? "m-sheet__store-order-item--current" : "",
-                entry.isMe ? "m-sheet__store-order-item--me" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              {entry.name}
-            </li>
-          ))}
-        </ol>
         <Panel>
-          <div
-            className={`m-sheet__cards-center${
-              canPick ? " m-sheet__cards-wrap--defense" : ""
-            }`}
-          >
+          <div className="m-sheet__cards-center">
             {store.pool.map((card) => (
               <CardView
                 key={card.id}
@@ -131,19 +110,19 @@ export const MobileGeneralStoreSheet: React.FC<
           </div>
         </Panel>
       </MobileBottomSheet.Body>
-      {isMyPick && (
-        <MobileBottomSheet.Footer>
-          <Button
-            variant="primary"
-            disabled={!canPick || !selectedCardId}
-            onClick={() =>
-              canPick && selectedCardId && onPickCard(selectedCardId)
-            }
-          >
-            {t("modals.generalStore.takeCard")}
-          </Button>
-        </MobileBottomSheet.Footer>
-      )}
+      <MobileBottomSheet.Footer>
+        <Button
+          variant="primary"
+          disabled={!canPick || !selectedCardId}
+          onClick={() =>
+            canPick && selectedCardId && onPickCard(selectedCardId)
+          }
+        >
+          {isMyPick
+            ? t("modals.generalStore.takeCard")
+            : t("modals.generalStore.waitingBtn")}
+        </Button>
+      </MobileBottomSheet.Footer>
     </MobileBottomSheet>
   );
 };

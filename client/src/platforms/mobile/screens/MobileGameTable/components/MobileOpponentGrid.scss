@@ -175,21 +175,6 @@
 
   &__role-tag {
     flex-shrink: 0;
-    --badge-tag-font: 11px;
-  }
-
-  &__sheriff-icon {
-    flex-shrink: 0;
-    color: #facc15;
-  }
-
-  &__timer {
-    position: absolute;
-    left: 50%;
-    bottom: -3px;
-    transform: translateX(-50%);
-    z-index: 5;
-    pointer-events: none;
   }
 
   &__name {
@@ -273,6 +258,41 @@
     }
   }
 
+  &__timer {
+    position: absolute;
+    bottom: -3px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    min-width: 28px;
+    height: 16px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 5px;
+    border: 1px solid $western-border-gold;
+    background-color: rgba(24, 17, 13, 0.95);
+    color: $western-text-gold;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+
+    &--warn {
+      border-color: #f59e0b;
+      color: #fde68a;
+    }
+
+    &--urgent {
+      border-color: #ef4444;
+      background-color: rgba(127, 29, 29, 0.9);
+      color: #fecaca;
+    }
+  }
+
   &__char-slot {
     flex: 1 1 0;
     min-width: 0;
@@ -315,7 +335,7 @@
   }
 
   &__weapon-meta {
-    font-size: 11px;
+    font-size: 9px;
     font-weight: 900;
     line-height: 1;
     color: $western-text-gold;
@@ -358,46 +378,83 @@
     }
   }
 
-  &__greens {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 3px;
+  &__trap {
+    font-size: 9px;
+    font-weight: 900;
+    padding: 0 3px;
+    border-radius: 3px;
+    line-height: 1.2;
+
+    &--jail {
+      background-color: $western-blue;
+      color: #ffffff;
+    }
+
+    &--dyn {
+      background-color: $western-danger-dark;
+      color: #ffffff;
+    }
+  }
+
+  &__green-stack {
+    display: grid;
+    grid-template-rows: repeat(5, 13px);
+    gap: 2px;
     min-width: 0;
   }
 
-  &__green-dots {
-    display: grid;
-    grid-template-columns: repeat(3, 8px);
-    gap: 3px;
-  }
-
-  &__green-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+  &__green-slot {
+    height: 13px;
+    padding: 0 2px;
+    border-radius: 2px;
+    font-size: 8px;
+    font-weight: 800;
+    line-height: 13px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     box-sizing: border-box;
 
+    &--empty {
+      border: 1px dashed rgba(74, 105, 82, 0.28);
+      background-color: rgba(12, 18, 14, 0.35);
+    }
+
     &--ready {
-      background-color: #4ade80;
-      box-shadow: 0 0 4px rgba(74, 222, 128, 0.7);
+      border: 1px solid #4ade80;
+      background-color: rgba(34, 197, 94, 0.3);
+      color: #f0fdf4;
     }
 
     &--delay {
+      border: 1px solid rgba(74, 105, 82, 0.45);
       background-color: rgba(12, 18, 14, 0.85);
-      border: 1px solid rgba(134, 239, 172, 0.55);
+      color: #9ca3af;
+      opacity: 0.65;
     }
   }
 
-  &__green-count {
-    font-size: 11px;
+  &__green-more {
+    height: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  &__more-pill {
+    font-size: 9px;
     font-weight: 800;
     line-height: 1;
-    color: #bbf7d0;
+    padding: 1px 4px;
+    border-radius: 999px;
+    background-color: rgba(34, 197, 94, 0.28);
+    border: 1px solid #4ade80;
+    color: #dcfce7;
   }
 }
 
-// Locked portrait crop standard (mobile override, shared file untouched)
 .m-opp-card .char-portrait--seat .char-portrait__img {
   object-position: 50% 15%;
   transform-origin: 46% 12%;

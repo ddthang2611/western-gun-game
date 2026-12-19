@@ -5,7 +5,7 @@ const SheetTitleContext = createContext<string | undefined>(undefined);
 
 export interface MobileBottomSheetProps {
   isOpen?: boolean;
-  variant?: "sheet" | "center" | "peek";
+  variant?: "sheet" | "center";
   onClose?: () => void;
   children: React.ReactNode;
 }
@@ -79,23 +79,14 @@ export const MobileBottomSheet: MobileBottomSheetComponent = ({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    // Peek stays non-modal so the table remains visible and usable
-    const wantsModal = variant !== "peek";
     if (isOpen) {
-      if (dialog.open && dialog.matches(":modal") !== wantsModal) {
-        dialog.close();
-      }
       if (!dialog.open) {
-        if (wantsModal) {
-          dialog.showModal();
-        } else {
-          dialog.show();
-        }
+        dialog.showModal();
       }
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [isOpen, variant]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

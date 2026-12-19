@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import type {
   Card,
   Character,
@@ -12,17 +12,16 @@ import {
 } from "@core/domain/equipments";
 import { useI18n } from "@core/i18n";
 import {
+  Badge,
   CardTooltipContent,
   CardView,
   CharacterPortrait,
   EquipmentSlotIcon,
 } from "@shared-ui/primitives";
 import { MobileCardPopover } from "../../../components/MobilePopover/MobileCardPopover";
-import { MobileJudgementBadges } from "../../../components/MobileJudgementBadges/MobileJudgementBadges";
 import "./MobileHandDock.scss";
 
-const GREEN_GRID_COLUMNS = 3;
-const HP_FLASH_MS = 420;
+const MIN_GREEN_GRID_SLOTS = 3;
 
 export interface MobileHandDockProps {
   hand: Card[];
@@ -43,7 +42,6 @@ export interface MobileHandDockProps {
   isCurrentTurn?: boolean;
   isNearDeath?: boolean;
   isGhost?: boolean;
-  isEliminated?: boolean;
   equipmentNegated?: boolean;
   isLocked?: boolean;
   onSelectCard: (card: Card) => void;
@@ -69,15 +67,12 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
   isCurrentTurn = false,
   isNearDeath = false,
   isGhost = false,
-  isEliminated = false,
   equipmentNegated = false,
   isLocked = false,
   onSelectCard,
   onTriggerGreenCard,
 }) => {
-  const { t, tCard, tChar } = useI18n();
-  const [hpFlash, setHpFlash] = useState<"loss" | "gain" | null>(null);
-  const prevHpRef = useRef(myHp);
+  const { tCard, tChar } = useI18n();
   const fanRef = useRef<HTMLDivElement | null>(null);
   const unplayableSet = new Set(unplayableCardIds || []);
   const visibleHand = concealedCardIds?.length
@@ -93,26 +88,9 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
         (g) => !concealedSet.has(g.card.id) && !concealedSet.has(g.id)
       )
     : greenCards;
-  const greenSlotTotal =
-    Math.ceil(visibleGreens.length / GREEN_GRID_COLUMNS) * GREEN_GRID_COLUMNS;
-  const displayChars = characters.slice(0, 2);
-  const handLocked = isLocked || isEliminated;
-
-  // Short flash on HP change replaces the bullet meter feedback
-  useEffect(() => {
-    const prev = prevHpRef.current;
-    prevHpRef.current = myHp;
-    if (prev === myHp) return;
-    const startId = window.setTimeout(
-      () => setHpFlash(myHp < prev ? "loss" : "gain"),
-      0
-    );
-    const endId = window.setTimeout(() => setHpFlash(null), HP_FLASH_MS);
-    return () => {
-      window.clearTimeout(startId);
-      window.clearTimeout(endId);
-    };
-  }, [myHp]);
+  const greenSlotTotal = Math.max(MIN_GREEN_GRID_SLOTS, visibleGreens.length);
+  const primaryChar = characters[0];
+  const primaryCharLoc = primaryChar ? tChar(primaryChar) : null;
 
   useLayoutEffect(() => {
     const fanEl = fanRef.current;
@@ -138,8 +116,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
         fanEl.style.setProperty("--m-hand-overlap", "0px");
         return;
       }
-      // Last card fully visible; remaining width split evenly across the rest
-      const step = Math.max(0, availableW - cardW) / (handCount - 1);
+      const step = (availableW - cardW) / (handCount - 1);
       const overlap = Math.floor((step - cardW - gap) * 100) / 100;
       fanEl.style.setProperty("--m-hand-overlap", `${overlap}px`);
     };
@@ -157,9 +134,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
     };
   }, [handCount]);
 
-  const identityTone = isEliminated
-    ? " m-dock__identity--eliminated"
-    : isNearDeath && !isGhost
+  const identityTone = isNearDeath && !isGhost
     ? " m-dock__identity--near-death"
     : isCurrentTurn
     ? " m-dock__identity--active-turn"
@@ -169,12 +144,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
 
   return (
     <footer className="m-dock" aria-label="Player Console">
-      <div
-        className={`m-dock__greens-grid${
-          greenSlotTotal === 0 ? " m-dock__greens-grid--empty" : ""
-        }`}
-        data-flight-anchor="my-green"
-      >
+      <div className="m-dock__greens-grid" data-flight-anchor="my-green">
         {Array.from({ length: greenSlotTotal }).map((_, idx) => {
           const green = visibleGreens[idx];
           if (!green) {
@@ -201,9 +171,9 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
             >
               <button
                 type="button"
-                disabled={handLocked || green.isDelay}
+                disabled={isLocked || green.isDelay}
                 onClick={() => {
-                  if (!handLocked && !green.isDelay) {
+                  if (!isLocked && !green.isDelay) {
                     onTriggerGreenCard(green);
                   }
                 }}
@@ -315,10 +285,10 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
                     card={card}
                     isSelected={isSelected}
                     isDiscardCost={isDiscardCost}
-                    isPlayable={!handLocked && !isUnplayable}
-                    isDisabled={handLocked || isUnplayable}
+                    isPlayable={!isLocked && !isUnplayable}
+                    isDisabled={isLocked || isUnplayable}
                     onClick={() => {
-                      if (!handLocked && !isUnplayable) {
+                      if (!isLocked && !isUnplayable) {
                         onSelectCard(card);
                       }
                     }}
@@ -334,59 +304,45 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
           data-flight-anchor="my-characters"
         >
           <div
-            className={`m-dock__portraits${
-              displayChars.length > 1 ? " m-dock__portraits--dual" : ""
-            }`}
-            data-target-origin="player"
+            className="m-dock__judgements"
+            data-flight-anchor="my-judgements"
           >
-            {displayChars.map((ch, idx) => {
-              const loc = tChar(ch);
-              return (
-                <MobileCardPopover
-                  key={ch.id}
-                  touchMode="hold"
-                  className={`m-dock__portrait-slot m-dock__portrait-slot--${
-                    idx === 0 ? "front" : "back"
-                  }`}
-                  title={loc.primary.name || ch.name}
-                  content={
-                    <CardTooltipContent
-                      primaryDesc={loc.primary.desc || ch.desc}
-                      secondaryDesc={loc.secondary?.desc}
-                    />
-                  }
-                >
-                  <CharacterPortrait character={ch} size="console" />
-                </MobileCardPopover>
-              );
-            })}
-            <MobileJudgementBadges
-              hasJail={myJudgements.hasJail}
-              hasDynamite={myJudgements.hasDynamite}
-              size="console"
-              flightAnchor="my-judgements"
-            />
+            {myJudgements.hasJail && (
+              <Badge variant="info" shape="diamond">
+                J
+              </Badge>
+            )}
+            {myJudgements.hasDynamite && (
+              <Badge variant="danger" shape="diamond">
+                D
+              </Badge>
+            )}
           </div>
 
-          {isEliminated ? (
-            <span className="m-dock__hp m-dock__hp--dead">
-              {t("table.deadTag")}
-            </span>
-          ) : (
-            <span
-              role="img"
-              aria-label={`${myHp} of ${myMaxHp} HP`}
-              className={[
-                "m-dock__hp",
-                myHp <= 1 ? "m-dock__hp--critical" : "",
-                hpFlash ? `m-dock__hp--flash-${hpFlash}` : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              {myHp}/{myMaxHp}
-            </span>
+          {primaryChar && (
+            <div className="m-dock__portrait" data-target-origin="player">
+              <MobileCardPopover
+                touchMode="hold"
+                title={primaryCharLoc?.primary.name || primaryChar.name}
+                content={
+                  <CardTooltipContent
+                    primaryDesc={
+                      primaryCharLoc?.primary.desc || primaryChar.desc
+                    }
+                    secondaryDesc={primaryCharLoc?.secondary?.desc}
+                  />
+                }
+              >
+                <div className="m-dock__portrait-slot">
+                  <CharacterPortrait character={primaryChar} size="console" />
+                </div>
+              </MobileCardPopover>
+            </div>
           )}
+
+          <div className="m-dock__hp">
+            {myHp}/{myMaxHp}
+          </div>
         </div>
       </div>
     </footer>

@@ -6,10 +6,8 @@ import type {
   PlayerCapabilitySummary,
 } from "@core/domain/types";
 import { useI18n } from "@core/i18n";
-import { MobileCountdown } from "../../../components/MobileCountdown/MobileCountdown";
+import { useTurnCountdown } from "../useTurnCountdown";
 import "./MobileActionBar.scss";
-
-const MOCK_TIMER = { remainingMs: 30_000, durationMs: 30_000, isPaused: true };
 
 export interface MobileActionBarProps {
   characters?: Character[];
@@ -81,7 +79,21 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({
   onEndTurn,
 }) => {
   const { t } = useI18n();
-  const timerInput = showTimer ? turnTimer ?? (isMock ? MOCK_TIMER : null) : null;
+  const countdownSeconds = useTurnCountdown(
+    turnTimer,
+    stateSeq,
+    isLocked,
+    isArenaLocked
+  );
+  const timerSeconds = countdownSeconds ?? (isMock ? 30 : null);
+  const timerTone =
+    timerSeconds === null
+      ? ""
+      : timerSeconds <= 5
+      ? " m-actionbar__timer--urgent"
+      : timerSeconds <= 10
+      ? " m-actionbar__timer--warn"
+      : "";
   const isBlocked = isLocked || isArenaLocked;
   const isPhase3Discard = !isMock && isMyTurn && currentPhase === 3;
   const isActionPhase = isMock || currentPhase === 2 || isPhase3Discard;
@@ -119,9 +131,10 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({
       : canUseTurnSkill
     : false;
 
-  const discardRemaining = Math.max(0, excessCardsCount - phase3DiscardCount);
   const primaryLabel = isPhase3Discard
-    ? t("table.discardBtn")
+    ? phase3DiscardCount > 0
+      ? t("table.discardSelected", { count: phase3DiscardCount })
+      : t("table.discardBtn")
     : selectedGreenCard
     ? t("table.activateGreen")
     : t("table.playBtn");
@@ -132,7 +145,7 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({
 
   return (
     <section className="m-actionbar" aria-label="Action Controls">
-      {(isLocked || activeSkillHint || (isPhase3Discard && discardRemaining > 0)) && (
+      {(isLocked || activeSkillHint || (isPhase3Discard && excessCardsCount > 0)) && (
         <div className="m-actionbar__hint-slot">
           {isLocked ? (
             <span className="m-actionbar__hint m-actionbar__hint--warn">
@@ -144,19 +157,18 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({
             </span>
           ) : (
             <span className="m-actionbar__hint m-actionbar__hint--warn">
-              {t("table.excessDiscardHint", { count: discardRemaining })}
+              {t("table.excessDiscardHint", { count: excessCardsCount })}
             </span>
           )}
         </div>
       )}
 
       <div className="m-actionbar__row">
-        <MobileCountdown
-          turnTimer={timerInput}
-          stateSeq={stateSeq}
-          isPaused={isBlocked}
-          size="bar"
-        />
+        {showTimer && timerSeconds !== null && (
+          <span className={`m-actionbar__timer${timerTone}`}>
+            {timerSeconds}s
+          </span>
+        )}
 
         <div className="m-actionbar__grid">
           {!isSkillMode && canRicochetEquip && onRicochetEquip ? (

@@ -1,22 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import type { ActiveEventInfo, Card, RoleType } from "@core/domain/types";
 import { useI18n } from "@core/i18n";
-import {
-  CardTooltipContent,
-  DeputyBadgeIcon,
-  OutlawSkullIcon,
-  RenegadeDaggerIcon,
-  SheriffBadgeIcon,
-} from "@shared-ui/primitives";
-import { MobileCardPopover } from "../../../components/MobilePopover/MobileCardPopover";
 import "./MobileArenaStrip.scss";
-
-const ROLE_ICONS: Record<RoleType, React.FC<{ size?: number; className?: string }>> = {
-  sheriff: SheriffBadgeIcon,
-  deputy: DeputyBadgeIcon,
-  outlaw: OutlawSkullIcon,
-  renegade: RenegadeDaggerIcon,
-};
 
 export interface MobileArenaStripProps {
   deckCount: number;
@@ -39,15 +24,12 @@ export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
   myRole,
   roleCounts,
   logCount,
-  activeEvent,
-  direction = 1,
   onOpenCombatLog,
   onOpenDeckModal,
   onOpenDiscardModal,
 }) => {
-  const { t, tEvent, tRole } = useI18n();
-  const MyRoleIcon = myRole ? ROLE_ICONS[myRole] : null;
-  const eventLoc = activeEvent ? tEvent(activeEvent) : null;
+  const { t, tRole } = useI18n();
+  const [roleRevealed, setRoleRevealed] = useState(false);
 
   return (
     <section className="m-arena" aria-label="Piles & Role Bar">
@@ -86,58 +68,23 @@ export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
           <strong className="m-arena__pile-count">{discardCount}</strong>
         </button>
 
-        <div className="m-arena__pill m-arena__pill--role">
-          <span className={`m-arena__my-role m-arena__my-role--${myRole || "none"}`}>
-            {MyRoleIcon && <MyRoleIcon size={16} className="m-arena__role-icon" />}
-            <span className="m-arena__role-text">
-              {myRole ? tRole(myRole) : t("table.assigningRole")}
-            </span>
+        <button
+          type="button"
+          className="m-arena__pill m-arena__pill--role"
+          onClick={() => setRoleRevealed((prev) => !prev)}
+        >
+          <span className="m-arena__role-text">
+            {roleRevealed
+              ? myRole
+                ? tRole(myRole)
+                : t("table.assigningRole")
+              : [
+                  `${t("roles.counter.law")} ${roleCounts.police}`,
+                  `${t("roles.counter.outlaw")} ${roleCounts.outlaw}`,
+                  `${t("roles.counter.renegade")} ${roleCounts.renegade}`,
+                ].join(" · ")}
           </span>
-          <span
-            className="m-arena__role-counts"
-            role="img"
-            aria-label={t("mobile.roleCountsLabel", {
-              law: roleCounts.police,
-              outlaw: roleCounts.outlaw,
-              renegade: roleCounts.renegade,
-            })}
-          >
-            <span className="m-arena__role-count m-arena__role-count--law">
-              <SheriffBadgeIcon size={13} />
-              {roleCounts.police}
-            </span>
-            <span className="m-arena__role-count m-arena__role-count--outlaw">
-              <OutlawSkullIcon size={13} />
-              {roleCounts.outlaw}
-            </span>
-            <span className="m-arena__role-count m-arena__role-count--renegade">
-              <RenegadeDaggerIcon size={13} />
-              {roleCounts.renegade}
-            </span>
-          </span>
-        </div>
-
-        {activeEvent && eventLoc && (
-          <MobileCardPopover
-            touchMode="hold"
-            title={eventLoc.primary.name || activeEvent.name}
-            content={
-              <CardTooltipContent
-                typeLabel={t("popover.type.event")}
-                primaryDesc={eventLoc.primary.desc || activeEvent.desc}
-                secondaryDesc={eventLoc.secondary?.desc}
-              />
-            }
-          >
-            <span className="m-arena__pill m-arena__pill--event">
-              {eventLoc.primary.name || activeEvent.name}
-            </span>
-          </MobileCardPopover>
-        )}
-
-        <span className="m-arena__pill m-arena__pill--dir">
-          {direction === -1 ? "CCW" : "CW"}
-        </span>
+        </button>
 
         <button
           type="button"

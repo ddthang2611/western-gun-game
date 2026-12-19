@@ -76,10 +76,10 @@ export function cardSummary(card?: unknown): Record<string, unknown> | undefined
 }
 
 function suitLabel(suit?: string): string {
-  if (suit === "spades") return "S";
-  if (suit === "hearts") return "H";
-  if (suit === "diamonds") return "D";
-  if (suit === "clubs") return "C";
+  if (suit === "spades") return "♠";
+  if (suit === "hearts") return "♥";
+  if (suit === "diamonds") return "♦";
+  if (suit === "clubs") return "♣";
   return "";
 }
 

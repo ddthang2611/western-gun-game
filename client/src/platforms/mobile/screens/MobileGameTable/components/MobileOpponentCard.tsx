@@ -1,6 +1,7 @@
 import React from "react";
 import type { Player } from "@core/domain/types";
 import {
+  abbreviateGreenCardName,
   getFixedEquipmentSlots,
   getWeaponBadgeInfo,
 } from "@core/domain/equipments";
@@ -9,11 +10,10 @@ import {
   Badge,
   CharacterPortrait,
   EquipmentSlotIcon,
-  SheriffBadgeIcon,
 } from "@shared-ui/primitives";
-import { MobileJudgementBadges } from "../../../components/MobileJudgementBadges/MobileJudgementBadges";
+import { useTurnCountdown, type TurnTimerInfo } from "../useTurnCountdown";
 
-const GREEN_DOT_LIMIT = 6;
+const GREEN_SLOT_COUNT = 5;
 
 const HandCardMiniIcon: React.FC = () => (
   <svg
@@ -59,8 +59,11 @@ export interface MobileOpponentCardProps {
   isSpotlight?: boolean;
   isSpotlightDimmed?: boolean;
   distance?: number;
+  timerActive?: boolean;
+  turnTimer?: TurnTimerInfo | null;
+  stateSeq?: number;
+  timerFrozen?: boolean;
   concealedInPlayCardIds?: string[];
-  timerNode?: React.ReactNode;
   onSelectTarget?: () => void;
   onOutOfRangeTap?: () => void;
   onInspect?: () => void;
@@ -77,13 +80,22 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
   isSpotlight = false,
   isSpotlightDimmed = false,
   distance,
+  timerActive = false,
+  turnTimer,
+  stateSeq,
+  timerFrozen = false,
   concealedInPlayCardIds,
-  timerNode,
   onSelectTarget,
   onOutOfRangeTap,
   onInspect,
 }) => {
   const { t } = useI18n();
+  const timerSeconds = useTurnCountdown(
+    timerActive ? turnTimer : null,
+    stateSeq,
+    timerFrozen,
+    timerFrozen
+  );
   const concealedSet = concealedInPlayCardIds?.length
     ? new Set(concealedInPlayCardIds)
     : undefined;
@@ -118,22 +130,9 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
   const greens = (player.greenCards || []).filter(
     (g) => !concealedSet?.has(g.card.id) && !concealedSet?.has(g.id)
   );
-  const greenDots = greens.slice(0, GREEN_DOT_LIMIT);
-  const readyGreenCount = greens.filter((g) => !g.isDelay).length;
+  const visibleGreens = greens.slice(0, GREEN_SLOT_COUNT);
+  const overflowGreenCount = Math.max(0, greens.length - GREEN_SLOT_COUNT);
   const chars = player.characters.slice(0, 2);
-  const showDistance = distance !== undefined && !isDead && distance < 99;
-
-  const seatLabel = [
-    player.name,
-    player.isSheriff ? t("table.sheriffTag") : null,
-    isGhost ? t("table.ghostTag") : null,
-    isDead
-      ? t("table.deadTag")
-      : t("mobile.seatHp", { hp: player.hp, maxHp: player.maxHp }),
-    showDistance ? t("mobile.seatDistance", { dist: distance }) : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
 
   const classes = [
     "m-opp-card",
@@ -174,19 +173,15 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
       data-flight-anchor={`seat-${player.id}`}
       data-dead={isDead ? "true" : "false"}
       aria-pressed={canSelect ? isTargetSelected : undefined}
-      aria-label={seatLabel}
       onClick={handleCardClick}
       className={classes}
     >
       <div className="m-opp-card__header">
         <div className="m-opp-card__meta">
           {player.isSheriff && (
-            <SheriffBadgeIcon
-              size={13}
-              role="img"
-              aria-label={t("table.sheriffTag")}
-              className="m-opp-card__sheriff-icon"
-            />
+            <Badge variant="warning" shape="tag" className="m-opp-card__role-tag">
+              {t("table.sheriffTag")}
+            </Badge>
           )}
           {isGhost && (
             <Badge variant="info" shape="tag" className="m-opp-card__role-tag">
@@ -223,12 +218,19 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
                 <CharacterPortrait character={char} size="seat" />
               </div>
             ))}
-            <MobileJudgementBadges
-              hasJail={Boolean(visibleHasJail)}
-              hasDynamite={Boolean(visibleHasDynamite)}
-              size="seat"
-            />
-            {timerNode && <span className="m-opp-card__timer">{timerNode}</span>}
+            {timerActive && timerSeconds !== null && !isDead && (
+              <span
+                className={`m-opp-card__timer${
+                  timerSeconds <= 5
+                    ? " m-opp-card__timer--urgent"
+                    : timerSeconds <= 10
+                    ? " m-opp-card__timer--warn"
+                    : ""
+                }`}
+              >
+                {timerSeconds}s
+              </span>
+            )}
           </div>
 
           <div className="m-opp-card__equip-grid">
@@ -247,13 +249,11 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
                       : " m-opp-card__equip-slot--empty"
                   }`}
                 >
-                  {!weaponInfo && (
-                    <EquipmentSlotIcon
-                      slotKey={slot.slotKey}
-                      active={filled}
-                      size={10}
-                    />
-                  )}
+                  <EquipmentSlotIcon
+                    slotKey={slot.slotKey}
+                    active={filled}
+                    size={10}
+                  />
                   {weaponInfo && (
                     <span className="m-opp-card__weapon-meta">
                       {weaponInfo.rangeText}
@@ -268,7 +268,7 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
 
         <div className="m-opp-card__right-col">
           <div className="m-opp-card__top-tags">
-            {showDistance && (
+            {distance !== undefined && (
               <span
                 className={`m-opp-card__dist ${
                   isInRange ? "m-opp-card__dist--in" : "m-opp-card__dist--out"
@@ -277,32 +277,47 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
                 D{distance}
               </span>
             )}
+            {visibleHasJail && (
+              <span className="m-opp-card__trap m-opp-card__trap--jail">J</span>
+            )}
+            {visibleHasDynamite && (
+              <span className="m-opp-card__trap m-opp-card__trap--dyn">D</span>
+            )}
           </div>
 
-          {greens.length > 0 && (
-            <div
-              className="m-opp-card__greens"
-              role="img"
-              aria-label={t("mobile.greenCountLabel", {
-                ready: readyGreenCount,
-                total: greens.length,
-              })}
-            >
-              <span className="m-opp-card__green-dots">
-                {greenDots.map((g) => (
-                  <span
-                    key={g.id}
-                    className={`m-opp-card__green-dot ${
-                      g.isDelay
-                        ? "m-opp-card__green-dot--delay"
-                        : "m-opp-card__green-dot--ready"
-                    }`}
+          <div className="m-opp-card__green-stack">
+            {Array.from({ length: GREEN_SLOT_COUNT }).map((_, idx) => {
+              const green = visibleGreens[idx];
+              if (!green) {
+                return (
+                  <div
+                    key={idx}
+                    className="m-opp-card__green-slot m-opp-card__green-slot--empty"
                   />
-                ))}
+                );
+              }
+              return (
+                <div
+                  key={green.id}
+                  className={`m-opp-card__green-slot ${
+                    green.isDelay
+                      ? "m-opp-card__green-slot--delay"
+                      : "m-opp-card__green-slot--ready"
+                  }`}
+                >
+                  {abbreviateGreenCardName(green.card.name)}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="m-opp-card__green-more">
+            {overflowGreenCount > 0 && (
+              <span className="m-opp-card__more-pill">
+                +{overflowGreenCount}
               </span>
-              <span className="m-opp-card__green-count">{greens.length}</span>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </button>

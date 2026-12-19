@@ -17,7 +17,6 @@ import { MobileOpponentGrid } from "./components/MobileOpponentGrid";
 import { MobileTopBar } from "./components/MobileTopBar";
 import { MobilePlayerInspectorSheet } from "./sheets/MobilePlayerInspectorSheet";
 import { MobileTableModals } from "./sheets/MobileTableModals";
-import { MobileCountdown } from "../../components/MobileCountdown/MobileCountdown";
 import "./MobileGameTable.scss";
 
 const SPOTLIGHT_AOE_CARDS = new Set(["GATLING", "INDIANS!", "HOWITZER"]);
@@ -99,17 +98,13 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
     return { active: true, playerIds: ids };
   }, [state.arenaChain?.entries, state.players, vm.displayInFlightCards]);
 
+  const timerActorId =
+    (state.pendingReactions || []).find((r) => r.targetPlayerId)
+      ?.targetPlayerId ?? state.activePlayerId;
+  const showBarTimer =
+    isMock || vm.isMyTurn || Boolean(state.myPendingReaction);
+
   const topDiscard = state.topDiscard || topDiscardFallback;
-  const isEliminated = Boolean(vm.myPlayer?.isDead) && !vm.myIsGhost;
-  // Bar timer only when the countdown belongs to this player
-  const isMyCountdown =
-    isMock || Boolean(state.myPendingReaction) || (vm.isMyTurn && !isEliminated);
-  // Otherwise the countdown sits on the seat that must act
-  const timerPlayerId = isMyCountdown
-    ? null
-    : state.pendingReactions?.find((r) => r.targetPlayerId)?.targetPlayerId ??
-      state.activePlayerId ??
-      null;
 
   return (
     <div
@@ -177,16 +172,10 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
         concealedInPlayCardIds={animations.concealedInPlayCardIds}
         spotlightActive={spotlightState.active}
         spotlightPlayerIds={spotlightState.playerIds}
-        timerPlayerId={timerPlayerId}
-        timerNode={
-          <MobileCountdown
-            turnTimer={state.turnTimer}
-            stateSeq={state.stateSeq}
-            isPaused={vm.isTurnLocked}
-            size="seat"
-          />
-        }
-        hideDistance={isEliminated}
+        timerActorId={timerActorId}
+        turnTimer={state.turnTimer}
+        stateSeq={state.stateSeq}
+        timerFrozen={vm.isTurnLocked || vm.isArenaLocked}
         onSelectTarget={actions.handleSelectTarget}
         onOutOfRangeTap={(opp) =>
           ui.showError(
@@ -245,7 +234,7 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
         canRicochetEquip={vm.canRicochetEquip}
         turnTimer={state.turnTimer}
         stateSeq={state.stateSeq}
-        showTimer={isMyCountdown}
+        showTimer={showBarTimer}
         onPlayCard={actions.handlePlayCard}
         onRicochetEquip={actions.handleOpenRicochetEquip}
         onTriggerSkill={selection.handleTriggerSkill}
@@ -277,7 +266,6 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
         isCurrentTurn={vm.isMyTurn && state.matchPhase !== "CHARACTER_SELECT"}
         isNearDeath={isNearDeath}
         isGhost={vm.myIsGhost}
-        isEliminated={isEliminated}
         equipmentNegated={vm.eventCaps.negatesEquipment}
         isLocked={vm.isTurnLocked || vm.isArenaLocked}
         onSelectCard={selection.handleSelectHandCard}

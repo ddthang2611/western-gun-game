@@ -14,7 +14,6 @@ import {
   MobileBottomSheet,
   SheetPlayerName,
 } from "../../../components/MobileBottomSheet/MobileBottomSheet";
-import { MobileCountdown } from "../../../components/MobileCountdown/MobileCountdown";
 import "./MobileSheets.scss";
 
 export interface MobileDefenseSheetProps {
@@ -27,12 +26,6 @@ export interface MobileDefenseSheetProps {
   cardRulesCatalog?: CardRuleCatalog;
   myCapabilities?: PlayerCapabilitySummary;
   disabled?: boolean;
-  turnTimer?: {
-    remainingMs: number;
-    durationMs: number;
-    isPaused?: boolean;
-  } | null;
-  stateSeq?: number;
   onDrawCheck?: (source: "BARREL" | "JOURDONNAIS") => void;
   onBarrelCheck?: () => void;
   onJourdonnaisCheck?: () => void;
@@ -44,7 +37,7 @@ export interface MobileDefenseSheetProps {
 }
 
 export const MobileDefenseSheet: React.FC<MobileDefenseSheetProps> = (props) => {
-  const { reaction, disabled = false, turnTimer, stateSeq } = props;
+  const { reaction, disabled = false } = props;
   const dm = useDefenseModal(props);
 
   return (
@@ -57,13 +50,6 @@ export const MobileDefenseSheet: React.FC<MobileDefenseSheetProps> = (props) => 
           </>
         }
         subtitle={dm.headerSubtitle}
-        extra={
-          <MobileCountdown
-            turnTimer={turnTimer}
-            stateSeq={stateSeq}
-            isPaused={disabled}
-          />
-        }
       />
 
       <MobileBottomSheet.Body>
@@ -109,7 +95,7 @@ export const MobileDefenseSheet: React.FC<MobileDefenseSheetProps> = (props) => 
                     : reaction.ricochetTargetCardId ||
                       dm.t("modals.defense.area.EQUIPMENT")}
                 </strong>
-                <div className="m-sheet__hint">
+                <div className="m-sheet__source-desc">
                   {dm.t("modals.defense.ricochetHint")}
                 </div>
               </div>
@@ -117,26 +103,6 @@ export const MobileDefenseSheet: React.FC<MobileDefenseSheetProps> = (props) => 
           </Panel>
         )}
 
-        {dm.greenItems.length > 0 && (
-          <Panel>
-            <div className="m-sheet__section-label">
-              {dm.t("modals.defense.readyGreenTitle")}
-            </div>
-            <div className="m-sheet__cards-wrap m-sheet__cards-wrap--defense">
-              {dm.greenItems.map((item) => (
-                <CardView
-                  key={item.id}
-                  card={item.card}
-                  isMini={true}
-                  isPlayable={!disabled}
-                  isDisabled={disabled}
-                  isSelected={dm.selectedGreenId === item.id}
-                  onClick={() => !disabled && dm.selectGreenCard(item.id)}
-                />
-              ))}
-            </div>
-          </Panel>
-        )}
         <Panel>
           {dm.isDaltonsDiscard ? (
             <div className="m-sheet__cards-wrap">
@@ -164,7 +130,7 @@ export const MobileDefenseSheet: React.FC<MobileDefenseSheetProps> = (props) => 
                     : dm.rescueHint}
                 </div>
               )}
-              <div className="m-sheet__cards-wrap m-sheet__cards-wrap--defense">
+              <div className="m-sheet__cards-wrap">
                 {dm.handItems.length === 0 ? (
                   <div className="m-sheet__empty">
                     {dm.t("modals.defense.emptyHand")}
@@ -201,6 +167,26 @@ export const MobileDefenseSheet: React.FC<MobileDefenseSheetProps> = (props) => 
           )}
         </Panel>
 
+        {dm.greenItems.length > 0 && (
+          <Panel>
+            <div className="m-sheet__section-label">
+              {dm.t("modals.defense.readyGreenTitle")}
+            </div>
+            <div className="m-sheet__cards-wrap">
+              {dm.greenItems.map((item) => (
+                <CardView
+                  key={item.id}
+                  card={item.card}
+                  isMini={true}
+                  isPlayable={!disabled}
+                  isDisabled={disabled}
+                  isSelected={dm.selectedGreenId === item.id}
+                  onClick={() => !disabled && dm.selectGreenCard(item.id)}
+                />
+              ))}
+            </div>
+          </Panel>
+        )}
       </MobileBottomSheet.Body>
 
       <MobileBottomSheet.Footer
@@ -270,8 +256,7 @@ export const MobileDefenseSheet: React.FC<MobileDefenseSheetProps> = (props) => 
         )}
         {!dm.isDaltonsDiscard && (
           <Button
-            variant="secondary"
-            className="m-sheet__btn-take-damage"
+            variant="danger"
             disabled={disabled}
             onClick={dm.submitTakeDamage}
           >

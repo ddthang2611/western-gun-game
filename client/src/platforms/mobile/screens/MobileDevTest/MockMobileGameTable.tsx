@@ -9,11 +9,7 @@ import type { DevForcedModalType } from "@core/table/modals/types";
 import type { TableSessionController } from "@core/table/types/tableSession";
 import { useMockTableSimulation } from "@core/table/hooks/useMockTableSimulation";
 import { useTableUi } from "@core/table/hooks/useTableUi";
-import {
-  initialMockState,
-  mockCandidateCharacters,
-  type MockPlayerCount,
-} from "@data/mock/mockGameTable";
+import { initialMockState, mockCandidateCharacters } from "@data/mock/mockGameTable";
 import { MobileGameTable } from "../MobileGameTable/MobileGameTable";
 
 export interface MockMobileGameTableProps {
@@ -25,7 +21,6 @@ export interface MockMobileGameTableProps {
   mockScenarioReaction?: PendingReactionInfo | null;
   mockScenarioGeneralStore?: GeneralStoreInfo | null;
   mockScenarioGameOver?: GameOverInfo | null;
-  playerCount?: MockPlayerCount;
 }
 
 export const MockMobileGameTable: React.FC<MockMobileGameTableProps> = ({
@@ -37,33 +32,12 @@ export const MockMobileGameTable: React.FC<MockMobileGameTableProps> = ({
   mockScenarioReaction,
   mockScenarioGeneralStore,
   mockScenarioGameOver,
-  playerCount = 8,
 }) => {
   const ui = useTableUi();
   const mockSession = useMockTableSimulation({
     externalCharacters,
-    playerCount,
     showError: ui.showError,
   });
-
-  // Draft order follows real seat order starting from the local player
-  const mockPlayers = mockSession.state.players;
-  const myPlayerId = mockSession.state.myPlayerId;
-  const generalStore = useMemo<GeneralStoreInfo | null>(() => {
-    if (!mockScenarioGeneralStore) return null;
-    const seated = [...mockPlayers].sort(
-      (a, b) => a.seatIndex - b.seatIndex
-    );
-    const meIdx = Math.max(
-      0,
-      seated.findIndex((p) => p.id === myPlayerId)
-    );
-    const draftOrder = [
-      ...seated.slice(meIdx),
-      ...seated.slice(0, meIdx),
-    ].map((p) => p.id);
-    return { ...mockScenarioGeneralStore, draftOrder };
-  }, [mockScenarioGeneralStore, mockPlayers, myPlayerId]);
 
   const session = useMemo<TableSessionController>(
     () => ({
@@ -93,7 +67,7 @@ export const MockMobileGameTable: React.FC<MockMobileGameTableProps> = ({
       forcedModal={forcedModal}
       onCloseForcedModal={onCloseForcedModal}
       mockScenarioReaction={mockScenarioReaction}
-      mockScenarioGeneralStore={generalStore}
+      mockScenarioGeneralStore={mockScenarioGeneralStore}
       mockScenarioGameOver={mockScenarioGameOver}
     />
   );

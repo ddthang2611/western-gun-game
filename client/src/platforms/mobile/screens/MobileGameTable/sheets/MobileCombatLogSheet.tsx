@@ -32,7 +32,7 @@ export const MobileCombatLogSheet: React.FC<MobileCombatLogSheetProps> = ({
           .map((l) => splitPlainLogByPlayers(formatSimpleLog(l), playerNames));
 
   return (
-    <MobileBottomSheet isOpen={isOpen} onClose={onClose}>
+    <MobileBottomSheet isOpen={isOpen} variant="center" onClose={onClose}>
       <MobileBottomSheet.Header title={t("modals.combatLog.title")} />
       <MobileBottomSheet.Body>
         <div className="m-sheet__log-list">

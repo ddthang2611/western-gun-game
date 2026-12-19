@@ -14,14 +14,11 @@ function makeCardSvg(label: string, accent: string): string {
 }
 
 function makePortraitSvg(label: string, accent: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="250" height="389" viewBox="0 0 250 389"><rect width="250" height="389" rx="12" fill="#231c18"/><rect x="10" y="10" width="230" height="369" rx="8" fill="none" stroke="${accent}" stroke-width="2"/><circle cx="125" cy="136" r="48" fill="#3a2d24" stroke="${accent}" stroke-width="2"/><rect x="59" y="204" width="132" height="66" rx="20" fill="#3a2d24"/><text x="125" y="332" text-anchor="middle" fill="#f3e6d0" font-family="sans-serif" font-size="16" font-weight="700">${label}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="320" viewBox="0 0 220 320"><rect width="220" height="320" rx="12" fill="#231c18"/><rect x="10" y="10" width="200" height="300" rx="8" fill="none" stroke="${accent}" stroke-width="2"/><circle cx="110" cy="116" r="42" fill="#3a2d24" stroke="${accent}" stroke-width="2"/><rect x="52" y="176" width="116" height="58" rx="18" fill="#3a2d24"/><text x="110" y="274" text-anchor="middle" fill="#f3e6d0" font-family="sans-serif" font-size="16" font-weight="700">${label}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 export type MockPlayerCount = 4 | 6 | 8;
-
-// Account-style display name, as the live table prints it for the local player
-export const MOCK_SELF_NAME = "Gunslinger";
 
 const MOCK_EQUIP_BARREL: Card = {
   id: "eq_barrel_mock",
@@ -112,16 +109,16 @@ const MOCK_SAMPLE_STRUCTURED_LOGS: StructuredLogEntry[] = [
     id: "mock_log_5",
     eventType: "EQUIPMENT_EQUIPPED",
     params: {
-      actor: MOCK_SELF_NAME,
+      actor: "You",
       card: { name: "VOLCANIC", rank: "10", suit: "spades" },
     },
-    fallbackText: `${MOCK_SELF_NAME} equipped VOLCANIC.`,
+    fallbackText: "You equipped VOLCANIC.",
   },
   {
     id: "mock_log_6",
     eventType: "TURN_STARTED",
-    params: { roundNumber: 1, playerName: MOCK_SELF_NAME },
-    fallbackText: `--- Round 1: ${MOCK_SELF_NAME}'s turn ---`,
+    params: { roundNumber: 1, playerName: "You" },
+    fallbackText: "--- Round 1: You's turn ---",
   },
 ];
 
@@ -303,7 +300,7 @@ export function createMockTableState(
     },
     {
       id: "p_me",
-      name: MOCK_SELF_NAME,
+      name: "You",
       seatIndex: 2,
       isHost: false,
       isReady: true,
@@ -429,8 +426,8 @@ export function createMockTableState(
       image: makeCardSvg("CAT BALOU", "#8f5434"),
     },
     turnTimer: {
-      remainingMs: 178000,
-      durationMs: 180000,
+      remainingMs: 28000,
+      durationMs: 30000,
       isPaused: false,
     },
     roleCounts,
@@ -438,7 +435,7 @@ export function createMockTableState(
     combatLog: [
       "Sample Player A -> Sample Player B: BANG!",
       "Sample Player B: Missed!",
-      `Turn -> ${MOCK_SELF_NAME}`,
+      "Turn -> Player You",
     ],
     structuredCombatLog: MOCK_SAMPLE_STRUCTURED_LOGS,
     inFlightCards: [],

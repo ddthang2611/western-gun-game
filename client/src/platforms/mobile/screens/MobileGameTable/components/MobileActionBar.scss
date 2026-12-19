@@ -11,20 +11,8 @@
   box-sizing: border-box;
   position: relative;
 
-  // Floating hint above the bar: no layout height change
   &__hint-slot {
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 4px);
-    transform: translateX(-50%);
-    max-width: calc(100% - 16px);
-    z-index: 5;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background-color: rgba(20, 14, 10, 0.94);
-    border: 1px solid rgba(90, 66, 50, 0.7);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-    pointer-events: none;
+    min-height: 18px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -55,6 +43,35 @@
     min-width: 0;
   }
 
+  &__timer {
+    min-width: 38px;
+    height: 34px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 7px;
+    border: 1px solid $western-border-gold;
+    background-color: rgba(24, 17, 13, 0.95);
+    color: $western-text-gold;
+    font-size: 12px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    &--warn {
+      border-color: #f59e0b;
+      color: #fde68a;
+    }
+
+    &--urgent {
+      border-color: #ef4444;
+      background-color: rgba(127, 29, 29, 0.9);
+      color: #fecaca;
+    }
+  }
+
   &__grid {
     margin-left: auto;
     display: grid;
@@ -65,14 +82,14 @@
 
   &__spacer {
     width: 100%;
-    height: 44px;
+    height: 34px;
     pointer-events: none;
   }
 
   &__btn {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
+    min-height: 34px;
     padding: 0 4px;
     border-radius: 7px;
     border: 1px solid $western-border-wood;

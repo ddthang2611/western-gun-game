@@ -61,25 +61,9 @@ export const CardView: React.FC<CardViewProps> = ({
     .filter(Boolean)
     .join(" ");
 
-  const isInteractive = Boolean(onClick) && !isFaceDown;
   const cardElement = (
     <div
       onClick={!isDisabled ? onClick : undefined}
-      role={isInteractive ? "button" : undefined}
-      tabIndex={isInteractive && !isDisabled ? 0 : undefined}
-      aria-disabled={isInteractive && isDisabled ? true : undefined}
-      aria-pressed={isInteractive ? isSelected : undefined}
-      aria-label={isInteractive ? tCard(card).primary.name || card.name : undefined}
-      onKeyDown={
-        isInteractive && !isDisabled
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onClick?.();
-              }
-            }
-          : undefined
-      }
       className={cardClasses}
     >
       {isFaceDown ? (

@@ -11,7 +11,7 @@
   &__strip {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     min-width: 0;
     overflow-x: clip;
   }
@@ -83,84 +83,18 @@
   &__pill--role {
     min-width: 0;
     flex: 1 1 0;
-    overflow: hidden;
-    flex-direction: column;
-    align-items: stretch;
+    padding: 0 4px;
+    border-color: rgba(220, 38, 38, 0.65);
+    color: #fecaca;
+    cursor: pointer;
     justify-content: center;
-    gap: 1px;
-    padding: 2px 6px;
-  }
-
-  &__my-role {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    font-weight: 800;
-
-    &--sheriff,
-    &--deputy {
-      color: #facc15;
-    }
-
-    &--outlaw {
-      color: #fca5a5;
-    }
-
-    &--renegade {
-      color: #c4b5fd;
-    }
-  }
-
-  &__role-icon {
-    flex-shrink: 0;
   }
 
   &__role-text {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__role-counts {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-variant-numeric: tabular-nums;
-    color: $western-text-muted;
-  }
-
-  &__role-count {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-
-    &--law {
-      color: #fde68a;
-    }
-
-    &--outlaw {
-      color: #fca5a5;
-    }
-
-    &--renegade {
-      color: #c4b5fd;
-    }
-  }
-
-  &__pill--event {
-    min-width: 0;
-    flex-shrink: 1;
-    border-color: $western-border-gold;
-    color: $western-text-gold;
-    max-width: 92px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__pill--dir {
-    padding: 0 7px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
   }
 
   &__log-btn {
