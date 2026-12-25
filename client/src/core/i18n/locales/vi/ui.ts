@@ -201,7 +201,7 @@ export const UI_VI: Record<string, string> = {
   "table.jailTag": "NHÀ TÙ",
   "table.dynamiteTag": "THUỐC NỔ",
   "table.distanceLabel": "Tầm: {dist}",
-  "table.distance": "Tầm: {dist}",
+  "table.distance": "Khoảng cách: {dist}",
   "table.handCount": "{count} lá",
   "table.inRange": "Trong tầm",
   "table.outOfRange": "Ngoài tầm",

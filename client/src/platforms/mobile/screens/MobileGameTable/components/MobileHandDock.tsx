@@ -91,6 +91,18 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
   const greenSlotTotal = Math.max(MIN_GREEN_GRID_SLOTS, visibleGreens.length);
   const primaryChar = characters[0];
   const primaryCharLoc = primaryChar ? tChar(primaryChar) : null;
+  const isCardActive = (cardId: string) =>
+    selectedCardId === cardId ||
+    Boolean(selectedCardIds?.includes(cardId)) ||
+    Boolean(discardCardIds?.includes(cardId));
+  const hasAnySelection = visibleHand.some((c) => isCardActive(c.id));
+  const selectedNonLastCount = visibleHand.reduce(
+    (count, card, idx) =>
+      idx < visibleHand.length - 1 && isCardActive(card.id)
+        ? count + 1
+        : count,
+    0
+  );
 
   useLayoutEffect(() => {
     const fanEl = fanRef.current;
@@ -116,6 +128,16 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
         fanEl.style.setProperty("--m-hand-overlap", "0px");
         return;
       }
+      const otherGapCount = handCount - 1 - selectedNonLastCount;
+      if (hasAnySelection && otherGapCount > 0) {
+        const reservedForSelected = selectedNonLastCount * (cardW + gap + 4);
+        const remainingW = availableW - reservedForSelected - cardW;
+        const step = remainingW / otherGapCount;
+        const rawOverlap = Math.floor((step - cardW - gap) * 100) / 100;
+        const overlap = Math.min(0, Math.max(-(cardW - 14), rawOverlap));
+        fanEl.style.setProperty("--m-hand-overlap", `${overlap}px`);
+        return;
+      }
       const step = (availableW - cardW) / (handCount - 1);
       const overlap = Math.floor((step - cardW - gap) * 100) / 100;
       fanEl.style.setProperty("--m-hand-overlap", `${overlap}px`);
@@ -132,7 +154,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
       observer?.disconnect();
       window.removeEventListener("resize", updateOverlap);
     };
-  }, [handCount]);
+  }, [handCount, hasAnySelection, selectedNonLastCount]);
 
   const identityTone = isNearDeath && !isGhost
     ? " m-dock__identity--near-death"
@@ -246,7 +268,6 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
                   {weaponInfo && (
                     <span className="m-dock__weapon-meta">
                       {weaponInfo.rangeText}
-                      {weaponInfo.isUnlimited ? "∞" : ""}
                     </span>
                   )}
                 </div>
@@ -256,7 +277,12 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
         </div>
 
         <div className="m-dock__hand" data-flight-anchor="my-hand">
-          <div ref={fanRef} className="m-dock__fan">
+          <div
+            ref={fanRef}
+            className={`m-dock__fan${
+              hasAnySelection ? " m-dock__fan--has-selection" : ""
+            }`}
+          >
             {visibleHand.map((card, idx) => {
               const isSelected =
                 selectedCardId === card.id ||
@@ -335,6 +361,20 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
               >
                 <div className="m-dock__portrait-slot">
                   <CharacterPortrait character={primaryChar} size="console" />
+                  {!isGhost && !isNearDeath && myHp <= 0 && (
+                    <svg
+                      className="m-dock__dead-x"
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <line x1="12" y1="12" x2="88" y2="88" />
+                      <line x1="88" y1="12" x2="12" y2="88" />
+                    </svg>
+                  )}
+                  {isGhost && (
+                    <span className="m-dock__ghost-layer" aria-hidden="true" />
+                  )}
                 </div>
               </MobileCardPopover>
             </div>

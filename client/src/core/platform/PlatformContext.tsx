@@ -24,11 +24,26 @@ function readViewportDimensions(): { width: number; height: number } {
   if (typeof window === "undefined") {
     return { width: 1280, height: 800 };
   }
-  const vv = window.visualViewport;
+  const docEl = document.documentElement;
   return {
-    width: Math.round(vv?.width || window.innerWidth),
-    height: Math.round(vv?.height || window.innerHeight),
+    width: Math.round(window.innerWidth || docEl.clientWidth),
+    height: Math.round(window.innerHeight || docEl.clientHeight),
   };
+}
+
+function readScreenIsPortrait(): boolean | null {
+  if (typeof window === "undefined") return null;
+  const orientType = window.screen?.orientation?.type;
+  if (typeof orientType === "string") {
+    if (orientType.startsWith("portrait")) return true;
+    if (orientType.startsWith("landscape")) return false;
+  }
+  const legacyOrientation = (window as Window & { orientation?: number }).orientation;
+  if (typeof legacyOrientation === "number") {
+    if (legacyOrientation === 0 || legacyOrientation === 180) return true;
+    if (legacyOrientation === 90 || legacyOrientation === -90) return false;
+  }
+  return null;
 }
 
 function readPlatformSnapshot(previousPlatform?: AppPlatform | null): PlatformSnapshot {
@@ -48,6 +63,7 @@ function readPlatformSnapshot(previousPlatform?: AppPlatform | null): PlatformSn
     isStandaloneApp,
     forcedPlatform: resolveForcedPlatform(),
     previousPlatform,
+    screenIsPortrait: readScreenIsPortrait(),
   });
 }
 
@@ -74,7 +90,6 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           next.viewportWidth === prev.viewportWidth &&
           next.viewportHeight === prev.viewportHeight &&
           next.isPortrait === prev.isPortrait &&
-          next.showRotateToPortraitGuard === prev.showRotateToPortraitGuard &&
           next.isStandaloneApp === prev.isStandaloneApp
         ) {
           return prev;
@@ -90,11 +105,13 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const vv = window.visualViewport;
     const coarseMq = window.matchMedia?.("(hover: none) and (pointer: coarse)");
+    const screenOrientation = window.screen?.orientation;
 
     vv?.addEventListener("resize", scheduleUpdate);
     window.addEventListener("resize", scheduleUpdate);
     window.addEventListener("orientationchange", scheduleUpdate);
     coarseMq?.addEventListener?.("change", scheduleUpdate);
+    screenOrientation?.addEventListener?.("change", scheduleUpdate);
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
@@ -102,6 +119,7 @@ export const PlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       window.removeEventListener("resize", scheduleUpdate);
       window.removeEventListener("orientationchange", scheduleUpdate);
       coarseMq?.removeEventListener?.("change", scheduleUpdate);
+      screenOrientation?.removeEventListener?.("change", scheduleUpdate);
     };
   }, []);
 

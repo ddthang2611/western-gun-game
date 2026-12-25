@@ -1,4 +1,10 @@
-import React, { useLayoutEffect, useRef } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ArenaOutcomeTag, InFlightCard } from "@core/domain/types";
 import {
   computeArenaCardWidth,
@@ -35,16 +41,37 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
   const { t, tOutcome } = useI18n();
   const fanRef = useRef<HTMLDivElement | null>(null);
   const lastLayoutRef = useRef<{ slotW: number; gap: number }>({ slotW: -1, gap: -1 });
-  const safeCards = cards || [];
-  const checkSourceCards = mobileSplitCheck
-    ? safeCards.filter((c) => c.meta?.kind === "CHECK_SOURCE")
-    : [];
-  const checkResultCards = mobileSplitCheck
-    ? safeCards.filter((c) => c.meta?.kind === "CHECK_RESULT")
-    : [];
+  const safeCards = useMemo(() => cards || [], [cards]);
+  const checkSourceCards = useMemo(
+    () =>
+      mobileSplitCheck
+        ? safeCards.filter((c) => c.meta?.kind === "CHECK_SOURCE")
+        : [],
+    [mobileSplitCheck, safeCards]
+  );
+  const checkResultCards = useMemo(
+    () =>
+      mobileSplitCheck
+        ? safeCards.filter((c) => c.meta?.kind === "CHECK_RESULT")
+        : [],
+    [mobileSplitCheck, safeCards]
+  );
   const hasSplitCheck =
     mobileSplitCheck &&
     (checkSourceCards.length > 0 || checkResultCards.length > 0);
+  const isCheckOpen = hasSplitCheck && checkSourceCards.length > 0;
+  const [cachedCheckSources, setCachedCheckSources] = useState<InFlightCard[]>(
+    []
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setCachedCheckSources(isCheckOpen ? checkSourceCards : []),
+      isCheckOpen ? 0 : 380
+    );
+    return () => window.clearTimeout(timer);
+  }, [isCheckOpen, checkSourceCards]);
+
   const cardCount = safeCards.length;
   const layoutCount = Math.max(cardCount, expectedCount ?? 0);
 
@@ -136,17 +163,31 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
         : [];
     const boxCards = hasSplitCheck ? checkResultCards : normalLastCard;
 
+    const renderedCheckSources = isCheckOpen
+      ? checkSourceCards
+      : cachedCheckSources;
+
     return (
       <div
         className={`inflight-chain inflight-chain--split${
           isExiting ? " inflight-chain--exiting" : ""
         }`.trim()}
       >
-        {hasSplitCheck && checkSourceCards.length > 0 && (
-          <div className="inflight-chain__check-source">
-            {checkSourceCards.map((item, idx) => renderCardSlot(item, idx))}
+        <div
+          className={`inflight-chain__check-slot${
+            isCheckOpen ? " inflight-chain__check-slot--open" : ""
+          }`.trim()}
+        >
+          <div className="inflight-chain__check-inner">
+            {renderedCheckSources.length > 0 && (
+              <div className="inflight-chain__check-source">
+                {renderedCheckSources.map((item, idx) =>
+                  renderCardSlot(item, idx)
+                )}
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
         <div
           className={`inflight-chain__arena-box${
@@ -154,11 +195,7 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
           }`.trim()}
           data-flight-anchor="arena-center"
         >
-          {boxCards.length === 0 ? (
-            <span className="inflight-chain__placeholder">
-              {t("arena.defaultTitle")}
-            </span>
-          ) : (
+          {boxCards.length > 0 && (
             <div ref={fanRef} className="inflight-chain__fan">
               {boxCards.map((item, idx) => renderCardSlot(item, idx))}
             </div>

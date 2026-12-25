@@ -179,9 +179,12 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
       <div className="m-opp-card__header">
         <div className="m-opp-card__meta">
           {player.isSheriff && (
-            <Badge variant="warning" shape="tag" className="m-opp-card__role-tag">
-              {t("table.sheriffTag")}
-            </Badge>
+            <span
+              className="m-opp-card__sheriff-tag"
+              aria-label={t("table.sheriffTag")}
+            >
+              S
+            </span>
           )}
           {isGhost && (
             <Badge variant="info" shape="tag" className="m-opp-card__role-tag">
@@ -218,6 +221,20 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
                 <CharacterPortrait character={char} size="seat" />
               </div>
             ))}
+            {isDead && !isGhost && (
+              <svg
+                className="m-opp-card__dead-x"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <line x1="12" y1="12" x2="88" y2="88" />
+                <line x1="88" y1="12" x2="12" y2="88" />
+              </svg>
+            )}
+            {isGhost && (
+              <span className="m-opp-card__ghost-layer" aria-hidden="true" />
+            )}
             {timerActive && timerSeconds !== null && !isDead && (
               <span
                 className={`m-opp-card__timer${
@@ -257,7 +274,6 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
                   {weaponInfo && (
                     <span className="m-opp-card__weapon-meta">
                       {weaponInfo.rangeText}
-                      {weaponInfo.isUnlimited ? "∞" : ""}
                     </span>
                   )}
                 </div>

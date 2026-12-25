@@ -31,13 +31,8 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
     deckCount = 0,
     topDiscard,
   } = props;
-  const { locale, t, tCard, tSuitSymbol } = useI18n();
+  const { t } = useI18n();
   const m = useTableModalActions(props);
-  const topDiscardLoc = topDiscard ? tCard(topDiscard) : null;
-  const topDiscardSub =
-    topDiscardLoc && locale === "vi" && topDiscardLoc.primary.subtitleVi
-      ? ` (${topDiscardLoc.primary.subtitleVi})`
-      : "";
 
   return (
     <>
@@ -202,23 +197,13 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
             title={t("modals.pile.discardTitle", undefined, "Top Discard Card")}
           />
           <MobileBottomSheet.Body>
-            {topDiscard && topDiscardLoc ? (
+            {topDiscard ? (
               <div className="m-sheet__pile-view">
                 <CardView
                   card={topDiscard}
                   isPlayable={false}
                   className="m-sheet__pile-card"
                 />
-                <Panel>
-                  <div className="m-sheet__source-meta">
-                    <strong>
-                      {topDiscardLoc.primary.name}
-                      {topDiscardSub}
-                    </strong>{" "}
-                    ({topDiscard.rank}
-                    {tSuitSymbol(topDiscard.suit)})
-                  </div>
-                </Panel>
               </div>
             ) : (
               <div className="m-sheet__empty">

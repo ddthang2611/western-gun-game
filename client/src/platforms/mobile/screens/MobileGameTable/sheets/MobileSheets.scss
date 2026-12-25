@@ -170,6 +170,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     cursor: pointer;
     color: inherit;
@@ -205,8 +206,13 @@
   &__hp-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    justify-content: center;
+    gap: 10px;
+
+    .m-sheet__section-label {
+      margin-bottom: 0;
+      line-height: 1;
+    }
   }
 
   &__log-list {
@@ -283,8 +289,11 @@
   &__inspector-character {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 12px;
+    --bullet-vertical-h: auto;
+    --bullet-vertical-justify: center;
+    --bullet-vertical-gap: -2px 0;
   }
 
   &__inspector-chars {
@@ -298,7 +307,14 @@
   &__inspector-char {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 10px;
+
+    .m-sheet__source-meta {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+    }
   }
 
   &__inspector-chips {

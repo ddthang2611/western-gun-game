@@ -17,6 +17,24 @@ export interface MobileArenaStripProps {
   onOpenDiscardModal: () => void;
 }
 
+const ChevronIcon: React.FC<{ direction: "up" | "down" }> = ({ direction }) => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d={direction === "down" ? "M4 6l4 4 4-4" : "M4 10l4-4 4 4"}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
   deckCount,
   discardCount,
@@ -29,10 +47,25 @@ export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
   onOpenDiscardModal,
 }) => {
   const { t, tRole } = useI18n();
-  const [roleRevealed, setRoleRevealed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   return (
-    <section className="m-arena" aria-label="Piles & Role Bar">
+    <section
+      className={`m-arena${isCollapsed ? " m-arena--collapsed" : ""}`}
+      aria-label="Piles & Role Bar"
+    >
+      <div className="m-arena__toggle-bar">
+        <button
+          type="button"
+          className="m-arena__toggle"
+          onClick={() => setIsCollapsed((prev) => !prev)}
+          aria-expanded={!isCollapsed}
+          aria-label={isCollapsed ? "Show info bar" : "Hide info bar"}
+        >
+          <ChevronIcon direction={isCollapsed ? "up" : "down"} />
+        </button>
+      </div>
+
       <div className="m-arena__strip">
         <button
           type="button"
@@ -68,23 +101,17 @@ export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
           <strong className="m-arena__pile-count">{discardCount}</strong>
         </button>
 
-        <button
-          type="button"
-          className="m-arena__pill m-arena__pill--role"
-          onClick={() => setRoleRevealed((prev) => !prev)}
-        >
-          <span className="m-arena__role-text">
-            {roleRevealed
-              ? myRole
-                ? tRole(myRole)
-                : t("table.assigningRole")
-              : [
-                  `${t("roles.counter.law")} ${roleCounts.police}`,
-                  `${t("roles.counter.outlaw")} ${roleCounts.outlaw}`,
-                  `${t("roles.counter.renegade")} ${roleCounts.renegade}`,
-                ].join(" · ")}
+        <div className="m-arena__pill m-arena__pill--role">
+          <strong className="m-arena__role-self">
+            {myRole ? tRole(myRole) : t("table.assigningRole")}
+          </strong>
+          <span className="m-arena__role-sep" aria-hidden="true">
+            ·
           </span>
-        </button>
+          <span className="m-arena__role-counts">
+            L: {roleCounts.police} O: {roleCounts.outlaw} R: {roleCounts.renegade}
+          </span>
+        </div>
 
         <button
           type="button"

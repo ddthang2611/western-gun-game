@@ -40,7 +40,7 @@ export const MobilePlayerInspectorSheet: React.FC<
       : null,
     isDead ? t("modals.gameOver.eliminated") : `${player.hp}/${player.maxHp} HP`,
     t("table.handCount", { count: player.handCount }, `${player.handCount} cards`),
-    t("table.distance", { dist }, `Dist: ${dist}`),
+    t("table.distance", { dist }, `Distance: ${dist}`),
   ].filter(Boolean);
 
   return (
@@ -67,6 +67,11 @@ export const MobilePlayerInspectorSheet: React.FC<
                     <CharacterPortrait character={ch} size="console" />
                     <div className="m-sheet__source-meta">
                       <strong>{charLoc.primary.name}</strong>
+                      {(charLoc.primary.desc || ch.desc) && (
+                        <div className="m-sheet__source-desc">
+                          {charLoc.primary.desc || ch.desc}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

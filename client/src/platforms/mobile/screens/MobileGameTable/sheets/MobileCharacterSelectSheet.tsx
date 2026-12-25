@@ -80,6 +80,7 @@ export const MobileCharacterSelectSheet: React.FC<
               <button
                 key={ch.id}
                 type="button"
+                aria-label={loc.primary.name || ch.name}
                 aria-pressed={isSelected}
                 onClick={() => toggleSelect(ch)}
                 className={`m-sheet__char-card${
@@ -87,9 +88,6 @@ export const MobileCharacterSelectSheet: React.FC<
                 }`}
               >
                 <CharacterPortrait character={ch} size="modal" />
-                <div className="m-sheet__char-name">
-                  {loc.primary.name || ch.name}
-                </div>
               </button>
             );
           })}

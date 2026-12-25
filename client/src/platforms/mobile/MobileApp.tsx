@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from "react";
+import React, { Suspense, lazy } from "react";
 import { useI18n } from "@core/i18n";
 import { usePlatform } from "@core/platform/PlatformContext";
 import { useSessionHost } from "@core/session/SessionHostContext";
@@ -30,8 +30,7 @@ const MobileDevTest = lazy(() =>
 
 export const MobileApp: React.FC = () => {
   const { t, tCard } = useI18n();
-  const { density, showRotateToPortraitGuard } = usePlatform();
-  const [dismissedRotateGuard, setDismissedRotateGuard] = useState(false);
+  const { density } = usePlatform();
 
   const {
     currentScreen,
@@ -69,34 +68,6 @@ export const MobileApp: React.FC = () => {
       }}
     >
       <div className="platform-mobile" data-density={density}>
-        {showRotateToPortraitGuard && !dismissedRotateGuard && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="platform-mobile__rotate-guard"
-          >
-            <div className="platform-mobile__rotate-card">
-              <h2 className="platform-mobile__rotate-title">
-                {t("mobile.rotateTitle", undefined, "Portrait Mode Recommended")}
-              </h2>
-              <p className="platform-mobile__rotate-desc">
-                {t(
-                  "mobile.rotateDesc",
-                  undefined,
-                  "Rotate your phone upright for the best table layout."
-                )}
-              </p>
-              <button
-                type="button"
-                className="platform-mobile__rotate-dismiss"
-                onClick={() => setDismissedRotateGuard(true)}
-              >
-                {t("mobile.rotateDismiss", undefined, "Continue Anyway")}
-              </button>
-            </div>
-          </div>
-        )}
-
         <Suspense fallback={<div className="app-loading">{t("app.loading")}</div>}>
           {currentScreen === "auth" && (
             <MobileAuth

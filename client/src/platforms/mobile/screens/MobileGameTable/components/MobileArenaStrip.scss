@@ -3,14 +3,37 @@
 .m-arena {
   flex-shrink: 0;
   min-width: 0;
-  padding: 4px 6px;
+  padding: 2px 6px 4px;
   background-color: rgba(18, 12, 9, 0.72);
   border-top: 1px solid rgba(90, 66, 50, 0.45);
   box-sizing: border-box;
 
-  &__strip {
+  &--collapsed {
+    padding: 2px 6px;
+
+    .m-arena__toggle-bar {
+      margin-bottom: 0;
+    }
+
+    .m-arena__strip {
+      height: 0;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  &__toggle-bar {
+    height: 20px;
     display: flex;
     align-items: center;
+    justify-content: center;
+    margin-bottom: 4px;
+  }
+
+  &__strip {
+    display: flex;
+    align-items: flex-end;
     gap: 4px;
     min-width: 0;
     overflow-x: clip;
@@ -64,7 +87,8 @@
   }
 
   &__pill,
-  &__log-btn {
+  &__log-btn,
+  &__toggle {
     min-height: 38px;
     padding: 0 8px;
     border-radius: 6px;
@@ -83,23 +107,52 @@
   &__pill--role {
     min-width: 0;
     flex: 1 1 0;
-    padding: 0 4px;
+    padding: 0 6px;
     border-color: rgba(220, 38, 38, 0.65);
     color: #fecaca;
-    cursor: pointer;
+    cursor: default;
     justify-content: center;
+    overflow: hidden;
+    gap: 5px;
+    white-space: nowrap;
   }
 
-  &__role-text {
+  &__role-self {
+    font-weight: 800;
+    color: #fef08a;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     min-width: 0;
-    white-space: normal;
-    text-align: center;
-    line-height: 1.25;
+  }
+
+  &__role-sep {
+    flex-shrink: 0;
+    opacity: 0.65;
+  }
+
+  &__role-counts {
+    font-weight: 600;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   &__log-btn {
     border-color: rgba(212, 163, 75, 0.55);
     color: $western-text-gold;
+    cursor: pointer;
+    padding: 0 7px;
+  }
+
+  &__toggle {
+    width: 48px;
+    height: 18px;
+    min-height: 18px;
+    padding: 0;
+    border-radius: 4px;
+    justify-content: center;
+    color: $western-text-gold;
+    border-color: rgba(212, 163, 75, 0.45);
     cursor: pointer;
   }
 }

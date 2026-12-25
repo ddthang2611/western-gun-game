@@ -145,23 +145,21 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({
 
   return (
     <section className="m-actionbar" aria-label="Action Controls">
-      {(isLocked || activeSkillHint || (isPhase3Discard && excessCardsCount > 0)) && (
-        <div className="m-actionbar__hint-slot">
-          {isLocked ? (
-            <span className="m-actionbar__hint m-actionbar__hint--warn">
-              {t("table.matchPausedLock")}
-            </span>
-          ) : activeSkillHint ? (
-            <span className="m-actionbar__hint m-actionbar__hint--skill">
-              {activeSkillHint}
-            </span>
-          ) : (
-            <span className="m-actionbar__hint m-actionbar__hint--warn">
-              {t("table.excessDiscardHint", { count: excessCardsCount })}
-            </span>
-          )}
-        </div>
-      )}
+      <div className="m-actionbar__hint-slot">
+        {isLocked ? (
+          <span className="m-actionbar__hint m-actionbar__hint--warn">
+            {t("table.matchPausedLock")}
+          </span>
+        ) : activeSkillHint ? (
+          <span className="m-actionbar__hint m-actionbar__hint--skill">
+            {activeSkillHint}
+          </span>
+        ) : isPhase3Discard && excessCardsCount > 0 ? (
+          <span className="m-actionbar__hint m-actionbar__hint--warn">
+            {t("table.excessDiscardHint", { count: excessCardsCount })}
+          </span>
+        ) : null}
+      </div>
 
       <div className="m-actionbar__row">
         {showTimer && timerSeconds !== null && (

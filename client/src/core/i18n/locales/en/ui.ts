@@ -201,7 +201,7 @@ export const UI_EN: Record<string, string> = {
   "table.jailTag": "JAIL",
   "table.dynamiteTag": "DYNAMITE",
   "table.distanceLabel": "Dist: {dist}",
-  "table.distance": "Dist: {dist}",
+  "table.distance": "Distance: {dist}",
   "table.handCount": "{count} cards",
   "table.inRange": "In Range",
   "table.outOfRange": "Out of Range",

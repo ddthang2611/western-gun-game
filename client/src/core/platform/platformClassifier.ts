@@ -9,6 +9,7 @@ export interface PlatformInput {
   isStandaloneApp: boolean;
   forcedPlatform?: AppPlatform | null;
   previousPlatform?: AppPlatform | null;
+  screenIsPortrait?: boolean | null;
 }
 
 export interface PlatformSnapshot {
@@ -18,14 +19,22 @@ export interface PlatformSnapshot {
   viewportWidth: number;
   viewportHeight: number;
   isPortrait: boolean;
-  showRotateToPortraitGuard: boolean;
   isStandaloneApp: boolean;
 }
 
 // Classify active display platform and density deterministically
 export function classifyPlatform(input: PlatformInput): PlatformSnapshot {
-  const { width, height, isTouchPrimary, isStandaloneApp, forcedPlatform, previousPlatform } = input;
-  const isPortrait = height >= width;
+  const {
+    width,
+    height,
+    isTouchPrimary,
+    isStandaloneApp,
+    forcedPlatform,
+    previousPlatform,
+    screenIsPortrait = null,
+  } = input;
+  const isPortrait =
+    isTouchPrimary && screenIsPortrait === true ? true : height >= width;
   const shortSide = Math.min(width, height);
   const isPhoneTouch = isTouchPrimary && shortSide <= 540;
   const isTabletTouch = isTouchPrimary && shortSide > 540;
@@ -42,8 +51,6 @@ export function classifyPlatform(input: PlatformInput): PlatformSnapshot {
     const threshold = previousPlatform === "mobile" ? 792 : 768;
     platform = width < threshold ? "mobile" : "desktop";
   }
-
-  const showRotateToPortraitGuard = platform === "mobile" && isPhoneTouch && !isPortrait && height <= 500;
 
   let density: DesktopDensity | MobileDensity;
   if (platform === "mobile") {
@@ -71,7 +78,6 @@ export function classifyPlatform(input: PlatformInput): PlatformSnapshot {
     viewportWidth: width,
     viewportHeight: height,
     isPortrait,
-    showRotateToPortraitGuard,
     isStandaloneApp,
   };
 }
