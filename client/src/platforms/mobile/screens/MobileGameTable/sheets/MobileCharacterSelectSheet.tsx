@@ -1,15 +1,17 @@
 import React from "react";
-import type { Character } from "@core/domain/types";
+import type { Character, RoleType } from "@core/domain/types";
 import type { HpRuleType } from "@core/table/modals/types";
 import { useCharacterSelectModal } from "@core/table/modals/useCharacterSelectModal";
 import { useI18n } from "@core/i18n";
 import {
   BulletMeter,
   Button,
+  CardTooltipContent,
   CharacterPortrait,
   Panel,
 } from "@shared-ui/primitives";
 import { MobileBottomSheet } from "../../../components/MobileBottomSheet/MobileBottomSheet";
+import { MobileCardPopover } from "../../../components/MobilePopover/MobileCardPopover";
 import "./MobileSheets.scss";
 
 export interface MobileCharacterSelectSheetProps {
@@ -17,6 +19,7 @@ export interface MobileCharacterSelectSheetProps {
   dualMode?: boolean;
   hpRule?: HpRuleType;
   isSheriff?: boolean;
+  myRole?: RoleType;
   onConfirm: (selected: Character[]) => void;
   onCancel?: () => void;
 }
@@ -28,10 +31,11 @@ export const MobileCharacterSelectSheet: React.FC<
   dualMode = false,
   hpRule = "strict",
   isSheriff = false,
+  myRole,
   onConfirm,
   onCancel,
 }) => {
-  const { t, tChar } = useI18n();
+  const { t, tChar, tRole } = useI18n();
   const {
     targetCount,
     selectedIds,
@@ -52,6 +56,8 @@ export const MobileCharacterSelectSheet: React.FC<
   const hpBonusLabel = isSheriff
     ? t("modals.charSelect.sheriffBonus")
     : t("modals.charSelect.baseBonus");
+  const effectiveRole = myRole || (isSheriff ? "sheriff" : undefined);
+  const roleLabel = effectiveRole ? tRole(effectiveRole).toUpperCase() : undefined;
 
   return (
     <MobileBottomSheet isOpen={true} variant="center" onClose={onCancel}>
@@ -60,6 +66,20 @@ export const MobileCharacterSelectSheet: React.FC<
           selected: selectedIds.length,
           target: targetCount,
         })}
+        subtitle={
+          roleLabel ? (
+            <div className="m-sheet__role-banner">
+              <span className="m-sheet__role-prefix">
+                {t("modals.charSelect.youAre")}
+              </span>
+              <span
+                className={`m-sheet__role-value m-sheet__role-value--${effectiveRole}`}
+              >
+                {roleLabel}
+              </span>
+            </div>
+          ) : undefined
+        }
         extra={
           <span
             className={`m-sheet__timer${
@@ -77,39 +97,53 @@ export const MobileCharacterSelectSheet: React.FC<
             const loc = tChar(ch);
             const isSelected = selectedIds.includes(ch.id);
             return (
-              <button
+              <MobileCardPopover
                 key={ch.id}
-                type="button"
-                aria-label={loc.primary.name || ch.name}
-                aria-pressed={isSelected}
-                onClick={() => toggleSelect(ch)}
-                className={`m-sheet__char-card${
-                  isSelected ? " m-sheet__char-card--selected" : ""
-                }`}
+                touchMode="hold"
+                content={
+                  <CardTooltipContent
+                    primaryDesc={loc.primary.desc}
+                    secondaryDesc={loc.secondary?.desc}
+                  />
+                }
               >
-                <CharacterPortrait character={ch} size="modal" />
-              </button>
+                <button
+                  type="button"
+                  aria-label={loc.primary.name || ch.name}
+                  aria-pressed={isSelected}
+                  onClick={() => toggleSelect(ch)}
+                  className={`m-sheet__char-card${
+                    isSelected ? " m-sheet__char-card--selected" : ""
+                  }`}
+                >
+                  <CharacterPortrait character={ch} size="modal" />
+                </button>
+              </MobileCardPopover>
             );
           })}
         </div>
 
-        {selectedChars.length > 0 && (
-          <Panel>
-            <div className="m-sheet__hp-row">
-              <span className="m-sheet__section-label">
-                {t("modals.charSelect.maxHp", {
-                  bonus: hpBonusLabel,
-                })}
-              </span>
-              <BulletMeter
-                currentHp={calculatedHp}
-                maxHp={calculatedHp}
-                size="small"
-                orientation="horizontal"
-              />
+        <Panel className="m-sheet__hp-panel">
+          <div className="m-sheet__hp-row">
+            <span className="m-sheet__section-label">
+              {t("modals.charSelect.maxHp", {
+                bonus: hpBonusLabel,
+              })}
+            </span>
+            <div className="m-sheet__hp-meter">
+              {selectedChars.length > 0 ? (
+                <BulletMeter
+                  currentHp={calculatedHp}
+                  maxHp={calculatedHp}
+                  size="small"
+                  orientation="horizontal"
+                />
+              ) : (
+                <span className="m-sheet__hp-empty">—</span>
+              )}
             </div>
-          </Panel>
-        )}
+          </div>
+        </Panel>
       </MobileBottomSheet.Body>
 
       <MobileBottomSheet.Footer>

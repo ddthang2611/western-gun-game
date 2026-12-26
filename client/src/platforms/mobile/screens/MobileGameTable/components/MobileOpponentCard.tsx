@@ -1,19 +1,23 @@
 import React from "react";
 import type { Player } from "@core/domain/types";
+import { resolveCardTacticalTag } from "@core/domain/cardTags";
 import {
-  abbreviateGreenCardName,
   getFixedEquipmentSlots,
   getWeaponBadgeInfo,
 } from "@core/domain/equipments";
 import { useI18n } from "@core/i18n";
 import {
   Badge,
+  CardTooltipContent,
   CharacterPortrait,
   EquipmentSlotIcon,
 } from "@shared-ui/primitives";
+import { MobileCardPopover } from "../../../components/MobilePopover/MobileCardPopover";
 import { useTurnCountdown, type TurnTimerInfo } from "../useTurnCountdown";
 
 const GREEN_SLOT_COUNT = 5;
+const JAIL_TOOLTIP_CARD = { name: "JAIL", border: "blue" as const };
+const DYNAMITE_TOOLTIP_CARD = { name: "DYNAMITE", border: "blue" as const };
 
 const HandCardMiniIcon: React.FC = () => (
   <svg
@@ -89,7 +93,7 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
   onOutOfRangeTap,
   onInspect,
 }) => {
-  const { t } = useI18n();
+  const { t, tCard, tRole } = useI18n();
   const timerSeconds = useTurnCountdown(
     timerActive ? turnTimer : null,
     stateSeq,
@@ -115,6 +119,14 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
           !(j.card && concealedSet.has(j.card.id))
       )
     : player.hasDynamite;
+  const jailCard =
+    (player.judgements || []).find((j) => j.type === "JAIL")?.card ??
+    JAIL_TOOLTIP_CARD;
+  const dynamiteCard =
+    (player.judgements || []).find((j) => j.type === "DYNAMITE")?.card ??
+    DYNAMITE_TOOLTIP_CARD;
+  const jailLoc = tCard(jailCard);
+  const dynamiteLoc = tCard(dynamiteCard);
 
   const isGhost = Boolean(player.isGhost);
   const isDead =
@@ -181,14 +193,14 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
           {player.isSheriff && (
             <span
               className="m-opp-card__sheriff-tag"
-              aria-label={t("table.sheriffTag")}
+              aria-label={t("table.sheriffTag", undefined, "SHERIFF")}
             >
               S
             </span>
           )}
           {isGhost && (
             <Badge variant="info" shape="tag" className="m-opp-card__role-tag">
-              {t("table.ghostTag")}
+              {t("table.ghostTag", undefined, "GHOST")}
             </Badge>
           )}
           <span className="m-opp-card__name">{player.name}</span>
@@ -199,6 +211,7 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
             <span>{player.handCount}</span>
           </span>
           <span
+            data-hp-anchor={player.id}
             className={`m-opp-card__hp${
               isNearDeathActive ? " m-opp-card__hp--critical" : ""
             }`}
@@ -284,20 +297,69 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
 
         <div className="m-opp-card__right-col">
           <div className="m-opp-card__top-tags">
-            {distance !== undefined && (
-              <span
-                className={`m-opp-card__dist ${
-                  isInRange ? "m-opp-card__dist--in" : "m-opp-card__dist--out"
-                }`}
-              >
-                D{distance}
-              </span>
+            {isDead && !isGhost ? (
+              player.role && (
+                <span
+                  className={`m-opp-card__dead-role m-opp-card__dead-role--${player.role}`}
+                  title={tRole(player.role)}
+                >
+                  {tRole(player.role)}
+                </span>
+              )
+            ) : (
+              distance !== undefined && (
+                <span
+                  className={`m-opp-card__dist ${
+                    isInRange ? "m-opp-card__dist--in" : "m-opp-card__dist--out"
+                  }`}
+                >
+                  D{distance}
+                </span>
+              )
             )}
             {visibleHasJail && (
-              <span className="m-opp-card__trap m-opp-card__trap--jail">J</span>
+              <MobileCardPopover
+                touchMode="tap"
+                stopPropagation
+                className="m-opp-card__trap-popover"
+                title={jailLoc.primary.name}
+                content={
+                  <CardTooltipContent
+                    tacticalTag={resolveCardTacticalTag(jailCard)}
+                    primaryDesc={jailLoc.primary.desc}
+                    secondaryDesc={jailLoc.secondary?.desc}
+                  />
+                }
+              >
+                <span
+                  className="m-opp-card__trap m-opp-card__trap--jail"
+                  aria-label={t("table.jailTag", undefined, "JAIL")}
+                >
+                  J
+                </span>
+              </MobileCardPopover>
             )}
             {visibleHasDynamite && (
-              <span className="m-opp-card__trap m-opp-card__trap--dyn">D</span>
+              <MobileCardPopover
+                touchMode="tap"
+                stopPropagation
+                className="m-opp-card__trap-popover"
+                title={dynamiteLoc.primary.name}
+                content={
+                  <CardTooltipContent
+                    tacticalTag={resolveCardTacticalTag(dynamiteCard)}
+                    primaryDesc={dynamiteLoc.primary.desc}
+                    secondaryDesc={dynamiteLoc.secondary?.desc}
+                  />
+                }
+              >
+                <span
+                  className="m-opp-card__trap m-opp-card__trap--dyn"
+                  aria-label={t("table.dynamiteTag", undefined, "DYNAMITE")}
+                >
+                  D
+                </span>
+              </MobileCardPopover>
             )}
           </div>
 
@@ -321,7 +383,7 @@ export const MobileOpponentCard: React.FC<MobileOpponentCardProps> = ({
                       : "m-opp-card__green-slot--ready"
                   }`}
                 >
-                  {abbreviateGreenCardName(green.card.name)}
+                  {tCard(green.card).primary.name || green.card.name}
                 </div>
               );
             })}

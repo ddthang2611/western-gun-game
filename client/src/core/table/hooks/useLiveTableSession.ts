@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   Card,
   Character,
@@ -20,7 +20,6 @@ export interface UseLiveTableSessionParams {
   onGameEvent: (event: GameEventMessage) => void;
   onMatchReset?: () => void;
   onBackToLobby?: () => void;
-  onKicked?: (reason: string) => void;
   showError: (message: string) => void;
 }
 
@@ -43,7 +42,6 @@ export function useLiveTableSession({
   onGameEvent,
   onMatchReset,
   onBackToLobby,
-  onKicked,
   showError,
 }: UseLiveTableSessionParams) {
   const { t, tError } = useI18n();
@@ -75,7 +73,6 @@ export function useLiveTableSession({
   const onGameEventRef = useRef(onGameEvent);
   const onMatchResetRef = useRef(onMatchReset);
   const onBackToLobbyRef = useRef(onBackToLobby);
-  const onKickedRef = useRef(onKicked);
   const showErrorRef = useRef(showError);
   const tRef = useRef(t);
   const tErrorRef = useRef(tError);
@@ -86,11 +83,10 @@ export function useLiveTableSession({
     onGameEventRef.current = onGameEvent;
     onMatchResetRef.current = onMatchReset;
     onBackToLobbyRef.current = onBackToLobby;
-    onKickedRef.current = onKicked;
     showErrorRef.current = showError;
     tRef.current = t;
     tErrorRef.current = tError;
-  }, [onHandReconcile, onNewHandCards, onGameEvent, onMatchReset, onBackToLobby, onKicked, showError, t, tError]);
+  }, [onHandReconcile, onNewHandCards, onGameEvent, onMatchReset, onBackToLobby, showError, t, tError]);
 
   useEffect(() => {
     myPlayerIdRef.current = state.myPlayerId;
@@ -103,6 +99,25 @@ export function useLiveTableSession({
   useEffect(() => {
     stateSeqRef.current = state.stateSeq;
   }, [state.stateSeq]);
+
+  // Reset live table state when leaving table
+  useEffect(() => {
+    if (enabled) return;
+    hasReceivedTableStateRef.current = false;
+    hasInitialHandRef.current = false;
+    prevHandRef.current = [];
+    matchIdRef.current = undefined;
+    stateSeqRef.current = undefined;
+    myPlayerIdRef.current = "";
+    playersRef.current = [];
+    setState(EMPTY_LIVE_TABLE);
+    setMyHand([]);
+    setMyHp(4);
+    setMyMaxHp(4);
+    setMyEquipments({});
+    setMyGreenCards([]);
+    setMyJudgements({ hasJail: false, hasDynamite: false });
+  }, [enabled]);
 
   // Restore game session on connect/reconnect
   useEffect(() => {
@@ -173,20 +188,9 @@ export function useLiveTableSession({
       const p = msg.payload;
       switch (msg.type) {
         case "AUTH_SUCCESS":
+        case "AUTH_REQUIRED":
+        case "PLAYER_KICKED":
           return;
-
-        case "AUTH_REQUIRED": {
-          const reason =
-            typeof p?.reason === "string"
-              ? tErrorRef.current({ message: p.reason })
-              : tRef.current("table.errors.sessionExpired");
-          if (onKickedRef.current) {
-            onKickedRef.current(reason);
-          } else {
-            onBackToLobbyRef.current?.();
-          }
-          return;
-        }
 
         case "TABLE_STATE": {
           hasReceivedTableStateRef.current = true;
@@ -239,27 +243,24 @@ export function useLiveTableSession({
           if (p) {
             setState((prev) => ({
               ...prev,
+              matchPhase: "FINISHED",
+              myPendingReaction: null,
+              pendingReactions: [],
+              pendingTurnStartChoice: null,
+              pendingPhase1Choice: null,
+              generalStore: null,
+              pendingBrawlPick: null,
+              pendingLuckyDukePick: null,
+              pendingElGringoPick: null,
               gameOver: p as unknown as GameOverInfo,
             }));
           }
           return;
         }
 
-        case "PLAYER_KICKED": {
-          const reason =
-            typeof p?.reason === "string"
-              ? tErrorRef.current({ message: p.reason })
-              : tRef.current("table.errors.kickedFallback");
-          fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
-          if (onKickedRef.current) {
-            onKickedRef.current(reason);
-          } else {
-            onBackToLobbyRef.current?.();
-          }
-          return;
-        }
-
         case "ERROR": {
+          const scope = typeof p?.scope === "string" ? p.scope : undefined;
+          if (scope === "lobby") return;
           const msgText = tErrorRef.current({
             code: typeof p?.code === "string" ? p.code : undefined,
             message: typeof p?.message === "string" ? p.message : undefined,
@@ -300,7 +301,7 @@ export function useLiveTableSession({
       };
       const sent = sendMessage(type, enrichedPayload);
       if (!sent) {
-        showErrorRef.current("WebSocket connection is not ready.");
+        showErrorRef.current(tRef.current("table.errors.wsNotReady"));
       }
       return sent;
     },
@@ -315,15 +316,23 @@ export function useLiveTableSession({
 
   const sendDeleteMatch = useCallback(() => {
     if (!sendMessage("DELETE_MATCH", {})) {
-      showErrorRef.current("WebSocket connection is not ready.");
+      showErrorRef.current(tRef.current("table.errors.wsNotReady"));
     }
   }, [sendMessage]);
 
   const getMyPlayerId = useCallback(() => myPlayerIdRef.current, []);
   const getPlayers = useCallback(() => playersRef.current, []);
 
+  const localizedState = useMemo(
+    () =>
+      state.hostInfo === "Connecting..."
+        ? { ...state, hostInfo: t("table.connecting") }
+        : state,
+    [state, t]
+  );
+
   return {
-    state,
+    state: localizedState,
     myHand,
     myCharacters,
     myHp,

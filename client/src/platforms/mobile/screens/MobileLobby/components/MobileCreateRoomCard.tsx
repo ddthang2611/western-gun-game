@@ -28,7 +28,12 @@ export const MobileCreateRoomCard: React.FC<MobileCreateRoomCardProps> = ({
   onCreateRoom,
 }) => {
   const { t } = useI18n();
-  const [roomName, setRoomName] = useState("Saloon Table #1");
+  const defaultRoomName = t(
+    "lobby.roomNamePlaceholder",
+    undefined,
+    "Saloon Table #1"
+  );
+  const [roomName, setRoomName] = useState(defaultRoomName);
   const [createTargetPlayers, setCreateTargetPlayers] = useState(5);
   const [createAutoBots, setCreateAutoBots] = useState(true);
   const [customCreateExpansions, setCustomCreateExpansions] = useState<
@@ -63,7 +68,7 @@ export const MobileCreateRoomCard: React.FC<MobileCreateRoomCardProps> = ({
             allowed.has(id)
           );
           onCreateRoom({
-            roomName: roomName.trim() || "Saloon Table #1",
+            roomName: roomName.trim() || defaultRoomName,
             targetPlayers: createTargetPlayers,
             expansions: Array.from(new Set(["base", ...enabled])),
             autoFillBots: createAutoBots,
@@ -84,33 +89,31 @@ export const MobileCreateRoomCard: React.FC<MobileCreateRoomCardProps> = ({
           />
         </label>
 
-        <div className="mobile-lobby__row-2col">
-          <label className="mobile-lobby__field">
-            <span className="mobile-lobby__label">{t("lobby.tableSize")}</span>
-            <select
-              value={createTargetPlayers}
-              onChange={(e) => setCreateTargetPlayers(Number(e.target.value))}
-              className="mobile-lobby__select"
-            >
-              {TABLE_SIZE_OPTIONS.map((count) => (
-                <option key={count} value={count}>
-                  {t(`lobby.sizeOption${count}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+        <label className="mobile-lobby__field">
+          <span className="mobile-lobby__label">{t("lobby.tableSize")}</span>
+          <select
+            value={createTargetPlayers}
+            onChange={(e) => setCreateTargetPlayers(Number(e.target.value))}
+            className="mobile-lobby__select"
+          >
+            {TABLE_SIZE_OPTIONS.map((count) => (
+              <option key={count} value={count}>
+                {t(`lobby.sizeOption${count}`)}
+              </option>
+            ))}
+          </select>
+        </label>
 
-          <div className="mobile-lobby__field">
-            <span className="mobile-lobby__label">{t("lobby.botsLabel")}</span>
-            <label className="mobile-lobby__checkbox-box">
-              <input
-                type="checkbox"
-                checked={createAutoBots}
-                onChange={(e) => setCreateAutoBots(e.target.checked)}
-              />
-              <span>{t("lobby.autoFillBots")}</span>
-            </label>
-          </div>
+        <div className="mobile-lobby__field">
+          <span className="mobile-lobby__label">{t("lobby.botsLabel")}</span>
+          <label className="mobile-lobby__checkbox-box">
+            <input
+              type="checkbox"
+              checked={createAutoBots}
+              onChange={(e) => setCreateAutoBots(e.target.checked)}
+            />
+            <span>{t("lobby.autoFillBots")}</span>
+          </label>
         </div>
 
         <div className="mobile-lobby__field">

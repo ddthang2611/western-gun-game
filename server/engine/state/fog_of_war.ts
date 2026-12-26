@@ -213,11 +213,16 @@ export class FogOfWarFilter {
 
     playersList.sort((a, b) => a.seatIndex - b.seatIndex);
 
-    const activeReactions = state.pendingReactions.filter((r: PendingReaction) => {
-      const target = state.players.get(r.targetPlayerId);
-      return Boolean(target && !target.isDead);
-    });
-    const headChain = state.activeChain[0];
+    const isMatchEnded =
+      Boolean(state.gameOver) || state.matchPhase === "FINISHED";
+
+    const activeReactions = isMatchEnded
+      ? []
+      : state.pendingReactions.filter((r: PendingReaction) => {
+          const target = state.players.get(r.targetPlayerId);
+          return Boolean(target && !target.isDead);
+        });
+    const headChain = isMatchEnded ? undefined : state.activeChain[0];
     const headReaction = activeReactions[0] || null;
     const myPendingReaction =
       !headChain && headReaction && headReaction.targetPlayerId === targetPlayerId
@@ -301,7 +306,7 @@ export class FogOfWarFilter {
     }
 
     let pendingPhase1Choice: PendingPhase1Choice | null = null;
-    if (state.pendingPhase1Choice) {
+    if (!isMatchEnded && state.pendingPhase1Choice) {
       const pc = state.pendingPhase1Choice;
       pendingPhase1Choice =
         pc.playerId === targetPlayerId
@@ -322,7 +327,7 @@ export class FogOfWarFilter {
     }
 
     let pendingTurnStartChoice: PendingTurnStartChoice | null = null;
-    if (state.pendingTurnStartChoice) {
+    if (!isMatchEnded && state.pendingTurnStartChoice) {
       const ts = state.pendingTurnStartChoice;
       pendingTurnStartChoice =
         ts.playerId === targetPlayerId

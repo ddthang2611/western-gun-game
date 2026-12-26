@@ -25,7 +25,6 @@ export const MobileLobbyHeader: React.FC<MobileLobbyHeaderProps> = ({
           height={22}
           className="mobile-lobby__logo"
         />
-        <h1 className="mobile-lobby__title">{t("lobby.title")}</h1>
         <span
           className={`mobile-lobby__ws-dot ${
             isConnected
@@ -36,6 +35,7 @@ export const MobileLobbyHeader: React.FC<MobileLobbyHeaderProps> = ({
             isConnected ? t("lobby.connected") : t("lobby.reconnecting")
           }
         />
+        <h1 className="mobile-lobby__title">{t("lobby.title")}</h1>
       </div>
 
       <div className="mobile-lobby__header-actions">

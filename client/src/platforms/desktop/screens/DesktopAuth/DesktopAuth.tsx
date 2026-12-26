@@ -7,12 +7,14 @@ import "./DesktopAuth.scss";
 export interface DesktopAuthProps {
   onAuthenticated: (user: AuthUser) => void;
   noticeMessage?: string | null;
+  onClearNotice?: () => void;
   onOpenDevTest?: () => void;
 }
 
 export const DesktopAuth: React.FC<DesktopAuthProps> = ({
   onAuthenticated,
   noticeMessage,
+  onClearNotice,
   onOpenDevTest,
 }) => {
   const { t, tError } = useI18n();
@@ -35,7 +37,7 @@ export const DesktopAuth: React.FC<DesktopAuthProps> = ({
     lanIps,
     handleUnlockDatabase,
     handleJoinLobby,
-  } = useAuthSession({ onAuthenticated, noticeMessage });
+  } = useAuthSession({ onAuthenticated, noticeMessage, onClearNotice });
 
   return (
     <div className="auth-screen">

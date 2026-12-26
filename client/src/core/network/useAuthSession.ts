@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@core/i18n";
 import { wsClient } from "./wsClient";
 
@@ -10,26 +10,60 @@ export interface AuthUser {
 export interface UseAuthSessionParams {
   onAuthenticated: (user: AuthUser) => void;
   noticeMessage?: string | null;
+  onClearNotice?: () => void;
 }
+
+type AuthMessageState =
+  | { kind: "none" }
+  | { kind: "ui"; key: string }
+  | {
+      kind: "error";
+      code?: string;
+      message?: string;
+      params?: Record<string, string | number>;
+    };
 
 // Manage authentication, session restore, and Vault database unlock state
 export function useAuthSession({
   onAuthenticated,
   noticeMessage,
+  onClearNotice,
 }: UseAuthSessionParams) {
   const { t, tError } = useI18n();
   const [name, setName] = useState("");
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
   const [showDbKey, setShowDbKey] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorState, setErrorState] = useState<AuthMessageState>({ kind: "none" });
   const [loading, setLoading] = useState(false);
 
   const [isDbLocked, setIsDbLocked] = useState(false);
   const [dbSecretKey, setDbSecretKey] = useState("");
-  const [unlockMessage, setUnlockMessage] = useState("");
+  const [unlockState, setUnlockState] = useState<AuthMessageState>({ kind: "none" });
   const [unlockLoading, setUnlockLoading] = useState(false);
   const [lanIps, setLanIps] = useState<string[]>([]);
+
+  const resolveMessage = useCallback(
+    (state: AuthMessageState): string => {
+      if (state.kind === "none") return "";
+      if (state.kind === "ui") return t(state.key);
+      return tError({
+        code: state.code,
+        message: state.message,
+        params: state.params,
+      });
+    },
+    [t, tError]
+  );
+
+  const errorMessage = useMemo(
+    () => resolveMessage(errorState),
+    [errorState, resolveMessage]
+  );
+  const unlockMessage = useMemo(
+    () => resolveMessage(unlockState),
+    [resolveMessage, unlockState]
+  );
 
   const checkSession = useCallback(async () => {
     if (noticeMessage) return;
@@ -78,7 +112,7 @@ export function useAuthSession({
     const unsubscribe = wsClient.subscribe((msg) => {
       if (msg.type === "DATABASE_UNLOCKED" && isMounted) {
         setIsDbLocked(false);
-        setUnlockMessage("");
+        setUnlockState({ kind: "none" });
         void syncServerStatus();
         void checkSession();
       }
@@ -96,7 +130,7 @@ export function useAuthSession({
     const timer = window.setInterval(async () => {
       const locked = await syncServerStatus();
       if (active && locked === false) {
-        setUnlockMessage("");
+        setUnlockState({ kind: "none" });
         void checkSession();
       }
     }, 2500);
@@ -113,7 +147,7 @@ export function useAuthSession({
       if (!dbSecretKey.trim()) return;
 
       setUnlockLoading(true);
-      setUnlockMessage("");
+      setUnlockState({ kind: "none" });
 
       try {
         const res = await fetch("/api/unlock", {
@@ -124,42 +158,42 @@ export function useAuthSession({
         const data = await res.json();
         if (res.ok && data.success) {
           setIsDbLocked(false);
-          setUnlockMessage(t("auth.dbUnlocked"));
+          setUnlockState({ kind: "ui", key: "auth.dbUnlocked" });
         } else {
-          setUnlockMessage(
-            tError({
-              code: data.code,
-              message: data.message,
-              params: data.params,
-            })
-          );
+          setUnlockState({
+            kind: "error",
+            code: data.code,
+            message: data.message,
+            params: data.params,
+          });
         }
       } catch {
-        setUnlockMessage(t("auth.authErrorFallback"));
+        setUnlockState({ kind: "ui", key: "auth.authErrorFallback" });
       } finally {
         setUnlockLoading(false);
       }
     },
-    [dbSecretKey, t, tError]
+    [dbSecretKey]
   );
 
   const handleJoinLobby = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
+      onClearNotice?.();
       const cleanName = name.trim();
       const cleanPin = pin.trim();
 
       if (!cleanName || cleanName.length > 24) {
-        setErrorMessage(tError({ code: "PLAYER_NAME_LENGTH" }));
+        setErrorState({ kind: "error", code: "PLAYER_NAME_LENGTH" });
         return;
       }
       if (!cleanPin || cleanPin.length !== 4) {
-        setErrorMessage(tError({ code: "PIN_LENGTH" }));
+        setErrorState({ kind: "error", code: "PIN_LENGTH" });
         return;
       }
 
       setLoading(true);
-      setErrorMessage("");
+      setErrorState({ kind: "none" });
 
       try {
         const res = await fetch("/api/auth/session", {
@@ -172,21 +206,20 @@ export function useAuthSession({
         if (res.ok && data.success) {
           onAuthenticated(data.user);
         } else {
-          setErrorMessage(
-            tError({
-              code: data.code,
-              message: data.message || t("auth.authErrorFallback"),
-              params: data.params,
-            })
-          );
+          setErrorState({
+            kind: "error",
+            code: data.code,
+            message: data.message,
+            params: data.params,
+          });
         }
       } catch {
-        setErrorMessage(t("auth.authErrorFallback"));
+        setErrorState({ kind: "ui", key: "auth.authErrorFallback" });
       } finally {
         setLoading(false);
       }
     },
-    [name, pin, onAuthenticated, t, tError]
+    [name, onAuthenticated, onClearNotice, pin]
   );
 
   return {

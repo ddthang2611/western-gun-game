@@ -17,7 +17,7 @@ export const EVENTS_VI: Record<string, EventLocalization> = {
   hn_high_noon: {
     name: "High Noon",
     subtitleVi: "Chính ngọ",
-    desc: "Mỗi người chơi mất 1 điểm sinh lực vào đầu lượt của mình.",
+    desc: "Mỗi người chơi mất 1 máu vào đầu lượt của mình.",
   },
   hn_shootout: {
     name: "Shootout",
@@ -32,7 +32,7 @@ export const EVENTS_VI: Record<string, EventLocalization> = {
   hn_the_doctor: {
     name: "The Doctor",
     subtitleVi: "Bác sĩ thị trấn",
-    desc: "Khi thẻ mở ra, những người đang có ít máu nhất được hồi 1 điểm sinh lực.",
+    desc: "Khi thẻ mở ra, những người đang có ít máu nhất được hồi 1 máu.",
   },
   hn_the_reverend: {
     name: "The Reverend",
@@ -77,7 +77,7 @@ export const EVENTS_VI: Record<string, EventLocalization> = {
   foc_the_judge: {
     name: "The Judge",
     subtitleVi: "Thẩm phán",
-    desc: "Không ai được đặt bài trang bị trước mặt mình hoặc người khác.",
+    desc: "Không ai được đặt bất kỳ lá bài nào (kể cả lá xanh lá, Nhà tù, Thuốc nổ) trước mặt mình hoặc người khác.",
   },
   foc_lasso: {
     name: "Lasso",
@@ -92,12 +92,12 @@ export const EVENTS_VI: Record<string, EventLocalization> = {
   foc_hard_liquor: {
     name: "Hard Liquor",
     subtitleVi: "Rượu mạnh",
-    desc: "Mỗi người có thể bỏ qua giai đoạn 1 để hồi 1 điểm sinh lực.",
+    desc: "Mỗi người có thể bỏ qua giai đoạn 1 để hồi 1 máu.",
   },
   foc_abandoned_mine: {
     name: "Abandoned Mine",
     subtitleVi: "Hầm mỏ bỏ hoang",
-    desc: "Ở giai đoạn 1, mỗi người rút từ chồng bài bỏ và bỏ bài ngửa mặt lên đỉnh bộ bài.",
+    desc: "Ở giai đoạn 1, mỗi người rút từ chồng bài bỏ và bỏ bài ngửa mặt lên trên cùng bộ bài.",
   },
   foc_fistful_of_cards: {
     name: "A Fistful of Cards",
@@ -111,7 +111,7 @@ export const EVENTS_VI: Record<string, EventLocalization> = {
   },
   foc_ranch: {
     name: "Ranch",
-    subtitleVi: "Trang trại Ranch",
+    subtitleVi: "Trang trại",
     desc: "Cuối giai đoạn 1, mỗi người được một lần bỏ tùy ý số lá trên tay để rút lại bấy nhiêu lá mới.",
   },
   foc_ricochet: {

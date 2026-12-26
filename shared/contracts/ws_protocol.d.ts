@@ -39,7 +39,6 @@ export type ServerMessageType =
   | "PLAYER_KICKED"
   | "ERROR"
   | "PONG"
-  | "SYSTEM_ALERT"
   | "GAME_STARTED"
   | "WORLD_SNAPSHOT"
   | "TABLE_STATE"
@@ -194,6 +193,15 @@ export interface LobbyState {
   expansionCatalog?: ExpansionOptionInfo[];
   minPlayers: number;
   maxPlayers: number;
+}
+
+export type ErrorScope = "lobby" | "game" | "system";
+
+export interface ServerErrorPayload {
+  scope?: ErrorScope;
+  code?: string;
+  message: string;
+  params?: Record<string, string | number>;
 }
 
 export interface ClientMessage<TPayload = Record<string, unknown>> {

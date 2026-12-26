@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import type { Character } from "@core/domain/types";
+import { useI18n } from "@core/i18n";
 import "./CharacterPortrait.scss";
 
 const DEFAULT_PORTRAIT_URL =
@@ -18,6 +19,7 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
   showActiveBadge = false,
   className = "",
 }) => {
+  const { t } = useI18n();
   const resolvedSrc = character.image || DEFAULT_PORTRAIT_URL;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const imgSrc =
@@ -37,7 +39,7 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
       <div className="char-portrait__frame">
         <img
           src={imgSrc}
-          alt={character.name}
+          alt={character.name || t("table.noCharacter")}
           className="char-portrait__img"
           draggable={false}
           onError={() => {
@@ -47,7 +49,7 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
           }}
         />
         {showActiveBadge && (
-          <span className="char-portrait__badge">ACTIVE</span>
+          <span className="char-portrait__badge">{t("table.activeBadge")}</span>
         )}
       </div>
     </div>

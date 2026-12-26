@@ -26,34 +26,24 @@
     flex-shrink: 0;
   }
 
-  &__room {
+  &__brand {
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 900;
+    letter-spacing: 0.03em;
     color: $western-text-gold;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 74px;
-  }
-
-  &__meta {
-    font-size: 11px;
-    color: $western-text-muted;
     white-space: nowrap;
     flex-shrink: 0;
   }
 
-  &__turn {
+  &__meta {
     font-size: 11px;
-    font-weight: 700;
-    color: #facc15;
+    line-height: 16px;
+    color: $western-text-muted;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-
-    &--mine {
-      color: $western-success;
-    }
+    flex-shrink: 0;
+    min-width: 90px;
+    display: inline-flex;
+    align-items: center;
   }
 
   &__right {
@@ -65,10 +55,13 @@
 
   &__options {
     position: relative;
+    display: flex;
+    align-items: center;
   }
 
   &__opt-btn,
   &__btn {
+    height: 30px;
     min-height: 30px;
     padding: 0 8px;
     border-radius: 5px;
@@ -77,8 +70,20 @@
     color: $western-text-main;
     font-size: 11px;
     font-weight: 700;
+    line-height: 1;
     cursor: pointer;
     white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    flex-shrink: 0;
+
+    &--lobby {
+      width: 78px;
+      min-width: 78px;
+      padding: 0 6px;
+    }
 
     &--gold {
       background-color: $western-text-gold;
@@ -91,6 +96,11 @@
       color: #ffffff;
       border-color: $western-danger;
     }
+  }
+
+  &__opt-btn {
+    width: 30px;
+    padding: 0;
   }
 
   &__opt-img {

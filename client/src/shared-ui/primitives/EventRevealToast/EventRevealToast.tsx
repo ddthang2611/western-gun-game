@@ -17,9 +17,9 @@ export const EventRevealToast: React.FC<EventRevealToastProps> = ({
   const eventLoc = tEvent(event);
   const packLabel =
     event.pack === "fistful" || event.pack === "fistful_of_cards"
-      ? "Fistful of Cards"
-      : "High Noon";
-  const title = eventLoc.primary.name || event.name;
+      ? t("table.eventPackFistful")
+      : t("table.eventPackHighNoon");
+  const title = eventLoc.primary.name || event.name || t("table.eventTag");
   const desc = eventLoc.primary.desc || event.desc;
 
   return (

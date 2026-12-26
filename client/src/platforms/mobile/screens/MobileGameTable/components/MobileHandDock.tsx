@@ -21,7 +21,9 @@ import {
 import { MobileCardPopover } from "../../../components/MobilePopover/MobileCardPopover";
 import "./MobileHandDock.scss";
 
-const MIN_GREEN_GRID_SLOTS = 3;
+const MIN_GREEN_GRID_SLOTS = 4;
+const JAIL_TOOLTIP_CARD = { name: "JAIL", border: "blue" as const };
+const DYNAMITE_TOOLTIP_CARD = { name: "DYNAMITE", border: "blue" as const };
 
 export interface MobileHandDockProps {
   hand: Card[];
@@ -72,7 +74,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
   onSelectCard,
   onTriggerGreenCard,
 }) => {
-  const { tCard, tChar } = useI18n();
+  const { t, tCard, tChar } = useI18n();
   const fanRef = useRef<HTMLDivElement | null>(null);
   const unplayableSet = new Set(unplayableCardIds || []);
   const visibleHand = concealedCardIds?.length
@@ -89,20 +91,15 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
       )
     : greenCards;
   const greenSlotTotal = Math.max(MIN_GREEN_GRID_SLOTS, visibleGreens.length);
+  const isGreenScrollable = visibleGreens.length > MIN_GREEN_GRID_SLOTS;
+  const jailLoc = tCard(JAIL_TOOLTIP_CARD);
+  const dynamiteLoc = tCard(DYNAMITE_TOOLTIP_CARD);
   const primaryChar = characters[0];
   const primaryCharLoc = primaryChar ? tChar(primaryChar) : null;
   const isCardActive = (cardId: string) =>
     selectedCardId === cardId ||
     Boolean(selectedCardIds?.includes(cardId)) ||
     Boolean(discardCardIds?.includes(cardId));
-  const hasAnySelection = visibleHand.some((c) => isCardActive(c.id));
-  const selectedNonLastCount = visibleHand.reduce(
-    (count, card, idx) =>
-      idx < visibleHand.length - 1 && isCardActive(card.id)
-        ? count + 1
-        : count,
-    0
-  );
 
   useLayoutEffect(() => {
     const fanEl = fanRef.current;
@@ -128,16 +125,6 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
         fanEl.style.setProperty("--m-hand-overlap", "0px");
         return;
       }
-      const otherGapCount = handCount - 1 - selectedNonLastCount;
-      if (hasAnySelection && otherGapCount > 0) {
-        const reservedForSelected = selectedNonLastCount * (cardW + gap + 4);
-        const remainingW = availableW - reservedForSelected - cardW;
-        const step = remainingW / otherGapCount;
-        const rawOverlap = Math.floor((step - cardW - gap) * 100) / 100;
-        const overlap = Math.min(0, Math.max(-(cardW - 14), rawOverlap));
-        fanEl.style.setProperty("--m-hand-overlap", `${overlap}px`);
-        return;
-      }
       const step = (availableW - cardW) / (handCount - 1);
       const overlap = Math.floor((step - cardW - gap) * 100) / 100;
       fanEl.style.setProperty("--m-hand-overlap", `${overlap}px`);
@@ -154,7 +141,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
       observer?.disconnect();
       window.removeEventListener("resize", updateOverlap);
     };
-  }, [handCount, hasAnySelection, selectedNonLastCount]);
+  }, [handCount]);
 
   const identityTone = isNearDeath && !isGhost
     ? " m-dock__identity--near-death"
@@ -166,7 +153,12 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
 
   return (
     <footer className="m-dock" aria-label="Player Console">
-      <div className="m-dock__greens-grid" data-flight-anchor="my-green">
+      <div
+        className={`m-dock__greens-grid${
+          isGreenScrollable ? " m-dock__greens-grid--scrollable" : ""
+        }`}
+        data-flight-anchor="my-green"
+      >
         {Array.from({ length: greenSlotTotal }).map((_, idx) => {
           const green = visibleGreens[idx];
           if (!green) {
@@ -182,7 +174,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
           return (
             <MobileCardPopover
               key={green.id}
-              touchMode="hold"
+              touchMode={green.isDelay ? "tap" : "hold"}
               content={
                 <CardTooltipContent
                   tacticalTag={resolveCardTacticalTag(green.card)}
@@ -236,7 +228,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
                   <EquipmentSlotIcon
                     slotKey={slot.slotKey}
                     active={false}
-                    size={13}
+                    size={16}
                   />
                 </div>
               );
@@ -247,7 +239,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
             return (
               <MobileCardPopover
                 key={slot.slotKey}
-                touchMode="hold"
+                touchMode="tap"
                 content={
                   <CardTooltipContent
                     tacticalTag={resolveCardTacticalTag(slot.card)}
@@ -263,7 +255,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
                   <EquipmentSlotIcon
                     slotKey={slot.slotKey}
                     active={true}
-                    size={13}
+                    size={16}
                   />
                   {weaponInfo && (
                     <span className="m-dock__weapon-meta">
@@ -277,17 +269,23 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
         </div>
 
         <div className="m-dock__hand" data-flight-anchor="my-hand">
-          <div
-            ref={fanRef}
-            className={`m-dock__fan${
-              hasAnySelection ? " m-dock__fan--has-selection" : ""
-            }`}
-          >
+          <div ref={fanRef} className="m-dock__fan">
             {visibleHand.map((card, idx) => {
               const isSelected =
                 selectedCardId === card.id ||
                 Boolean(selectedCardIds?.includes(card.id));
               const isDiscardCost = Boolean(discardCardIds?.includes(card.id));
+              const isActive = isSelected || isDiscardCost;
+              const prevActive = idx > 0 && isCardActive(visibleHand[idx - 1].id);
+              const nextActive =
+                idx < visibleHand.length - 1 &&
+                isCardActive(visibleHand[idx + 1].id);
+              const nudgeClass =
+                !isActive && nextActive && !prevActive
+                  ? "m-dock__card-wrap--nudge-left"
+                  : !isActive && prevActive && !nextActive
+                  ? "m-dock__card-wrap--nudge-right"
+                  : "";
               const isUnplayable = unplayableSet.has(card.id);
               const isForced = Boolean(
                 forcedPlayCardId && forcedPlayCardId === card.id
@@ -299,9 +297,8 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
                   data-flight-anchor={isLast ? "my-hand-last" : undefined}
                   className={[
                     "m-dock__card-wrap",
-                    isSelected || isDiscardCost
-                      ? "m-dock__card-wrap--selected"
-                      : "",
+                    isActive ? "m-dock__card-wrap--selected" : "",
+                    nudgeClass,
                     isForced ? "m-dock__card-wrap--forced" : "",
                   ]
                     .filter(Boolean)
@@ -334,21 +331,57 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
             data-flight-anchor="my-judgements"
           >
             {myJudgements.hasJail && (
-              <Badge variant="info" shape="diamond">
-                J
-              </Badge>
+              <div
+                className="m-dock__judgement-item"
+                aria-label={t("table.jailTag", undefined, "JAIL")}
+              >
+                <MobileCardPopover
+                  touchMode="tap"
+                  stopPropagation
+                  title={jailLoc.primary.name}
+                  content={
+                    <CardTooltipContent
+                      tacticalTag={resolveCardTacticalTag(JAIL_TOOLTIP_CARD)}
+                      primaryDesc={jailLoc.primary.desc}
+                      secondaryDesc={jailLoc.secondary?.desc}
+                    />
+                  }
+                >
+                  <Badge variant="info" shape="diamond">
+                    J
+                  </Badge>
+                </MobileCardPopover>
+              </div>
             )}
             {myJudgements.hasDynamite && (
-              <Badge variant="danger" shape="diamond">
-                D
-              </Badge>
+              <div
+                className="m-dock__judgement-item"
+                aria-label={t("table.dynamiteTag", undefined, "DYNAMITE")}
+              >
+                <MobileCardPopover
+                  touchMode="tap"
+                  stopPropagation
+                  title={dynamiteLoc.primary.name}
+                  content={
+                    <CardTooltipContent
+                      tacticalTag={resolveCardTacticalTag(DYNAMITE_TOOLTIP_CARD)}
+                      primaryDesc={dynamiteLoc.primary.desc}
+                      secondaryDesc={dynamiteLoc.secondary?.desc}
+                    />
+                  }
+                >
+                  <Badge variant="danger" shape="diamond">
+                    D
+                  </Badge>
+                </MobileCardPopover>
+              </div>
             )}
           </div>
 
           {primaryChar && (
             <div className="m-dock__portrait" data-target-origin="player">
               <MobileCardPopover
-                touchMode="hold"
+                touchMode="tap"
                 title={primaryCharLoc?.primary.name || primaryChar.name}
                 content={
                   <CardTooltipContent
@@ -380,7 +413,7 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
             </div>
           )}
 
-          <div className="m-dock__hp">
+          <div className="m-dock__hp" data-hp-anchor="self">
             {myHp}/{myMaxHp}
           </div>
         </div>

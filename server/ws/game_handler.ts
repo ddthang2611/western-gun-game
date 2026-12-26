@@ -470,6 +470,7 @@ export class GameSessionManager {
     const engine = this.engines.get(roomId);
     if (!engine) {
       sendSocketJson(ws, "ERROR", {
+        scope: "game",
         message: "No active game session found for this room.",
       });
       return;
@@ -477,6 +478,7 @@ export class GameSessionManager {
 
     if (this.isMatchPaused(engine, transport)) {
       sendSocketJson(ws, "ERROR", {
+        scope: "game",
         message:
           "Match is paused while waiting for a disconnected player to reconnect.",
       });
@@ -531,7 +533,10 @@ export class GameSessionManager {
     const result = engine.handleCommand(normalizedCommand);
 
     if (!result.success) {
-      sendSocketJson(ws, "ERROR", { message: result.message || "Action failed." });
+      sendSocketJson(ws, "ERROR", {
+        scope: "game",
+        message: result.message || "Action failed.",
+      });
       if (
         normalizedCommand.expectedStateSeq !== undefined &&
         normalizedCommand.expectedStateSeq !== engine.getState().stateSeq

@@ -10,13 +10,13 @@ Phân vùng nền tảng không phụ thuộc nội bộ bất kỳ phân vùng 
 
 | Tệp nguồn | Vai trò chính | Ký hiệu xuất khẩu cốt lõi |
 | --- | --- | --- |
-| [ws_protocol.d.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/shared/contracts/ws_protocol.d.ts) | Hợp đồng kiểu gói tin WebSocket dùng chung giữa máy chủ và máy khách | `ClientMessageType`, `ServerMessageType`, `ClientMessage`, `ServerMessage`, `GameActionPayload`, `GameSettings`, `LobbyState`, `LobbyPlayer`, `ExpansionOptionInfo`, `CardRuleMeta`, `CardRuleCatalog`, `PlayerCapabilitySummary`, `ActiveSkillCapability`, `ArenaOriginZone`, `ArenaDestinationZone`, `ArenaEntryKind`, `TargetSelectionPayload` |
-| [config.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/config.ts) | Nạp cấu hình theo thứ tự ưu tiên `process.env` > `config.json` > giá trị mặc định và chuẩn hóa đường dẫn tuyệt đối theo `BASE_DIR` | `CONFIG` |
-| [vault_crypto.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/vault_crypto.ts) | Đóng gói và giải mã bộ đệm SQLite danh mục bằng `aes-256-gcm` kết hợp dẫn xuất khóa `scrypt` | `encryptVaultBuffer`, `decryptVaultBufferSync`, `decryptVaultBufferAsync` |
-| [database.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/database.ts) | Quản lý kết nối tách biệt giữa kho danh mục và kho vận hành SQLite chế độ WAL, cơ chế mở khóa và đăng ký hook hậu mở khóa | `unlockCatalogDatabase`, `unlockCatalogDatabaseAsync`, `getCatalogDatabase`, `getRuntimeDatabase`, `getDatabase`, `getCatalogAssetBlob`, `onCatalogUnlocked`, `isDatabaseUnlocked`, `hasCatalogVaultFile` |
-| [schema.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/schema.ts) | Định nghĩa interface TypeScript ánh xạ 1-1 các dòng bảng trong kho danh mục và kho vận hành | `DbMetaRow`, `SymbolLexiconRow`, `UiComponentRow`, `DbCardTacticalTag`, `CardTemplateRow`, `CardRow`, `CharacterRow`, `RoleRow`, `EventRow`, `GameSettingRow`, `PlayerSessionRow`, `ActiveRoomRow`, `MatchEventRow`, `ActiveSessionRow` |
-| [catalog_repository.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/catalog_repository.ts) | Singleton nạp toàn bộ bảng danh mục vào bộ nhớ `Map` ngay khi kho danh mục mở khóa | `CatalogRepository`, `CatalogSummary` |
-| [session_repository.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/session_repository.ts) | Singleton truy cập kho vận hành với prepared statement được cache, xác thực mã PIN bằng `scrypt`, băm token phiên bằng HMAC-SHA256 và ghi giao dịch nguyên tử | `SessionRepository`, `AuthenticatedSession`, `hashPin`, `hashPinAsync`, `verifyPin`, `verifyPinAsync` |
+| [ws_protocol.d.ts](../shared/contracts/ws_protocol.d.ts) | Hợp đồng kiểu gói tin WebSocket dùng chung giữa máy chủ và máy khách | `ClientMessageType`, `ServerMessageType`, `ErrorScope`, `ServerErrorPayload`, `ClientMessage`, `ServerMessage`, `GameActionPayload`, `GameSettings`, `LobbyState`, `LobbyPlayer`, `ExpansionOptionInfo`, `CardRuleMeta`, `CardRuleCatalog`, `PlayerCapabilitySummary`, `ActiveSkillCapability`, `ArenaOriginZone`, `ArenaDestinationZone`, `ArenaEntryKind`, `TargetSelectionPayload` |
+| [config.ts](../server/config.ts) | Nạp cấu hình theo thứ tự ưu tiên `process.env` > `config.json` > giá trị mặc định và chuẩn hóa đường dẫn tuyệt đối theo `BASE_DIR` | `CONFIG` |
+| [vault_crypto.ts](../server/db/vault_crypto.ts) | Đóng gói và giải mã bộ đệm SQLite danh mục bằng `aes-256-gcm` kết hợp dẫn xuất khóa `scrypt` | `encryptVaultBuffer`, `decryptVaultBufferSync`, `decryptVaultBufferAsync` |
+| [database.ts](../server/db/database.ts) | Quản lý kết nối tách biệt giữa kho danh mục và kho vận hành SQLite chế độ WAL, cơ chế mở khóa và đăng ký hook hậu mở khóa | `unlockCatalogDatabase`, `unlockCatalogDatabaseAsync`, `getCatalogDatabase`, `getRuntimeDatabase`, `getDatabase`, `getCatalogAssetBlob`, `onCatalogUnlocked`, `isDatabaseUnlocked`, `hasCatalogVaultFile` |
+| [schema.ts](../server/db/schema.ts) | Định nghĩa interface TypeScript ánh xạ 1-1 các dòng bảng trong kho danh mục và kho vận hành | `DbMetaRow`, `SymbolLexiconRow`, `UiComponentRow`, `DbCardTacticalTag`, `CardTemplateRow`, `CardRow`, `CharacterRow`, `RoleRow`, `EventRow`, `GameSettingRow`, `PlayerSessionRow`, `ActiveRoomRow`, `MatchEventRow`, `ActiveSessionRow` |
+| [catalog_repository.ts](../server/db/catalog_repository.ts) | Singleton nạp toàn bộ bảng danh mục vào bộ nhớ `Map` ngay khi kho danh mục mở khóa | `CatalogRepository`, `CatalogSummary` |
+| [session_repository.ts](../server/db/session_repository.ts) | Singleton truy cập kho vận hành với prepared statement được cache, xác thực mã PIN bằng `scrypt`, băm token phiên bằng HMAC-SHA256 và ghi giao dịch nguyên tử | `SessionRepository`, `AuthenticatedSession`, `hashPin`, `hashPinAsync`, `verifyPin`, `verifyPinAsync` |
 
 ### Kiến trúc tách hai kho dữ liệu
 
@@ -55,32 +55,32 @@ flowchart LR
 
 ### Luồng 1: Nạp cấu hình và mở khóa kho danh mục
 
-1. [config.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/config.ts) -> `CONFIG`: xác định `BASE_DIR`, gọi `dotenv.config`, đọc `config.json` nếu có và xuất `DB_PATH`, `VAULT_PATH`, `RUNTIME_DB_PATH`, `DB_SECRET_KEY`, `SESSION_HMAC_SECRET`.
-2. [catalog_repository.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/catalog_repository.ts) -> module init dòng 261–263: đăng ký sẵn callback qua `onCatalogUnlocked` để tự động gọi `CatalogRepository.getInstance().initialize()`.
-3. [database.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/database.ts) -> `unlockCatalogDatabase` khi khởi động máy chủ hoặc `unlockCatalogDatabaseAsync` khi nhận lệnh mở khóa từ API:
-   - Nếu `hasCatalogVaultFile()` đúng: đọc `CONFIG.VAULT_PATH`, gọi `decryptVaultBufferSync` hoặc `decryptVaultBufferAsync` trong [vault_crypto.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/vault_crypto.ts) để tách header qua `parseVaultEnvelope`, dẫn xuất khóa 32 byte bằng `scrypt`, giải mã qua `decipherWithKey`, rồi nạp vào RAM bằng `openUnlockedCatalogFromBuffer`.
+1. [config.ts](../server/config.ts) -> `CONFIG`: xác định `BASE_DIR`, gọi `dotenv.config`, đọc `config.json` nếu có và xuất `DB_PATH`, `VAULT_PATH`, `RUNTIME_DB_PATH`, `DB_SECRET_KEY`, `SESSION_HMAC_SECRET`.
+2. [catalog_repository.ts](../server/db/catalog_repository.ts) -> module init dòng 261–263: đăng ký sẵn callback qua `onCatalogUnlocked` để tự động gọi `CatalogRepository.getInstance().initialize()`.
+3. [database.ts](../server/db/database.ts) -> `unlockCatalogDatabase` khi khởi động máy chủ hoặc `unlockCatalogDatabaseAsync` khi nhận lệnh mở khóa từ API:
+   - Nếu `hasCatalogVaultFile()` đúng: đọc `CONFIG.VAULT_PATH`, gọi `decryptVaultBufferSync` hoặc `decryptVaultBufferAsync` trong [vault_crypto.ts](../server/db/vault_crypto.ts) để tách header qua `parseVaultEnvelope`, dẫn xuất khóa 32 byte bằng `scrypt`, giải mã qua `decipherWithKey`, rồi nạp vào RAM bằng `openUnlockedCatalogFromBuffer`.
    - Nếu không có tệp vault: gọi `readCatalogSecretMetadata`, băm `secretKey` với `salt`, kiểm tra bằng `verifySecretHash` và mở tệp chỉ đọc bằng `openUnlockedCatalog`.
-4. [database.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/database.ts) -> `notifyUnlockListeners` kích hoạt `CatalogRepository.initialize()`, đọc toàn bộ 9 bảng từ `getCatalogDatabase()` vào các `Map` trong bộ nhớ và đặt cờ `initialized = true`.
+4. [database.ts](../server/db/database.ts) -> `notifyUnlockListeners` kích hoạt `CatalogRepository.initialize()`, đọc toàn bộ 9 bảng từ `getCatalogDatabase()` vào các `Map` trong bộ nhớ và đặt cờ `initialized = true`.
 
 ### Luồng 2: Khởi tạo kho vận hành, xác thực phiên và lưu nhịp trận đấu
 
-1. [database.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/database.ts) -> `getRuntimeDatabase()`: tạo thư mục nếu chưa tồn tại, mở `CONFIG.RUNTIME_DB_PATH`, cấu hình PRAGMA WAL, tạo 4 bảng và đảm bảo 2 chỉ mục duy nhất trên `player_sessions`.
-2. [session_repository.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/session_repository.ts) -> `SessionRepository.authenticatePlayer()`:
+1. [database.ts](../server/db/database.ts) -> `getRuntimeDatabase()`: tạo thư mục nếu chưa tồn tại, mở `CONFIG.RUNTIME_DB_PATH`, cấu hình PRAGMA WAL, tạo 4 bảng và đảm bảo 2 chỉ mục duy nhất trên `player_sessions`.
+2. [session_repository.ts](../server/db/session_repository.ts) -> `SessionRepository.authenticatePlayer()`:
    - Lấy bộ prepared statement qua `getStatements(db)`.
    - Nếu có `token`: băm bằng `hashSessionToken` sử dụng HMAC-SHA256, tra `selectByToken`, khớp tên và xác minh mã PIN bằng `verifyPinAsync`, cập nhật `is_online = 1`.
    - Nếu không khớp token nhưng tồn tại `player_name`: gọi `verifyAndRotateExisting` để xác minh mã PIN, cấp `UUID` mới và ghi đè `session_token` đã băm.
    - Nếu là người chơi mới: băm PIN bằng `hashPinAsync`, chạy giao dịch `insertTxn` để chống điều kiện tranh chấp đăng ký trùng tên và xử lý ngoại lệ qua `isUniqueConstraintError`.
-3. [session_repository.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/session_repository.ts) -> `SessionRepository.saveMatchTick()`: gom `upsertGameState` vào bảng `active_session` và vòng lặp `insertMatchEvent` vào bảng `match_events` trong cùng một giao dịch `db.transaction`.
+3. [session_repository.ts](../server/db/session_repository.ts) -> `SessionRepository.saveMatchTick()`: gom `upsertGameState` vào bảng `active_session` và vòng lặp `insertMatchEvent` vào bảng `match_events` trong cùng một giao dịch `db.transaction`.
 
 ---
 
 ## 3. Lộ trình đọc mã nguồn nhanh (Read-First Path)
 
-1. [ws_protocol.d.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/shared/contracts/ws_protocol.d.ts#L1-L207): đọc toàn bộ để nắm 32 `ClientMessageType`, 17 `ServerMessageType`, cấu trúc `GameActionPayload`, `CardRuleMeta`, `PlayerCapabilitySummary` và `LobbyState`.
-2. [config.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/config.ts#L20-L45): kiểm tra nguồn biến môi trường và đường dẫn vật lý của 3 tệp kho dữ liệu.
-3. [vault_crypto.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/vault_crypto.ts#L6-L85): nắm bố cục nhị phân của tệp `.vault` tại `parseVaultEnvelope` và cơ chế AAD trong `encryptVaultBuffer`, `decipherWithKey`.
-4. [database.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/database.ts#L105-L278): đọc `unlockCatalogDatabaseAsync`, `unlockCatalogDatabase`, `getCatalogAssetBlob` và toàn bộ phần khởi tạo lược đồ WAL trong `getRuntimeDatabase`.
-5. [session_repository.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/session_repository.ts#L85-L223) và [session_repository.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/session_repository.ts#L314-L405): đọc bộ statement cache, luồng `authenticatePlayer`, `invalidateSession`, `saveMatchTick` và `deleteMatchData`.
+1. [ws_protocol.d.ts](../shared/contracts/ws_protocol.d.ts#L1-L215): đọc toàn bộ để nắm 32 `ClientMessageType`, 16 `ServerMessageType`, `ErrorScope`, `ServerErrorPayload`, cấu trúc `GameActionPayload`, `CardRuleMeta`, `PlayerCapabilitySummary` và `LobbyState`.
+2. [config.ts](../server/config.ts#L20-L45): kiểm tra nguồn biến môi trường và đường dẫn vật lý của 3 tệp kho dữ liệu.
+3. [vault_crypto.ts](../server/db/vault_crypto.ts#L6-L85): nắm bố cục nhị phân của tệp `.vault` tại `parseVaultEnvelope` và cơ chế AAD trong `encryptVaultBuffer`, `decipherWithKey`.
+4. [database.ts](../server/db/database.ts#L105-L278): đọc `unlockCatalogDatabaseAsync`, `unlockCatalogDatabase`, `getCatalogAssetBlob` và toàn bộ phần khởi tạo lược đồ WAL trong `getRuntimeDatabase`.
+5. [session_repository.ts](../server/db/session_repository.ts#L85-L223) và [session_repository.ts](../server/db/session_repository.ts#L314-L405): đọc bộ statement cache, luồng `authenticatePlayer`, `invalidateSession`, `saveMatchTick` và `deleteMatchData`.
 
 ---
 
@@ -114,14 +114,14 @@ flowchart LR
 2. **Không chặn Event Loop ở luồng HTTP/WS trực tuyến**: đường dẫn mở khóa từ API phải dùng `unlockCatalogDatabaseAsync` và xác thực người chơi phải dùng `authenticatePlayer` chạy `scryptAsync` trên Libuv threadpool; hàm đồng bộ `unlockCatalogDatabase` chỉ dùng lúc khởi động máy chủ hoặc CLI.
 3. **Không tồn tại tệp danh mục giải mã trên đĩa**: khi `CONFIG.VAULT_PATH` tồn tại, bộ đệm giải mã chỉ được giữ trong RAM qua `openUnlockedCatalogFromBuffer`.
 4. **Tính nguyên tử của nhịp trận đấu và xóa trận**: mọi cập nhật trạng thái kèm sự kiện phải đi qua `saveMatchTick` trong một giao dịch duy nhất; xóa dữ liệu trận phải đi qua `deleteMatchData` để tránh trạng thái mồ côi giữa `active_session` và `match_events`.
-5. **Một nguồn sự thật cho hợp đồng WS**: mọi thay đổi tên gói tin hoặc trường payload phải cập nhật trước tại [ws_protocol.d.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/shared/contracts/ws_protocol.d.ts); tệp `server/ws/protocol.ts` chỉ tái xuất, không định nghĩa trùng lặp.
+5. **Một nguồn sự thật cho hợp đồng WS**: mọi thay đổi tên gói tin hoặc trường payload phải cập nhật trước tại [ws_protocol.d.ts](../shared/contracts/ws_protocol.d.ts); tệp `server/ws/protocol.ts` chỉ tái xuất, không định nghĩa trùng lặp.
 
 ### Các điểm dễ phát sinh lỗi
 
-- **Rơi về khóa HMAC tạm thời khi thiếu `SESSION_HMAC_SECRET`**: trong [session_repository.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/session_repository.ts#L9-L13), nếu không thiết lập biến môi trường `SESSION_HMAC_SECRET`, hệ thống sinh `runtimeFallbackSecret` ngẫu nhiên mỗi lần khởi động lại, làm toàn bộ cookie phiên đang lưu trong `player_sessions` mất hiệu lực sau khi restart máy chủ.
-- **Lệch `schema.ts` với cấu trúc bảng thực tế**: `CatalogRepository.initialize` dùng `SELECT *` ép kiểu sang các row interface trong [schema.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/schema.ts); thêm hoặc đổi tên cột trong script seed mà không cập nhật `schema.ts` sẽ gây lỗi runtime ngầm.
+- **Rơi về khóa HMAC tạm thời khi thiếu `SESSION_HMAC_SECRET`**: trong [session_repository.ts](../server/db/session_repository.ts#L9-L13), nếu không thiết lập biến môi trường `SESSION_HMAC_SECRET`, hệ thống sinh `runtimeFallbackSecret` ngẫu nhiên mỗi lần khởi động lại, làm toàn bộ cookie phiên đang lưu trong `player_sessions` mất hiệu lực sau khi restart máy chủ.
+- **Lệch `schema.ts` với cấu trúc bảng thực tế**: `CatalogRepository.initialize` dùng `SELECT *` ép kiểu sang các row interface trong [schema.ts](../server/db/schema.ts); thêm hoặc đổi tên cột trong script seed mà không cập nhật `schema.ts` sẽ gây lỗi runtime ngầm.
 - **Gọi `getCatalogDatabase()` trước khi mở khóa**: hàm sẽ ném lỗi ngay lập tức nếu `isCatalogUnlocked` đang là `false`; mọi tuyến phục vụ danh mục phải kiểm tra `isDatabaseUnlocked()` trước.
-- **Khử trùng lặp im lặng trên `player_sessions`**: `ensureUniquePlayerIndex` trong [database.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/db/database.ts#L246-L270) xóa bản ghi cũ hơn nếu phát hiện trùng `player_name` hoặc `player_id` khi nâng cấp kho cũ; không được bỏ qua hai chỉ mục duy nhất này vì `authenticatePlayer` dựa vào lỗi `SQLITE_CONSTRAINT_UNIQUE` để xử lý tranh chấp.
+- **Khử trùng lặp im lặng trên `player_sessions`**: `ensureUniquePlayerIndex` trong [database.ts](../server/db/database.ts#L246-L270) xóa bản ghi cũ hơn nếu phát hiện trùng `player_name` hoặc `player_id` khi nâng cấp kho cũ; không được bỏ qua hai chỉ mục duy nhất này vì `authenticatePlayer` dựa vào lỗi `SQLITE_CONSTRAINT_UNIQUE` để xử lý tranh chấp.
 - **Cache `CatalogRepository` chỉ nạp một lần**: `initialize()` trả sớm nếu `this.initialized` đã là `true`; nạp lại danh mục nóng mà không đặt lại trạng thái khởi tạo sẽ giữ dữ liệu cũ trong `Map`.
 
 ---
@@ -130,7 +130,7 @@ flowchart LR
 
 ### Quy tắc cập nhật bắt buộc
 
-- Mọi chỉnh sửa làm thay đổi gói tin trong `ws_protocol.d.ts`, thêm hoặc sửa cột bảng SQLite, đổi luồng mở khóa vault, đổi khóa cấu hình trong `CONFIG`, hoặc thêm phương thức giao dịch mới trên `CatalogRepository` và `SessionRepository` phải được cập nhật ngay vào [zone-A-contracts-and-data.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-A-contracts-and-data.md) trong cùng phiên lập trình, không trì hoãn sang bước review PR.
+- Mọi chỉnh sửa làm thay đổi gói tin trong `ws_protocol.d.ts`, thêm hoặc sửa cột bảng SQLite, đổi luồng mở khóa vault, đổi khóa cấu hình trong `CONFIG`, hoặc thêm phương thức giao dịch mới trên `CatalogRepository` và `SessionRepository` phải được cập nhật ngay vào [zone-A-contracts-and-data.md](./zone-A-contracts-and-data.md) trong cùng phiên lập trình, không trì hoãn sang bước review PR.
 
 ### Bảng kiểm duyệt PR cho Zone A
 
@@ -139,7 +139,7 @@ flowchart LR
 3. Các thao tác `scrypt` trên đường dẫn HTTP hoặc WebSocket trực tuyến có dùng phiên bản bất đồng bộ (`unlockCatalogDatabaseAsync`, `hashPinAsync`, `verifyPinAsync`) để tránh khóa Event Loop không?
 4. Thay đổi lược đồ trong `database.ts` hoặc script seed có khớp hoàn toàn với các interface trong `schema.ts` và prepared statement trong `session_repository.ts` không?
 5. Thao tác ghi nhiều bảng vận hành có được bọc trong `db.transaction` và dùng tham số hóa truy vấn SQL thay vì nối chuỗi không?
-6. Tài liệu [zone-A-contracts-and-data.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-A-contracts-and-data.md) đã được cập nhật khớp 100% với mã nguồn mới ngay trong phiên code chưa?
+6. Tài liệu [zone-A-contracts-and-data.md](./zone-A-contracts-and-data.md) đã được cập nhật khớp 100% với mã nguồn mới ngay trong phiên code chưa?
 
 ### Lệnh kiểm tra sau chỉnh sửa
 

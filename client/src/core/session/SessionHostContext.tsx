@@ -24,6 +24,7 @@ export interface SessionHostContextValue {
   currentScreen: ActiveScreen;
   currentUser: AuthUser | null;
   authNotice: string | null;
+  clearAuthNotice: () => void;
   returnedFromTable: boolean;
   lobbySession: ReturnType<typeof useLobbySession>;
   tableSession: TableSessionController;
@@ -85,6 +86,10 @@ export const SessionHostProvider: React.FC<{ children: React.ReactNode }> = ({
     matchResetRef.current = fn;
   }, []);
 
+  const clearAuthNotice = useCallback(() => {
+    setAuthNotice(null);
+  }, []);
+
   const handleAuthenticated = useCallback(
     (user: AuthUser) => {
       reconnectSocket();
@@ -129,6 +134,7 @@ export const SessionHostProvider: React.FC<{ children: React.ReactNode }> = ({
     currentUser: currentUser ?? undefined,
     autoJoinInGame:
       currentScreen === "lobby" && Boolean(currentUser) && !returnedFromTable,
+    isTableActive: currentScreen === "table",
     onStartGame: handleStartGame,
     onLogout: handleLogout,
     onKicked: handleKicked,
@@ -149,7 +155,6 @@ export const SessionHostProvider: React.FC<{ children: React.ReactNode }> = ({
       matchResetRef.current();
     }, []),
     onBackToLobby: handleBackToLobby,
-    onKicked: handleKicked,
     showError: tableUi.showError,
   });
 
@@ -193,6 +198,7 @@ export const SessionHostProvider: React.FC<{ children: React.ReactNode }> = ({
       currentScreen,
       currentUser,
       authNotice,
+      clearAuthNotice,
       returnedFromTable,
       lobbySession,
       tableSession,
@@ -213,6 +219,7 @@ export const SessionHostProvider: React.FC<{ children: React.ReactNode }> = ({
       bindHandReconcile,
       bindMatchReset,
       bindNewHandCards,
+      clearAuthNotice,
       currentScreen,
       currentUser,
       exitDevTest,

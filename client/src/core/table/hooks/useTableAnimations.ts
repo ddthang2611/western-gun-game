@@ -3,10 +3,13 @@ import type {
   ArenaCardEntry,
   ArenaChainState,
   InFlightCard,
+  Player,
 } from "@core/domain/types";
 import {
   ARENA_ANCHOR,
   ARENA_BATCH_STAGGER_MS,
+  ARENA_CHECK_RESULT_ANCHOR,
+  ARENA_CHECK_SOURCE_ANCHOR,
   ARENA_END_ANCHOR,
   ARENA_EXIT_MS,
   ARENA_FLIGHT_MS,
@@ -16,9 +19,11 @@ import {
   normImg,
   resolveCharacterPoint,
   resolveDestinationAnchor,
+  resolveHpPoint,
   resolveOriginAnchor,
   toInFlightCard,
   type FlyingCardItem,
+  type HpDeltaPopup,
   type VfxBeam,
 } from "../utils/flightAnchors";
 import { useManagedTimeouts } from "./useManagedTimeouts";
@@ -29,17 +34,21 @@ export {
   ARENA_EXIT_MS,
   PLACEMENT_RETURN_MS,
 };
-export type { VfxBeam };
+export type { HpDeltaPopup, VfxBeam };
 
 // Synchronize card flights, arena chain, and VFX
 export function useTableAnimations(
   myPlayerId: string,
-  arenaChain?: ArenaChainState
+  arenaChain?: ArenaChainState,
+  players: Player[] = []
 ) {
   const [flyingCards, setFlyingCards] = useState<FlyingCardItem[]>([]);
   const [concealedHandCardIds, setConcealedHandCardIds] = useState<string[]>([]);
   const [returningInPlayCardIds, setReturningInPlayCardIds] = useState<string[]>([]);
   const [vfxBeams, setVfxBeams] = useState<VfxBeam[]>([]);
+  const [hpPopups, setHpPopups] = useState<HpDeltaPopup[]>([]);
+  const [displayedHpByPlayerId, setDisplayedHpByPlayerId] = useState<Record<string, number>>({});
+  const [displayedDeadByPlayerId, setDisplayedDeadByPlayerId] = useState<Record<string, boolean>>({});
   const [landedEntryIds, setLandedEntryIds] = useState<string[]>(() =>
     (arenaChain?.entries || []).map((e) => e.id)
   );
@@ -49,8 +58,14 @@ export function useTableAnimations(
 
   const { scheduleTimeout, clearAllTimeouts } = useManagedTimeouts();
   const vfxSeqRef = useRef(0);
+  const popupSeqRef = useRef(0);
   const myHandFlightEndAtRef = useRef(0);
   const myPlayerIdRef = useRef(myPlayerId);
+  const prevPlayerStatsRef = useRef<Map<string, { hp: number; isDead: boolean }>>(
+    new Map()
+  );
+  const checkResultHoldUntilRef = useRef(0);
+  const pendingHpDelayCountRef = useRef<Map<string, number>>(new Map());
   const prevArenaRef = useRef<{
     initialized: boolean;
     chainId: string;
@@ -71,10 +86,16 @@ export function useTableAnimations(
     setConcealedHandCardIds([]);
     setReturningInPlayCardIds([]);
     setVfxBeams([]);
+    setHpPopups([]);
+    setDisplayedHpByPlayerId({});
+    setDisplayedDeadByPlayerId({});
     setLandedEntryIds([]);
     setExitingCards([]);
     setPendingReadPauseCount(0);
     setIsPlacementReturning(false);
+    prevPlayerStatsRef.current.clear();
+    pendingHpDelayCountRef.current.clear();
+    checkResultHoldUntilRef.current = 0;
     prevArenaRef.current = { initialized: false, chainId: "", entries: [] };
   }, [clearAllTimeouts]);
 
@@ -234,6 +255,26 @@ export function useTableAnimations(
     [scheduleTimeout]
   );
 
+  const spawnHpPopup = useCallback(
+    (playerId: string, delta: number, myId: string) => {
+      if (delta === 0) return;
+      const pt = resolveHpPoint(playerId, myId);
+      if (!pt) return;
+      popupSeqRef.current += 1;
+      const popup: HpDeltaPopup = {
+        id: `hpp_${popupSeqRef.current}`,
+        x: pt.x,
+        y: pt.y,
+        delta,
+      };
+      setHpPopups((prev) => [...prev, popup]);
+      scheduleTimeout(() => {
+        setHpPopups((prev) => prev.filter((item) => item.id !== popup.id));
+      }, 1200);
+    },
+    [scheduleTimeout]
+  );
+
   // Sync arena entries and return flights
   useEffect(() => {
     const prev = prevArenaRef.current;
@@ -346,11 +387,24 @@ export function useTableAnimations(
       newlyAdded.forEach((entry, idx) => {
         const launchDelay = idx * ARENA_BATCH_STAGGER_MS;
         const fromAnchor = resolveOriginAnchor(entry, myId);
+        const toAnchor =
+          entry.kind === "CHECK_SOURCE"
+            ? ARENA_CHECK_SOURCE_ANCHOR
+            : entry.kind === "CHECK_RESULT"
+            ? ARENA_CHECK_RESULT_ANCHOR
+            : ARENA_END_ANCHOR;
         const arenaQueueIndex = nextEntries.findIndex((e) => e.id === entry.id);
         const arenaQueueTotal = nextEntries.length;
 
+        if (entry.kind === "CHECK_RESULT") {
+          const holdUntil = Date.now() + launchDelay + ARENA_FLIGHT_MS + 2500;
+          if (holdUntil > checkResultHoldUntilRef.current) {
+            checkResultHoldUntilRef.current = holdUntil;
+          }
+        }
+
         scheduleTimeout(() => {
-          enqueueFlight(fromAnchor, ARENA_END_ANCHOR, {
+          enqueueFlight(fromAnchor, toAnchor, {
             faceDown: false,
             cardImage: normImg(entry.card.image),
             label: entry.card.name,
@@ -399,6 +453,126 @@ export function useTableAnimations(
       entries: nextEntries,
     };
   }, [arenaChain, enqueueFlight, scheduleTimeout, triggerVfx]);
+
+  // Delay check HP/death and spawn popups
+  useEffect(() => {
+    if (players.length === 0) return;
+
+    const now = Date.now();
+    const myId = myPlayerIdRef.current;
+    const prevStats = prevPlayerStatsRef.current;
+    const hasActiveCheck = (arenaChain?.entries || []).some(
+      (e) => e.kind === "CHECK_SOURCE" || e.kind === "CHECK_RESULT"
+    );
+
+    const holdUpdates: Array<{
+      id: string;
+      hp: number;
+      isDead: boolean;
+      delayMs: number;
+      delta: number;
+    }> = [];
+    const immediatePopups: Array<{ id: string; delta: number }> = [];
+
+    for (const player of players) {
+      const prev = prevStats.get(player.id);
+      const nextHp = player.hp;
+      const nextDead = Boolean(player.isDead);
+      prevStats.set(player.id, { hp: nextHp, isDead: nextDead });
+
+      if (!prev) continue;
+
+      const delta = nextHp - prev.hp;
+      const died = !prev.isDead && nextDead;
+      if (delta === 0 && !died) continue;
+
+      const isCheckWindow = now < checkResultHoldUntilRef.current || hasActiveCheck;
+      if (isCheckWindow && (delta < 0 || died)) {
+        const delayMs =
+          checkResultHoldUntilRef.current > now
+            ? checkResultHoldUntilRef.current - now
+            : 2500;
+        holdUpdates.push({
+          id: player.id,
+          hp: prev.hp,
+          isDead: prev.isDead,
+          delayMs,
+          delta,
+        });
+      } else if (delta !== 0) {
+        immediatePopups.push({ id: player.id, delta });
+      }
+    }
+
+    if (holdUpdates.length > 0) {
+      const holdCounts = pendingHpDelayCountRef.current;
+      const newlyHeld = holdUpdates.filter((h) => (holdCounts.get(h.id) ?? 0) === 0);
+      for (const h of holdUpdates) {
+        holdCounts.set(h.id, (holdCounts.get(h.id) ?? 0) + 1);
+      }
+
+      if (newlyHeld.length > 0) {
+        scheduleTimeout(() => {
+          setDisplayedHpByPlayerId((curr) => {
+            const next = { ...curr };
+            let changed = false;
+            for (const h of newlyHeld) {
+              if (!Object.prototype.hasOwnProperty.call(next, h.id)) {
+                next[h.id] = h.hp;
+                changed = true;
+              }
+            }
+            return changed ? next : curr;
+          });
+          setDisplayedDeadByPlayerId((curr) => {
+            const next = { ...curr };
+            let changed = false;
+            for (const h of newlyHeld) {
+              if (!Object.prototype.hasOwnProperty.call(next, h.id) && !h.isDead) {
+                next[h.id] = false;
+                changed = true;
+              }
+            }
+            return changed ? next : curr;
+          });
+        }, 0);
+      }
+
+      for (const h of holdUpdates) {
+        scheduleTimeout(() => {
+          const remaining = (pendingHpDelayCountRef.current.get(h.id) ?? 1) - 1;
+          if (remaining <= 0) {
+            pendingHpDelayCountRef.current.delete(h.id);
+            setDisplayedHpByPlayerId((curr) => {
+              if (!Object.prototype.hasOwnProperty.call(curr, h.id)) return curr;
+              const next = { ...curr };
+              delete next[h.id];
+              return next;
+            });
+            setDisplayedDeadByPlayerId((curr) => {
+              if (!Object.prototype.hasOwnProperty.call(curr, h.id)) return curr;
+              const next = { ...curr };
+              delete next[h.id];
+              return next;
+            });
+          } else {
+            pendingHpDelayCountRef.current.set(h.id, remaining);
+          }
+          if (h.delta !== 0) {
+            spawnHpPopup(h.id, h.delta, myPlayerIdRef.current);
+          }
+        }, h.delayMs);
+      }
+    }
+
+    if (immediatePopups.length > 0) {
+      scheduleTimeout(() => {
+        for (const item of immediatePopups) {
+          spawnHpPopup(item.id, item.delta, myId);
+        }
+      }, 0);
+    }
+  }, [arenaChain?.entries, players, scheduleTimeout, spawnHpPopup]);
 
   const concealedInPlayCardIds = useMemo(() => {
     const ids = new Set<string>(returningInPlayCardIds);
@@ -464,6 +638,9 @@ export function useTableAnimations(
     concealedHandCardIds: combinedHiddenHandIds,
     concealedInPlayCardIds,
     vfxBeams,
+    hpPopups,
+    displayedHpByPlayerId,
+    displayedDeadByPlayerId,
     scheduleTimeout,
     enqueueFlight,
     concealHandCards,

@@ -22,8 +22,6 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   currentPhase,
   isMock = false,
   isHost = false,
-  isMyTurn = false,
-  activePlayerName,
   onOpenCharSelect,
   onDeleteMatch,
   onBackToLobby,
@@ -59,21 +57,12 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
           height={20}
           className="m-topbar__logo"
         />
-        <span className="m-topbar__room" title={roomId}>
-          {roomId}
+        <span className="m-topbar__brand" title={roomId}>
+          WESTERN GUN
         </span>
         <span className="m-topbar__meta">
           R{roundNumber} · {phaseLabel}
         </span>
-        {!isMock && (
-          <span
-            className={`m-topbar__turn ${
-              isMyTurn ? "m-topbar__turn--mine" : ""
-            }`}
-          >
-            {isMyTurn ? t("table.yourTurn") : activePlayerName || "..."}
-          </span>
-        )}
       </div>
 
       <div className="m-topbar__right">
@@ -123,7 +112,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
         <button
           type="button"
           onClick={onBackToLobby}
-          className="m-topbar__btn"
+          className="m-topbar__btn m-topbar__btn--lobby"
         >
           {isMock ? t("common.back") : t("table.lobby")}
         </button>

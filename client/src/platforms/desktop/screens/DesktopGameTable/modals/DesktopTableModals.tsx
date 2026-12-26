@@ -38,6 +38,7 @@ export const DesktopTableModals: React.FC<DesktopTableModalsProps> = (props) => 
           dualMode={m.charSelectDualMode}
           hpRule={m.charSelectHpRule}
           isSheriff={m.charSelectIsSheriff}
+          myRole={m.state.myRole}
           onCancel={m.handleCancelCharSelect}
           onConfirm={m.handleConfirmCharSelect}
         />

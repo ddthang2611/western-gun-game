@@ -41,7 +41,6 @@ export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
   topDiscard,
   myRole,
   roleCounts,
-  logCount,
   onOpenCombatLog,
   onOpenDeckModal,
   onOpenDiscardModal,
@@ -54,18 +53,6 @@ export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
       className={`m-arena${isCollapsed ? " m-arena--collapsed" : ""}`}
       aria-label="Piles & Role Bar"
     >
-      <div className="m-arena__toggle-bar">
-        <button
-          type="button"
-          className="m-arena__toggle"
-          onClick={() => setIsCollapsed((prev) => !prev)}
-          aria-expanded={!isCollapsed}
-          aria-label={isCollapsed ? "Show info bar" : "Hide info bar"}
-        >
-          <ChevronIcon direction={isCollapsed ? "up" : "down"} />
-        </button>
-      </div>
-
       <div className="m-arena__strip">
         <button
           type="button"
@@ -101,16 +88,29 @@ export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
           <strong className="m-arena__pile-count">{discardCount}</strong>
         </button>
 
-        <div className="m-arena__pill m-arena__pill--role">
-          <strong className="m-arena__role-self">
-            {myRole ? tRole(myRole) : t("table.assigningRole")}
-          </strong>
-          <span className="m-arena__role-sep" aria-hidden="true">
-            ·
-          </span>
-          <span className="m-arena__role-counts">
-            L: {roleCounts.police} O: {roleCounts.outlaw} R: {roleCounts.renegade}
-          </span>
+        <div className="m-arena__center-col">
+          <button
+            type="button"
+            className="m-arena__toggle"
+            onClick={() => setIsCollapsed((prev) => !prev)}
+            aria-expanded={!isCollapsed}
+            aria-label={isCollapsed ? "Show info bar" : "Hide info bar"}
+          >
+            <ChevronIcon direction={isCollapsed ? "up" : "down"} />
+          </button>
+
+          <div className="m-arena__pill m-arena__pill--role">
+            <strong className="m-arena__role-self">
+              {myRole ? tRole(myRole) : t("table.assigningRole")}
+            </strong>
+            <span className="m-arena__role-sep" aria-hidden="true">
+              ·
+            </span>
+            <span className="m-arena__role-counts">
+              L: {roleCounts.police} O: {roleCounts.outlaw} R:{" "}
+              {roleCounts.renegade}
+            </span>
+          </div>
         </div>
 
         <button
@@ -118,7 +118,7 @@ export const MobileArenaStrip: React.FC<MobileArenaStripProps> = ({
           className="m-arena__log-btn"
           onClick={onOpenCombatLog}
         >
-          {t("table.logTitle")} ({logCount})
+          {t("table.logTitle")}
         </button>
       </div>
     </section>

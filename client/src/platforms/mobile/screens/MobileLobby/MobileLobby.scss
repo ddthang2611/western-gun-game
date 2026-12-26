@@ -38,6 +38,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    flex: 1 1 0;
     min-width: 0;
   }
 
@@ -47,8 +48,11 @@
 
   &__title {
     margin: 0;
+    flex: 1 1 auto;
+    min-width: 0;
     font-size: 14px;
     font-weight: 800;
+    line-height: 18px;
     color: $western-text-gold;
     white-space: nowrap;
     overflow: hidden;
@@ -79,11 +83,18 @@
 
   &__icon-btn,
   &__logout-btn {
+    height: 36px;
     min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
     padding: 0 10px;
     border-radius: 6px;
     font-size: 11.5px;
     font-weight: 700;
+    line-height: 16px;
     border: 1px solid $western-border-wood;
     background-color: $western-bg-panel;
     color: $western-text-main;
@@ -91,7 +102,12 @@
     white-space: nowrap;
   }
 
+  &__icon-btn {
+    min-width: 68px;
+  }
+
   &__logout-btn {
+    min-width: 82px;
     background-color: $western-danger-dark;
     border-color: $western-danger;
     color: #ffffff;
@@ -155,6 +171,7 @@
   &__subtitle {
     margin: 0;
     font-size: 13px;
+    line-height: 18px;
     color: $western-text-muted;
   }
 
@@ -179,17 +196,25 @@
   &__label {
     font-size: 12px;
     font-weight: 700;
+    line-height: 16px;
     color: $western-text-gold;
+    white-space: nowrap;
   }
 
   &__note {
+    min-width: 112px;
     font-size: 11px;
+    line-height: 16px;
+    text-align: right;
     color: $western-text-muted;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   &__input,
   &__select {
     width: 100%;
+    height: 44px;
     min-height: 44px;
     padding: 8px 12px;
     box-sizing: border-box;
@@ -198,7 +223,14 @@
     background-color: $western-bg-table;
     color: $western-text-main;
     font-size: 16px;
+    line-height: 20px;
     outline: none;
+  }
+
+  &__select {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   &__row-2col {
@@ -283,9 +315,18 @@
   }
 
   &__exp-badge {
+    min-width: 46px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    box-sizing: border-box;
     font-size: 11px;
     font-weight: 700;
-    padding: 2px 5px;
+    line-height: 16px;
+    padding: 0 5px;
     border-radius: 4px;
     flex-shrink: 0;
 
@@ -323,6 +364,8 @@
 
   &__tab {
     min-height: 44px;
+    line-height: 18px;
+    white-space: nowrap;
     border-radius: 8px;
     border: 1px solid $western-border-wood;
     background-color: rgba(28, 20, 15, 0.85);
@@ -391,6 +434,10 @@
   }
 
   &__auto-tag {
+    min-width: 60px;
+    text-align: center;
+    line-height: 16px;
+    white-space: nowrap;
     font-size: 11px;
     font-weight: 700;
     color: $western-text-muted;
@@ -413,13 +460,23 @@
   }
 
   &__badge {
+    min-width: 42px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    box-sizing: border-box;
     font-size: 11px;
     font-weight: 700;
-    padding: 1px 5px;
+    line-height: 16px;
+    padding: 0 5px;
     border-radius: 4px;
     flex-shrink: 0;
 
     &--host {
+      min-width: 44px;
       background-color: $western-text-gold;
       color: #1a1512;
     }
@@ -430,11 +487,13 @@
     }
 
     &--me {
+      min-width: 42px;
       background-color: #3b82f6;
       color: #ffffff;
     }
 
     &--offline {
+      min-width: 64px;
       background-color: #4b5563;
       color: #e5e7eb;
     }
@@ -449,6 +508,9 @@
 
   // Plain green READY status text (no button chrome or pill border)
   &__ready-text {
+    min-width: 72px;
+    text-align: center;
+    line-height: 16px;
     font-size: 12px;
     font-weight: 700;
     color: $western-success;
@@ -457,6 +519,9 @@
 
   &__kick-btn {
     min-height: 38px;
+    min-width: 58px;
+    line-height: 16px;
+    white-space: nowrap;
     padding: 0 12px;
     border-radius: 6px;
     border: 1px solid $western-danger-dark;
@@ -492,7 +557,9 @@
 
   &__copy-btn {
     min-height: 36px;
-    min-width: 70px;
+    min-width: 82px;
+    line-height: 16px;
+    white-space: nowrap;
     border-radius: 6px;
     border: 1px solid $western-border-wood;
     background-color: $western-bg-panel;

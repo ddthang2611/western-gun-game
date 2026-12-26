@@ -31,7 +31,7 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
     deckCount = 0,
     topDiscard,
   } = props;
-  const { t } = useI18n();
+  const { t, tChar } = useI18n();
   const m = useTableModalActions(props);
 
   return (
@@ -42,6 +42,7 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
           dualMode={m.charSelectDualMode}
           hpRule={m.charSelectHpRule}
           isSheriff={m.charSelectIsSheriff}
+          myRole={m.state.myRole}
           onCancel={m.handleCancelCharSelect}
           onConfirm={m.handleConfirmCharSelect}
         />
@@ -134,7 +135,7 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
             key={`el-gringo-${m.modalGates.elGringoAttacker.id}-${m.modalGates.elGringoPick.remainingSteals}`}
             targetPlayer={m.modalGates.elGringoAttacker}
             action="steal"
-            cardName="EL GRINGO"
+            cardName={tChar({ name: "EL GRINGO" }).primary.name}
             allowHand={true}
             allowInPlay={false}
             onConfirm={m.handleConfirmElGringoPick}

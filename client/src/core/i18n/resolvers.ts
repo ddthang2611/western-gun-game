@@ -189,10 +189,67 @@ export function translateErrorMessage(
   return errorsDict.UNKNOWN_ERROR ?? enDict.UNKNOWN_ERROR;
 }
 
+export function translateGameOverMessage(locale: Locale, msg: string): string {
+  const trimmed = msg.trim();
+  if (!trimmed) return "";
+
+  const normalized = trimmed.replace(/[!.]$/, "").toLowerCase();
+  if (
+    normalized === "outlaws eliminated the sheriff" ||
+    normalized === "the sheriff has been killed. the outlaws win"
+  ) {
+    return translateUi(locale, "modals.gameOver.outcome.OUTCOME_OUTLAWS_WIN");
+  }
+  if (
+    normalized === "the renegade is the last gunslinger standing" ||
+    normalized === "the lone renegade eliminated the sheriff in a final standoff and wins"
+  ) {
+    return translateUi(locale, "modals.gameOver.outcome.OUTCOME_RENEGADE_WIN");
+  }
+  if (
+    normalized === "sheriff and deputies brought law back to town" ||
+    normalized === "all outlaws and renegades have been eliminated. law and order prevails"
+  ) {
+    return translateUi(locale, "modals.gameOver.outcome.OUTCOME_SHERIFF_AND_DEPUTIES_WIN");
+  }
+  if (
+    normalized === "game over! no survivors remain" ||
+    normalized === "no survivors remain"
+  ) {
+    return translateUi(locale, "modals.gameOver.outcome.OUTCOME_NO_SURVIVORS");
+  }
+
+  const targetKillMatch = trimmed.match(
+    /^Game over!\s*(.+?)\s*\(([^)]+)\)\s*eliminated their target\s*\(([^)]+)\)\s*and wins!?$/i
+  );
+  if (targetKillMatch) {
+    return translateUi(locale, "modals.gameOver.outcome.OUTCOME_3P_TARGET_KILL", {
+      killerName: targetKillMatch[1],
+      killerRole: translateRoleName(locale, targetKillMatch[2]),
+      victimRole: translateRoleName(locale, targetKillMatch[3]),
+    });
+  }
+
+  const lastSurvivorMatch = trimmed.match(
+    /^Game over!\s*(.+?)\s*\(([^)]+)\)\s*is the last survivor and wins!?$/i
+  );
+  if (lastSurvivorMatch) {
+    return translateUi(locale, "modals.gameOver.outcome.OUTCOME_3P_LAST_SURVIVOR", {
+      survivorName: lastSurvivorMatch[1],
+      survivorRole: translateRoleName(locale, lastSurvivorMatch[2]),
+    });
+  }
+
+  return "";
+}
+
 function matchLegacyError(locale: Locale, msg: string): string {
   const errorsDict = BUNDLES[locale].errors;
   const trimmed = msg.trim();
   if (!trimmed) return errorsDict.UNKNOWN_ERROR;
+
+  const gameOverHit = translateGameOverMessage(locale, trimmed);
+  if (gameOverHit) return gameOverHit;
 
   const lockMatch = trimmed.match(/locked for (\d+)\s*seconds/i);
   if (lockMatch && trimmed.toLowerCase().includes("unlock")) {
@@ -208,6 +265,57 @@ function matchLegacyError(locale: Locale, msg: string): string {
   }
   if (/session expired/i.test(trimmed)) {
     return errorsDict.SESSION_EXPIRED ?? BUNDLES.en.errors.SESSION_EXPIRED ?? trimmed;
+  }
+  if (/authentication required/i.test(trimmed)) {
+    return errorsDict.AUTH_REQUIRED ?? BUNDLES.en.errors.AUTH_REQUIRED ?? trimmed;
+  }
+  if (/session not found/i.test(trimmed)) {
+    return errorsDict.SESSION_NOT_FOUND ?? BUNDLES.en.errors.SESSION_NOT_FOUND ?? trimmed;
+  }
+  if (/removed from the room|kicked from/i.test(trimmed)) {
+    return errorsDict.KICKED_FROM_ROOM ?? BUNDLES.en.errors.KICKED_FROM_ROOM ?? trimmed;
+  }
+  if (/wait for your turn|not your turn/i.test(trimmed)) {
+    return errorsDict.NOT_YOUR_TURN ?? BUNDLES.en.errors.NOT_YOUR_TURN ?? trimmed;
+  }
+  if (/already played.*bang/i.test(trimmed)) {
+    return errorsDict.BANG_LIMIT_REACHED ?? BUNDLES.en.errors.BANG_LIMIT_REACHED ?? trimmed;
+  }
+  if (/out of range|invalid target/i.test(trimmed)) {
+    return errorsDict.INVALID_TARGET ?? BUNDLES.en.errors.INVALID_TARGET ?? trimmed;
+  }
+  if (/room is full/i.test(trimmed)) {
+    return errorsDict.ROOM_FULL ?? BUNDLES.en.errors.ROOM_FULL ?? trimmed;
+  }
+  if (/room not found/i.test(trimmed)) {
+    return errorsDict.ROOM_NOT_FOUND ?? BUNDLES.en.errors.ROOM_NOT_FOUND ?? trimmed;
+  }
+  if (/database is locked/i.test(trimmed)) {
+    return errorsDict.DATABASE_LOCKED ?? BUNDLES.en.errors.DATABASE_LOCKED ?? trimmed;
+  }
+  if (/invalid secret key/i.test(trimmed)) {
+    return errorsDict.INVALID_SECRET_KEY ?? BUNDLES.en.errors.INVALID_SECRET_KEY ?? trimmed;
+  }
+  if (/invalid (player )?name or pin|invalid credentials/i.test(trimmed)) {
+    return errorsDict.INVALID_CREDENTIALS ?? BUNDLES.en.errors.INVALID_CREDENTIALS ?? trimmed;
+  }
+  if (/rate limit/i.test(trimmed)) {
+    return errorsDict.RATE_LIMIT_EXCEEDED ?? BUNDLES.en.errors.RATE_LIMIT_EXCEEDED ?? trimmed;
+  }
+  if (/only the room host.*settings/i.test(trimmed)) {
+    return errorsDict.HOST_ONLY_SETTINGS ?? BUNDLES.en.errors.HOST_ONLY_SETTINGS ?? trimmed;
+  }
+  if (/only the room host/i.test(trimmed)) {
+    return errorsDict.HOST_ONLY_ACTION ?? BUNDLES.en.errors.HOST_ONLY_ACTION ?? trimmed;
+  }
+  if (/match.*already started/i.test(trimmed)) {
+    return errorsDict.ROOM_ALREADY_STARTED ?? BUNDLES.en.errors.ROOM_ALREADY_STARTED ?? trimmed;
+  }
+  if (/no active room/i.test(trimmed)) {
+    return errorsDict.NO_ACTIVE_ROOM ?? BUNDLES.en.errors.NO_ACTIVE_ROOM ?? trimmed;
+  }
+  if (/room already exists/i.test(trimmed)) {
+    return errorsDict.ROOM_ALREADY_EXISTS ?? BUNDLES.en.errors.ROOM_ALREADY_EXISTS ?? trimmed;
   }
 
   for (const [code, enText] of Object.entries(BUNDLES.en.errors)) {

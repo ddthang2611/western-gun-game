@@ -15,27 +15,75 @@
     }
   }
 
+  &__role-banner {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 5px;
+    background-color: rgba(24, 17, 13, 0.85);
+    border: 1px solid $western-border-wood;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  &__role-prefix {
+    color: $western-text-muted;
+    font-weight: 600;
+  }
+
+  &__role-value {
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    color: $western-text-gold;
+
+    &--sheriff {
+      color: #fde047;
+    }
+
+    &--deputy {
+      color: #38bdf8;
+    }
+
+    &--outlaw {
+      color: #f87171;
+    }
+
+    &--renegade {
+      color: #fbbf24;
+    }
+  }
+
   &__layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr);
+    grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
     gap: 14px;
-    align-items: start;
+    align-items: stretch;
   }
 
   &__grid-panel {
-    max-height: 54dvh;
+    height: clamp(310px, 50dvh, 450px);
     overflow-y: auto;
+    box-sizing: border-box;
   }
 
   &__preview-panel {
     position: sticky;
     top: 0;
+    height: clamp(310px, 50dvh, 450px);
+    overflow-y: auto;
+    box-sizing: border-box;
+
+    .ui-panel__header > div {
+      width: 100%;
+    }
   }
 
   &__grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 12px;
+    justify-content: center;
     justify-items: center;
     padding: 6px 4px 10px;
 
@@ -64,8 +112,12 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     font: inherit;
     color: inherit;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 
     &:hover {
@@ -84,13 +136,32 @@
   &__preview-hp {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
+    width: 100%;
+    min-height: 36px;
     font-style: normal;
   }
 
   &__preview-hp-label {
     font-size: 12px;
     color: $western-text-muted;
+    white-space: nowrap;
+  }
+
+  &__preview-hp-meter {
+    min-width: 112px;
+    min-height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  &__preview-hp-empty {
+    font-size: 13px;
+    font-weight: 700;
+    color: $western-text-dim;
   }
 
   &__preview-detail {
@@ -109,12 +180,22 @@
   &__preview-card {
     width: 146px;
     flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0 auto;
+
+    .char-portrait--modal {
+      width: 100%;
+    }
   }
 
   &__preview-meta {
     width: 100%;
     display: flex;
     flex-direction: column;
+    align-items: center;
+    text-align: center;
     gap: 6px;
   }
 
@@ -126,7 +207,7 @@
   }
 
   &__preview-skill {
-    align-self: flex-start;
+    align-self: center;
     padding: 2px 8px;
     border-radius: 4px;
     font-size: 11px;
@@ -152,6 +233,7 @@
   &__selected-strip {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 6px;
     padding-top: 8px;
     border-top: 1px solid $western-border-wood;

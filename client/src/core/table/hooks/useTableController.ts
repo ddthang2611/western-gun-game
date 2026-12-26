@@ -45,7 +45,11 @@ export function useTableController({
 
   const [dismissedEventKey, setDismissedEventKey] = useState<string | null>(null);
 
-  const animations = useTableAnimations(state.myPlayerId, state.arenaChain);
+  const animations = useTableAnimations(
+    state.myPlayerId,
+    state.arenaChain,
+    state.players
+  );
 
   const vm = useMemo(
     () =>
@@ -71,10 +75,14 @@ export function useTableController({
         isArenaBlockingActions: animations.isArenaBlockingActions,
         isStepAnimating: animations.isStepAnimating,
         concealedInPlayCardIds: animations.concealedInPlayCardIds,
+        displayedHpByPlayerId: animations.displayedHpByPlayerId,
+        displayedDeadByPlayerId: animations.displayedDeadByPlayerId,
         t,
       }),
     [
       animations.concealedInPlayCardIds,
+      animations.displayedDeadByPlayerId,
+      animations.displayedHpByPlayerId,
       animations.isArenaBlockingActions,
       animations.isStepAnimating,
       animations.visibleArenaCards,
@@ -135,10 +143,14 @@ export function useTableController({
         isArenaBlockingActions: animations.isArenaBlockingActions,
         isStepAnimating: animations.isStepAnimating,
         concealedInPlayCardIds: animations.concealedInPlayCardIds,
+        displayedHpByPlayerId: animations.displayedHpByPlayerId,
+        displayedDeadByPlayerId: animations.displayedDeadByPlayerId,
         t,
       }),
     [
       animations.concealedInPlayCardIds,
+      animations.displayedDeadByPlayerId,
+      animations.displayedHpByPlayerId,
       animations.isArenaBlockingActions,
       animations.isStepAnimating,
       animations.visibleArenaCards,
@@ -200,6 +212,7 @@ export function useTableController({
 
   useEffect(() => {
     bindMatchReset?.(() => {
+      setDismissedEventKey(null);
       resetAnimations();
       handleCancelSelection();
       resetUi();
@@ -236,11 +249,15 @@ export function useTableController({
     bindGameEvent?.(handleGameEvent);
   }, [bindGameEvent, handleGameEvent]);
 
+  const isMatchEnded =
+    !isMock && (Boolean(state.gameOver) || state.matchPhase === "FINISHED");
+
   const activeEventKey = state.activeEvent
     ? `${state.roundNumber}:${state.activeEvent.id}:${state.activeEvent.name}`
     : null;
   const showEventToast = Boolean(
     !isMock &&
+      !isMatchEnded &&
       state.activeEvent &&
       activeEventKey &&
       dismissedEventKey !== activeEventKey &&
@@ -325,6 +342,7 @@ export function useTableController({
       ? state.players.find((p) => p.id === brawlPick.currentTargetId)
       : undefined;
   const isBrawlPickerOpen =
+    !isMatchEnded &&
     Boolean(brawlTargetPlayer) &&
     !isCardPickerOpen &&
     !isArenaSettling &&
@@ -332,6 +350,7 @@ export function useTableController({
 
   const luckyDukePick = !isMock ? state.pendingLuckyDukePick : null;
   const isLuckyDukeOpen =
+    !isMatchEnded &&
     Boolean(luckyDukePick && luckyDukePick.playerId === state.myPlayerId) &&
     !isCardPickerOpen &&
     !isBrawlPickerOpen &&
@@ -344,6 +363,7 @@ export function useTableController({
       ? state.players.find((p) => p.id === elGringoPick.attackerId)
       : undefined;
   const isElGringoPickerOpen =
+    !isMatchEnded &&
     Boolean(elGringoAttacker) &&
     !isCardPickerOpen &&
     !isBrawlPickerOpen &&
@@ -352,7 +372,8 @@ export function useTableController({
     !liveVm.isStepAnimating;
 
   const isDefenseOpen = !isMock
-    ? Boolean(state.myPendingReaction) &&
+    ? !isMatchEnded &&
+      Boolean(state.myPendingReaction) &&
       !state.pendingBrawlPick &&
       !state.pendingLuckyDukePick &&
       !state.pendingElGringoPick &&
@@ -361,7 +382,8 @@ export function useTableController({
     : forcedModal === "defense";
 
   const isGeneralStoreOpen = !isMock
-    ? Boolean(state.generalStore && state.generalStore.pool.length > 0) &&
+    ? !isMatchEnded &&
+      Boolean(state.generalStore && state.generalStore.pool.length > 0) &&
       !isArenaSettling &&
       (!liveVm.isStepAnimating || (state.generalStore?.currentPickerIndex ?? 0) > 0)
     : forcedModal === "general_store";

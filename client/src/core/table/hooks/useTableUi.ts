@@ -34,6 +34,11 @@ export function useTableUi() {
   }, []);
 
   const resetUi = useCallback(() => {
+    if (errorTimerRef.current !== null) {
+      window.clearTimeout(errorTimerRef.current);
+      errorTimerRef.current = null;
+    }
+    setErrorNotice(null);
     setShowCharSelectModal(false);
     setIsCombatLogModalOpen(false);
     setIsDeleteMatchConfirmOpen(false);

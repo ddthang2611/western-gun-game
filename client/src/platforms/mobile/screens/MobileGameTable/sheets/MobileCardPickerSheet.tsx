@@ -49,13 +49,8 @@ export const MobileCardPickerSheet: React.FC<MobileCardPickerSheetProps> = ({
     [{ marker: PLAYER_MARKER, node: <SheetPlayerName name={targetPlayer.name} /> }]
   );
 
-  const confirmText = selected
-    ? action === "steal"
-      ? t("modals.picker.confirmSteal", { label: selected.label })
-      : t("modals.picker.confirmDestroy", { label: selected.label })
-    : action === "steal"
-    ? t("modals.picker.pickTargetSteal")
-    : t("modals.picker.pickTargetDestroy");
+  const confirmLabel = t("modals.picker.confirmShort", undefined, "Pick");
+  const confirmText = `${confirmLabel} (${selected ? 1 : 0}/1)`;
 
   const displayCardName = cardName
     ? tCard({ name: cardName }).primary.name
@@ -139,7 +134,7 @@ export const MobileCardPickerSheet: React.FC<MobileCardPickerSheetProps> = ({
                     setSelected({
                       region: "equipment",
                       cardId: eq.id,
-                      label: eq.name,
+                      label: tCard(eq).primary.name,
                     })
                   }
                 />
@@ -166,7 +161,7 @@ export const MobileCardPickerSheet: React.FC<MobileCardPickerSheetProps> = ({
                     setSelected({
                       region: "green",
                       cardId: gCard.id,
-                      label: gCard.card.name,
+                      label: tCard(gCard.card).primary.name,
                     })
                   }
                 />
@@ -206,12 +201,17 @@ export const MobileCardPickerSheet: React.FC<MobileCardPickerSheetProps> = ({
 
       <MobileBottomSheet.Footer>
         {onCancel && (
-          <Button variant="secondary" onClick={onCancel}>
+          <Button
+            variant="secondary"
+            className="m-sheet__picker-btn"
+            onClick={onCancel}
+          >
             {t("common.cancel")}
           </Button>
         )}
         <Button
           variant={action === "destroy" ? "danger" : "info"}
+          className="m-sheet__picker-btn"
           disabled={!selected}
           onClick={() => selected && onConfirm(selected)}
         >

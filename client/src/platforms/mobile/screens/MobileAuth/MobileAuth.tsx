@@ -7,12 +7,14 @@ import "./MobileAuth.scss";
 export interface MobileAuthProps {
   onAuthenticated: (user: AuthUser) => void;
   noticeMessage?: string | null;
+  onClearNotice?: () => void;
   onOpenDevTest?: () => void;
 }
 
 export const MobileAuth: React.FC<MobileAuthProps> = ({
   onAuthenticated,
   noticeMessage,
+  onClearNotice,
   onOpenDevTest,
 }) => {
   const { t, tError } = useI18n();
@@ -35,7 +37,9 @@ export const MobileAuth: React.FC<MobileAuthProps> = ({
     lanIps,
     handleUnlockDatabase,
     handleJoinLobby,
-  } = useAuthSession({ onAuthenticated, noticeMessage });
+  } = useAuthSession({ onAuthenticated, noticeMessage, onClearNotice });
+
+  const activeAlert = errorMessage || (noticeMessage ? tError(noticeMessage) : "");
 
   return (
     <div className="mobile-auth">
@@ -59,12 +63,6 @@ export const MobileAuth: React.FC<MobileAuthProps> = ({
             <LanguageSwitcher />
           </div>
         </div>
-
-        {noticeMessage && (
-          <div role="alert" className="mobile-auth__error">
-            {tError(noticeMessage)}
-          </div>
-        )}
 
         {isDbLocked && (
           <form onSubmit={handleUnlockDatabase} className="mobile-auth__lock-box">
@@ -97,7 +95,7 @@ export const MobileAuth: React.FC<MobileAuthProps> = ({
               </div>
             </div>
             {unlockMessage && (
-              <div role="status" className="mobile-auth__error">
+              <div role="status" className="mobile-auth__unlock-message">
                 {unlockMessage}
               </div>
             )}
@@ -154,11 +152,13 @@ export const MobileAuth: React.FC<MobileAuthProps> = ({
             </div>
           </div>
 
-          {errorMessage && (
-            <div role="alert" className="mobile-auth__error">
-              {errorMessage}
-            </div>
-          )}
+          <div className="mobile-auth__alert-slot" aria-live="polite">
+            {activeAlert && (
+              <div role="alert" className="mobile-auth__error">
+                {activeAlert}
+              </div>
+            )}
+          </div>
 
           <button
             type="submit"

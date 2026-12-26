@@ -13,18 +13,22 @@ export interface MobileCardPopoverProps {
   content: React.ReactNode;
   title?: string;
   touchMode?: "tap" | "hold";
+  stopPropagation?: boolean;
   children: React.ReactNode;
   className?: string;
 }
 
-const TOUCH_HOLD_MS = 260;
+const TOUCH_HOLD_MS = 220;
 const TOUCH_DRAG_PX = 12;
+const CLICK_SUPPRESS_MS = 450;
+const POPOVER_OPEN_EVENT = "wg-mobile-popover-open";
 
 // Touch hold-or-tap tooltip without mouse hover interference
 export const MobileCardPopover: React.FC<MobileCardPopoverProps> = ({
   content,
   title,
   touchMode = "hold",
+  stopPropagation = false,
   children,
   className = "",
 }) => {
@@ -46,7 +50,8 @@ export const MobileCardPopover: React.FC<MobileCardPopoverProps> = ({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const touchMovedRef = useRef(false);
-  const openedByHoldRef = useRef(false);
+  const openedThisPressRef = useRef(false);
+  const suppressClickUntilRef = useRef(0);
 
   const clearHoldTimer = useCallback(() => {
     if (touchHoldTimerRef.current !== null) {
@@ -77,7 +82,10 @@ export const MobileCardPopover: React.FC<MobileCardPopoverProps> = ({
       placeAbove,
     });
     setIsVisible(true);
-  }, []);
+    window.dispatchEvent(
+      new CustomEvent<string>(POPOVER_OPEN_EVENT, { detail: tooltipId })
+    );
+  }, [tooltipId]);
 
   const handleClose = useCallback(() => {
     clearHoldTimer();
@@ -86,14 +94,16 @@ export const MobileCardPopover: React.FC<MobileCardPopoverProps> = ({
   }, [clearHoldTimer]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    if (stopPropagation) e.stopPropagation();
     clearHoldTimer();
     touchStartRef.current = { x: e.clientX, y: e.clientY };
     touchMovedRef.current = false;
-    openedByHoldRef.current = false;
+    openedThisPressRef.current = false;
 
     touchHoldTimerRef.current = window.setTimeout(() => {
       touchHoldTimerRef.current = null;
-      openedByHoldRef.current = true;
+      openedThisPressRef.current = true;
+      suppressClickUntilRef.current = Date.now() + CLICK_SUPPRESS_MS;
       openAtAnchor();
     }, TOUCH_HOLD_MS);
   };
@@ -108,24 +118,38 @@ export const MobileCardPopover: React.FC<MobileCardPopoverProps> = ({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (stopPropagation) e.stopPropagation();
     clearHoldTimer();
-    if (!openedByHoldRef.current && !touchMovedRef.current && touchMode === "tap") {
+    if (openedThisPressRef.current) {
+      suppressClickUntilRef.current = Date.now() + CLICK_SUPPRESS_MS;
+    } else if (!touchMovedRef.current) {
       if (isVisible) {
+        suppressClickUntilRef.current = Date.now() + CLICK_SUPPRESS_MS;
         handleClose();
-      } else {
+      } else if (touchMode === "tap") {
         openAtAnchor();
       }
     }
+    openedThisPressRef.current = false;
+    touchStartRef.current = null;
+  };
+
+  const handlePointerCancel = () => {
+    clearHoldTimer();
+    openedThisPressRef.current = false;
     touchStartRef.current = null;
   };
 
   const handleClickCapture = (e: React.MouseEvent) => {
-    if (openedByHoldRef.current) {
-      openedByHoldRef.current = false;
+    if (Date.now() < suppressClickUntilRef.current) {
       e.preventDefault();
       e.stopPropagation();
     }
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (stopPropagation) e.stopPropagation();
   };
 
   useLayoutEffect(() => {
@@ -187,15 +211,22 @@ export const MobileCardPopover: React.FC<MobileCardPopoverProps> = ({
         handleClose();
       }
     };
+    const onOtherOpen = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== tooltipId) {
+        handleClose();
+      }
+    };
     window.addEventListener("resize", handleClose);
     window.addEventListener("orientationchange", handleClose);
+    window.addEventListener(POPOVER_OPEN_EVENT, onOtherOpen);
     document.addEventListener("pointerdown", onDocPointerDown, true);
     return () => {
       window.removeEventListener("resize", handleClose);
       window.removeEventListener("orientationchange", handleClose);
+      window.removeEventListener(POPOVER_OPEN_EVENT, onOtherOpen);
       document.removeEventListener("pointerdown", onDocPointerDown, true);
     };
-  }, [isVisible, handleClose]);
+  }, [isVisible, handleClose, tooltipId]);
 
   useEffect(() => () => clearHoldTimer(), [clearHoldTimer]);
 
@@ -222,8 +253,9 @@ export const MobileCardPopover: React.FC<MobileCardPopoverProps> = ({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
       onClickCapture={handleClickCapture}
+      onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
       className={`mobile-popover ${className}`.trim()}
     >

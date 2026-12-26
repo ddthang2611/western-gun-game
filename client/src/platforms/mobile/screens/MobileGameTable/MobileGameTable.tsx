@@ -69,10 +69,10 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
     }
     const entries = state.arenaChain?.entries || [];
     const hasCheck =
-      cards.some(
-        (c) =>
-          c.meta?.kind === "CHECK_SOURCE" || c.meta?.kind === "CHECK_RESULT"
-      ) ||
+      cards.some((c) => {
+        const kind = c.kind ?? c.meta?.kind;
+        return kind === "CHECK_SOURCE" || kind === "CHECK_RESULT";
+      }) ||
       entries.some(
         (e) => e.kind === "CHECK_SOURCE" || e.kind === "CHECK_RESULT"
       );
@@ -112,7 +112,7 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
       data-density={density}
     >
       <CardFlightLayer flights={animations.flyingCards} />
-      <VfxLayer beams={animations.vfxBeams} />
+      <VfxLayer beams={animations.vfxBeams} hpPopups={animations.hpPopups} />
       <TargetingArrow
         sourcePlayerId={state.activePlayerId || state.myPlayerId}
         targetPlayerId={selection.selectedTargetId}

@@ -73,6 +73,7 @@ export class LobbyManager implements RoomTransport {
             parsed = JSON.parse(data.toString());
           } catch {
             this.send(ws, "ERROR", {
+              scope: "system",
               code: "INVALID_MESSAGE_FORMAT",
               message: "Invalid message format",
             });
@@ -81,6 +82,7 @@ export class LobbyManager implements RoomTransport {
 
           if (!isValidClientMessage(parsed)) {
             this.send(ws, "ERROR", {
+              scope: "system",
               code: "INVALID_MESSAGE_FORMAT",
               message: "Invalid message format",
             });
@@ -89,6 +91,7 @@ export class LobbyManager implements RoomTransport {
 
           if (!this.wsRateLimiter.allow(ws, parsed.type)) {
             this.send(ws, "ERROR", {
+              scope: "system",
               code: "RATE_LIMIT_EXCEEDED",
               message: "Rate limit exceeded. Slow down.",
             });
@@ -109,7 +112,13 @@ export class LobbyManager implements RoomTransport {
             err instanceof Error && err.message
               ? err.message
               : "Invalid message format";
-          this.send(ws, "ERROR", code ? { code, message } : { message });
+          this.send(
+            ws,
+            "ERROR",
+            code
+              ? { scope: "lobby", code, message }
+              : { scope: "lobby", message }
+          );
         });
     });
 
@@ -358,6 +367,7 @@ export class LobbyManager implements RoomTransport {
         const playerId = this.sockets.resolvePlayerId(ws, currentToken);
         if (!playerId) {
           this.send(ws, "ERROR", {
+            scope: "game",
             code: "UNAUTHENTICATED_SESSION",
             message: "Unauthenticated session.",
           });

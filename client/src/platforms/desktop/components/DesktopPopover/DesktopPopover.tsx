@@ -18,7 +18,10 @@ export interface DesktopPopoverProps {
   className?: string;
 }
 
-// Desktop pointer-hover and keyboard-focus popover
+const TOUCH_HOLD_MS = 260;
+const TOUCH_DRAG_PX = 12;
+
+// Desktop pointer-hover and touch-hold popover
 export const DesktopPopover: React.FC<DesktopPopoverProps> = ({
   content,
   title,
@@ -41,14 +44,21 @@ export const DesktopPopover: React.FC<DesktopPopoverProps> = ({
 
   const tooltipId = useId();
   const timerRef = useRef<number | null>(null);
+  const touchHoldTimerRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const initialPosRef = useRef<{ x: number; y: number } | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const openedByHoldRef = useRef(false);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
+    }
+    if (touchHoldTimerRef.current !== null) {
+      window.clearTimeout(touchHoldTimerRef.current);
+      touchHoldTimerRef.current = null;
     }
   }, []);
 
@@ -87,6 +97,7 @@ export const DesktopPopover: React.FC<DesktopPopoverProps> = ({
   const handleClose = useCallback(() => {
     clearTimer();
     initialPosRef.current = null;
+    touchStartRef.current = null;
     setIsVisible(false);
   }, [clearTimer]);
 
@@ -94,6 +105,48 @@ export const DesktopPopover: React.FC<DesktopPopoverProps> = ({
     clearTimer();
     initialPosRef.current = { x: e.clientX, y: e.clientY };
     scheduleOpen();
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    clearTimer();
+    touchStartRef.current = { x: e.clientX, y: e.clientY };
+    openedByHoldRef.current = false;
+    touchHoldTimerRef.current = window.setTimeout(() => {
+      touchHoldTimerRef.current = null;
+      openedByHoldRef.current = true;
+      openAtAnchor();
+    }, TOUCH_HOLD_MS);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse" || !touchStartRef.current) return;
+    const dx = e.clientX - touchStartRef.current.x;
+    const dy = e.clientY - touchStartRef.current.y;
+    if (Math.hypot(dx, dy) > TOUCH_DRAG_PX && touchHoldTimerRef.current !== null) {
+      window.clearTimeout(touchHoldTimerRef.current);
+      touchHoldTimerRef.current = null;
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    if (touchHoldTimerRef.current !== null) {
+      window.clearTimeout(touchHoldTimerRef.current);
+      touchHoldTimerRef.current = null;
+    }
+    if (!openedByHoldRef.current && isVisible) {
+      handleClose();
+    }
+    touchStartRef.current = null;
+  };
+
+  const handleClickCapture = (e: React.MouseEvent) => {
+    if (openedByHoldRef.current) {
+      openedByHoldRef.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -168,11 +221,24 @@ export const DesktopPopover: React.FC<DesktopPopoverProps> = ({
         handleClose();
       }
     };
+    const onDocPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      const target = e.target as Node | null;
+      if (
+        target &&
+        !containerRef.current?.contains(target) &&
+        !panelRef.current?.contains(target)
+      ) {
+        handleClose();
+      }
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", handleClose);
+    document.addEventListener("pointerdown", onDocPointerDown, true);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", handleClose);
+      document.removeEventListener("pointerdown", onDocPointerDown, true);
     };
   }, [isVisible, handleClose]);
 
@@ -203,6 +269,11 @@ export const DesktopPopover: React.FC<DesktopPopoverProps> = ({
       onMouseEnter={handleMouseEnter}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleClose}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onClickCapture={handleClickCapture}
       onFocus={() => {
         clearTimer();
         scheduleOpen();

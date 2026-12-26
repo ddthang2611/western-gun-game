@@ -5,6 +5,7 @@ import {
   translateCard,
   translateCharacter,
   translateEvent,
+  translateGameOverMessage,
   translateOutcome,
   translateRoleName,
   translateSuitSymbol,
@@ -24,6 +25,7 @@ const PLAYER_PARAM_KEYS = new Set([
   "target",
   "victim",
   "attacker",
+  "initiator",
   "playerName",
   "sourceOwnerName",
   "fromPlayerName",
@@ -61,6 +63,107 @@ function resolveLogTemplate(locale: Locale, key: string, params: TranslationPara
   const dict = locale === "vi" ? VI_LOCALE_BUNDLE.logs : EN_LOCALE_BUNDLE.logs;
   const tpl = dict[key] ?? EN_LOCALE_BUNDLE.logs[key];
   return tpl ? interpolate(tpl, params) : "";
+}
+
+function localizeLogReason(locale: Locale, reason: string): string {
+  const trimmed = reason.trim();
+  if (!trimmed) return "";
+  const upper = trimmed.toUpperCase();
+  const known = translateUi(locale, `modals.luckyDuke.reason.${upper}`, undefined, "");
+  if (known) return known;
+  if (upper === "CHECK") return locale === "vi" ? "Xét" : "Check";
+  if (upper === "EFFECT") return locale === "vi" ? "Hiệu ứng" : "effect";
+  return trimmed;
+}
+
+function localizeSkillTag(locale: Locale, rawTag: string): string {
+  const inner = rawTag.replace(/^\[|\]$/g, "").trim();
+  const arrowMatch = inner.match(/^Lucky Duke\s*->\s*(.+)$/i);
+  if (arrowMatch) {
+    return `[Lucky Duke -> ${localizeLogReason(locale, arrowMatch[1])}]`;
+  }
+  return `[${localizeLogReason(locale, inner)}]`;
+}
+
+function formatRawTextFallback(text: string, locale: Locale): string {
+  if (locale !== "vi" || !text) return text;
+  const trimmed = text.trim();
+
+  if (/^-{2,}\s*Match initialized\.\s*Waiting for character selection\.\s*-{2,}$/i.test(trimmed)) {
+    return resolveLogTemplate(locale, "MATCH_INITIALIZED", {});
+  }
+  if (/^-{2,}\s*Match Started(\s*\(3P Quarry\))?\s*-{2,}$/i.test(trimmed)) {
+    const is3p = /3P Quarry/i.test(trimmed);
+    return resolveLogTemplate(locale, "MATCH_STARTED", {
+      variant: is3p ? " (3 người đối đầu)" : "",
+    });
+  }
+
+  let m: RegExpMatchArray | null;
+  if ((m = trimmed.match(/^(.+?)\s+was hit by\s+(.+?)\s+for\s+(\d+)\s+damage\.?$/i))) {
+    return `${m[1]} trúng ${translateCard(locale, { name: m[2] }).primary.name} và nhận ${m[3]} sát thương.`;
+  }
+  if ((m = trimmed.match(/^(.+?)\s+(?:takes|took)\s+(\d+)\s+damage(?:\s*\(HP:\s*(\d+)\))?\.?$/i))) {
+    return m[3]
+      ? `${m[1]} nhận ${m[2]} sát thương (Máu: ${m[3]}).`
+      : `${m[1]} nhận ${m[2]} sát thương.`;
+  }
+  if ((m = trimmed.match(/^(.+?)\s+(?:draws|drew)\s+(\d+)\s+card\(s\)(?:\s+from\s+(.+?))?\.?$/i))) {
+    const src = m[3] ? ` từ ${translateCard(locale, { name: m[3] }).primary.name}` : "";
+    return `${m[1]} rút ${m[2]} lá bài${src}.`;
+  }
+  if ((m = trimmed.match(/^(.+?)\s+(?:discards|discarded)\s+(.+?)\s+to\s+(.+?)\.?$/i))) {
+    return `${m[1]} bỏ ${translateCard(locale, { name: m[2] }).primary.name} cho ${m[3]}.`;
+  }
+  if ((m = trimmed.match(/^(.+?)\s+(?:discards|discarded)\s+(.+?)\.?$/i))) {
+    return `${m[1]} bỏ lá ${translateCard(locale, { name: m[2] }).primary.name}.`;
+  }
+  if ((m = trimmed.match(/^(.+?)\s+(passed|failed)\s+(.+?)\s*check\.?$/i))) {
+    const res = m[2].toLowerCase() === "passed" ? translateOutcome(locale, "PASSED") : translateOutcome(locale, "FAILED");
+    return `${m[1]} xét ${localizeLogReason(locale, m[3])}: ${res}.`;
+  }
+  if ((m = trimmed.match(/^(.+?)\s+was eliminated(?:\s*\(Role:\s*([^)]+)\))?\.?$/i))) {
+    return m[2]
+      ? `${m[1]} đã bị loại (Vai trò: ${translateRoleName(locale, m[2])}).`
+      : `${m[1]} đã bị loại.`;
+  }
+  if ((m = trimmed.match(/^(.+?)\s+escaped from Jail\.?$/i))) {
+    return resolveLogTemplate(locale, "JAIL_ESCAPED", { actor: m[1] });
+  }
+  if ((m = trimmed.match(/^(.+?)\s+remained in Jail\.?$/i))) {
+    return `${m[1]} tiếp tục ở trong Nhà tù.`;
+  }
+  if ((m = trimmed.match(/^Dynamite exploded on\s+(.+?)(?:\s+for\s+(\d+)\s+damage)?\.?$/i))) {
+    return resolveLogTemplate(locale, "DYNAMITE_EXPLODED", { actor: m[1], damage: m[2] ?? "3" });
+  }
+  if ((m = trimmed.match(/^(.+?)\s+equipped\s+(.+?)\.?$/i))) {
+    return resolveLogTemplate(locale, "EQUIPMENT_EQUIPPED", {
+      actor: m[1],
+      card: translateCard(locale, { name: m[2] }).primary.name,
+    });
+  }
+  if ((m = trimmed.match(/^(.+?)\s+placed\s+(.+?)\.?$/i))) {
+    return resolveLogTemplate(locale, "GREEN_CARD_EQUIPPED", {
+      actor: m[1],
+      card: translateCard(locale, { name: m[2] }).primary.name,
+    });
+  }
+  if ((m = trimmed.match(/^(.+?)\s+played\s+(.+?)\.?$/i))) {
+    return `${m[1]} đánh ${translateCard(locale, { name: m[2] }).primary.name}.`;
+  }
+  if ((m = trimmed.match(/^(.+?)\s+chose\s+(.+?)\s+from General Store\.?$/i))) {
+    return resolveLogTemplate(locale, "GENERAL_STORE_CARD_PICKED", {
+      actor: m[1],
+      card: translateCard(locale, { name: m[2] }).primary.name,
+    });
+  }
+  if ((m = trimmed.match(/^(.+?)\s+chose\s+(.+?)\.?$/i))) {
+    return `${m[1]} đã chọn ${m[2]}.`;
+  }
+  const gameOverHit = translateGameOverMessage(locale, trimmed);
+  if (gameOverHit) return gameOverHit;
+
+  return text;
 }
 
 function formatStructuredLogInternal(
@@ -165,22 +268,32 @@ function formatStructuredLogInternal(
       if (p.emptyDeck) {
         return resolveLogTemplate(locale, "DRAW_CHECK_EMPTY", {
           actor: str("actor"),
-          reason: str("reason", "Check"),
+          reason: localizeLogReason(locale, str("reason", "Check")),
         });
       }
       const outcome = translateOutcome(locale, p.success ? "PASSED" : "FAILED");
       return resolveLogTemplate(locale, "DRAW_CHECK_RESULT", {
         actor: str("actor"),
-        skillTag: str("skillTag", "[Check]"),
+        skillTag: localizeSkillTag(locale, str("skillTag", "[Check]")),
         card: formattedCard,
         result: outcome,
       });
     }
+    case "LUCKY_DUKE_DRAW_PENDING":
+      return resolveLogTemplate(locale, "LUCKY_DUKE_DRAW_PENDING", {
+        actor: str("actor"),
+        reason: localizeLogReason(locale, str("reason", "Check")),
+      });
+    case "TURN_SKIPPED":
+      return resolveLogTemplate(locale, "TURN_SKIPPED", {
+        playerName: str("playerName"),
+        reason: localizeLogReason(locale, str("reason", "effect")),
+      });
     case "JUDGEMENT_RESOLVED": {
       const outcome = translateOutcome(locale, str("result"));
       return resolveLogTemplate(locale, "JUDGEMENT_RESOLVED", {
         actor: str("actor"),
-        judgementType: str("judgementType"),
+        judgementType: localizeLogReason(locale, str("judgementType")),
         card: formattedCard,
         result: outcome,
       });
@@ -193,11 +306,69 @@ function formatStructuredLogInternal(
     case "GAME_OVER": {
       const winnerKey = `modals.gameOver.winner.${str("winner", "DRAW")}`;
       const winnerLabel = translateUi(locale, winnerKey, undefined, str("winner"));
+      const outcomeCode = str("outcomeCode");
+      let localizedMsg = "";
+      if (outcomeCode) {
+        const rawOutcomeParams = (p.outcomeParams as Record<string, unknown>) || {};
+        const localizedParams: TranslationParams = {};
+        for (const [k, v] of Object.entries(rawOutcomeParams)) {
+          if (v === undefined || v === null) continue;
+          if (k === "killerRole" || k === "victimRole" || k === "survivorRole") {
+            localizedParams[k] = translateRoleName(locale, String(v));
+          } else {
+            localizedParams[k] = String(v);
+          }
+        }
+        localizedMsg = translateUi(
+          locale,
+          `modals.gameOver.outcome.${outcomeCode}`,
+          localizedParams,
+          ""
+        );
+      }
+      if (!localizedMsg) {
+        localizedMsg = translateGameOverMessage(locale, str("message")) || str("message");
+      }
       return resolveLogTemplate(locale, "GAME_OVER", {
         winner: winnerLabel,
-        message: str("message"),
+        message: localizedMsg,
       });
     }
+    case "CARDS_DRAWN": {
+      const count = str("count", "1");
+      const sourceLabel = p.sourceCard ? fmtCardLabel(locale, p.sourceCard as CardParam) : "";
+      const cards = Array.isArray(p.drawnCards)
+        ? (p.drawnCards as CardParam[]).map((c) => fmtCardLabel(locale, c)).join(", ")
+        : "";
+      if (sourceLabel && cards) {
+        return resolveLogTemplate(locale, "CARDS_DRAWN_FROM_PRIVATE", {
+          actor: str("actor"),
+          count,
+          sourceCard: sourceLabel,
+          cards,
+        });
+      }
+      if (sourceLabel) {
+        return resolveLogTemplate(locale, "CARDS_DRAWN_FROM_PUBLIC", {
+          actor: str("actor"),
+          count,
+          sourceCard: sourceLabel,
+        });
+      }
+      if (cards) {
+        return resolveLogTemplate(locale, "CARDS_DRAWN_PRIVATE", {
+          actor: str("actor"),
+          count,
+          cards,
+        });
+      }
+      return resolveLogTemplate(locale, "CARDS_DRAWN_PUBLIC", {
+        actor: str("actor"),
+        count,
+      });
+    }
+    case "RAW_TEXT":
+      return formatRawTextFallback(entry.fallbackText, locale);
     case "CARD_STOLEN_FROM_HAND":
       return p.card
         ? resolveLogTemplate(locale, "CARD_STOLEN_FROM_HAND_PRIVATE", {
@@ -344,7 +515,7 @@ export function formatStructuredLogSegments(
   playerNames: string[] = []
 ): LogTextSegment[] {
   if (entry.eventType === "RAW_TEXT") {
-    return splitPlainLogByPlayers(entry.fallbackText, playerNames);
+    return splitPlainLogByPlayers(formatRawTextFallback(entry.fallbackText, locale), playerNames);
   }
   const marked = formatStructuredLogInternal(entry, locale, true);
   if (!marked.includes(PLAYER_START)) {

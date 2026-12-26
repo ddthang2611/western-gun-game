@@ -45,14 +45,14 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
   const checkSourceCards = useMemo(
     () =>
       mobileSplitCheck
-        ? safeCards.filter((c) => c.meta?.kind === "CHECK_SOURCE")
+        ? safeCards.filter((c) => (c.kind ?? c.meta?.kind) === "CHECK_SOURCE")
         : [],
     [mobileSplitCheck, safeCards]
   );
   const checkResultCards = useMemo(
     () =>
       mobileSplitCheck
-        ? safeCards.filter((c) => c.meta?.kind === "CHECK_RESULT")
+        ? safeCards.filter((c) => (c.kind ?? c.meta?.kind) === "CHECK_RESULT")
         : [],
     [mobileSplitCheck, safeCards]
   );
@@ -170,8 +170,8 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
     return (
       <div
         className={`inflight-chain inflight-chain--split${
-          isExiting ? " inflight-chain--exiting" : ""
-        }`.trim()}
+          isCheckOpen ? " inflight-chain--split-open" : ""
+        }${isExiting ? " inflight-chain--exiting" : ""}`.trim()}
       >
         <div
           className={`inflight-chain__check-slot${
@@ -179,13 +179,22 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
           }`.trim()}
         >
           <div className="inflight-chain__check-inner">
-            {renderedCheckSources.length > 0 && (
-              <div className="inflight-chain__check-source">
-                {renderedCheckSources.map((item, idx) =>
-                  renderCardSlot(item, idx)
-                )}
-              </div>
-            )}
+            <div
+              className={`inflight-chain__check-box${
+                renderedCheckSources.length === 0
+                  ? " inflight-chain__check-box--empty"
+                  : ""
+              }`.trim()}
+              data-flight-anchor="arena-check-source"
+            >
+              {renderedCheckSources.length > 0 && (
+                <div className="inflight-chain__check-source">
+                  {renderedCheckSources.map((item, idx) =>
+                    renderCardSlot(item, idx)
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -193,8 +202,13 @@ export const InFlightChain: React.FC<InFlightChainProps> = ({
           className={`inflight-chain__arena-box${
             boxCards.length === 0 ? " inflight-chain__arena-box--empty" : ""
           }`.trim()}
-          data-flight-anchor="arena-center"
+          data-flight-anchor="arena-check-result"
         >
+          <span
+            className="inflight-chain__center-anchor"
+            data-flight-anchor="arena-center"
+            aria-hidden="true"
+          />
           {boxCards.length > 0 && (
             <div ref={fanRef} className="inflight-chain__fan">
               {boxCards.map((item, idx) => renderCardSlot(item, idx))}

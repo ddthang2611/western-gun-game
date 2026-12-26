@@ -46,7 +46,12 @@ export const MobileDefenseSheet: React.FC<MobileDefenseSheetProps> = (props) => 
         title={
           <>
             {dm.actionLabel} —{" "}
-            <SheetPlayerName name={reaction.sourcePlayerName || "Opponent"} />
+            <SheetPlayerName
+              name={
+                reaction.sourcePlayerName ||
+                dm.t("common.opponent", undefined, "Opponent")
+              }
+            />
           </>
         }
         subtitle={dm.headerSubtitle}

@@ -30,6 +30,13 @@ export interface VfxBeam {
   type: "bullet" | "heal" | "jail" | "dynamite" | "draw";
 }
 
+export interface HpDeltaPopup {
+  id: string;
+  x: number;
+  y: number;
+  delta: number;
+}
+
 export const ARENA_FLIGHT_MS = 720;
 export const ARENA_BATCH_STAGGER_MS = 480;
 export const ARENA_EXIT_MS = 340;
@@ -39,6 +46,10 @@ export const ARENA_ANCHOR =
   '[data-flight-anchor="arena-center"], [data-flight-anchor="card-arena"], .inflight-chain';
 export const ARENA_END_ANCHOR =
   '[data-flight-anchor="card-arena-tail"], [data-flight-anchor="arena-center"], [data-flight-anchor="card-arena"], .inflight-chain';
+export const ARENA_CHECK_SOURCE_ANCHOR =
+  '[data-flight-anchor="arena-check-source"], [data-flight-anchor="arena-center"]';
+export const ARENA_CHECK_RESULT_ANCHOR =
+  '[data-flight-anchor="arena-check-result"], [data-flight-anchor="card-arena-tail"], [data-flight-anchor="arena-center"]';
 export const DRAW_PILE_ANCHOR =
   '[data-flight-anchor="draw-pile"], .game-table__pile-card--stack';
 export const DISCARD_PILE_ANCHOR =
@@ -191,6 +202,23 @@ export function resolveCharacterPoint(
   if (!targetEl) return null;
   const rect = targetEl.getBoundingClientRect();
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
+
+// Compute center point of HP meter
+export function resolveHpPoint(
+  playerId: string | undefined,
+  myId: string
+): { x: number; y: number } | null {
+  const isMe = !playerId || playerId === myId;
+  const selector = isMe
+    ? '[data-hp-anchor="self"]'
+    : `[data-hp-anchor="${playerId}"]`;
+  const hpEl = document.querySelector<HTMLElement>(selector);
+  if (hasRenderableBox(hpEl)) {
+    const rect = hpEl.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }
+  return resolveCharacterPoint(playerId, myId);
 }
 
 export function isBoardPlacementEntry(entry: ArenaCardEntry): boolean {

@@ -24,7 +24,7 @@ export interface MobileGeneralStoreSheetProps {
 export const MobileGeneralStoreSheet: React.FC<
   MobileGeneralStoreSheetProps
 > = ({ store, myPlayerId, players, disabled = false, onPickCard }) => {
-  const { t, tCard } = useI18n();
+  const { t } = useI18n();
   const isMyPick = store.currentPickerId === myPlayerId;
   const canPick = isMyPick && !disabled;
   const defaultCardId =
@@ -56,12 +56,10 @@ export const MobileGeneralStoreSheet: React.FC<
       );
     });
 
-  const headerTitle = isMyPick
-    ? tCard({ name: "GENERAL STORE" }).primary.name
-    : renderWithPlayerHighlights(
-        t("modals.generalStore.title", { name: "__WG_ORIGIN__" }),
-        [{ marker: "__WG_ORIGIN__", node: <SheetPlayerName name={originName} /> }]
-      );
+  const headerTitle = renderWithPlayerHighlights(
+    t("modals.generalStore.title", { name: "__WG_ORIGIN__" }),
+    [{ marker: "__WG_ORIGIN__", node: <SheetPlayerName name={originName} /> }]
+  );
   const subtitle = isMyPick
     ? renderWithPlayerHighlights(
         t("modals.generalStore.yourPick", { order: "__WG_ORDER__" }),

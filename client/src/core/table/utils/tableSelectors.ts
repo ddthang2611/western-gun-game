@@ -39,7 +39,7 @@ export type {
 
 export const EMPTY_LIVE_TABLE: TableState = {
   roomId: "...",
-  hostInfo: "Connecting...",
+  hostInfo: "",
   roundNumber: 1,
   myPlayerId: "",
   players: [],
@@ -85,6 +85,8 @@ export interface ComputeTableViewModelParams {
   isArenaBlockingActions: boolean;
   isStepAnimating: boolean;
   concealedInPlayCardIds: string[];
+  displayedHpByPlayerId?: Record<string, number>;
+  displayedDeadByPlayerId?: Record<string, boolean>;
   t?: (key: string, params?: Record<string, string | number>, fallback?: string) => string;
 }
 
@@ -324,6 +326,8 @@ export function computeTableViewModel({
   isArenaBlockingActions,
   isStepAnimating,
   concealedInPlayCardIds,
+  displayedHpByPlayerId,
+  displayedDeadByPlayerId,
   t,
 }: ComputeTableViewModelParams): TableViewModel {
   const base = deriveBaseTableContext({
@@ -337,11 +341,9 @@ export function computeTableViewModel({
   });
   const {
     myPlayerIndex,
-    myPlayer,
     activeCharacters,
     copiedCharacter,
     effectiveSkillCharacters,
-    activeHp,
     activeHand,
     isMyTurn,
     isTurnLocked,
@@ -349,13 +351,55 @@ export function computeTableViewModel({
     isActionLocked,
     hasBlockingPrompt,
   } = base;
-  const opponents =
+  const hasMyDisplayHp =
+    !isMock &&
+    Boolean(state.myPlayerId) &&
+    displayedHpByPlayerId !== undefined &&
+    Object.prototype.hasOwnProperty.call(displayedHpByPlayerId, state.myPlayerId);
+  const hasMyDisplayDead =
+    !isMock &&
+    Boolean(state.myPlayerId) &&
+    displayedDeadByPlayerId !== undefined &&
+    Object.prototype.hasOwnProperty.call(displayedDeadByPlayerId, state.myPlayerId);
+  const myPlayer =
+    base.myPlayer && (hasMyDisplayHp || hasMyDisplayDead)
+      ? {
+          ...base.myPlayer,
+          hp: hasMyDisplayHp
+            ? displayedHpByPlayerId[state.myPlayerId]
+            : base.myPlayer.hp,
+          isDead: hasMyDisplayDead
+            ? displayedDeadByPlayerId[state.myPlayerId]
+            : base.myPlayer.isDead,
+        }
+      : base.myPlayer;
+  const activeHp = hasMyDisplayHp
+    ? displayedHpByPlayerId[state.myPlayerId]
+    : base.activeHp;
+  const rawOpponents =
     myPlayerIndex === -1
       ? state.players.filter((p) => p.id !== state.myPlayerId)
       : [
           ...state.players.slice(myPlayerIndex + 1),
           ...state.players.slice(0, myPlayerIndex),
         ];
+  const opponents =
+    displayedHpByPlayerId || displayedDeadByPlayerId
+      ? rawOpponents.map((p) => {
+          const hasHp =
+            displayedHpByPlayerId !== undefined &&
+            Object.prototype.hasOwnProperty.call(displayedHpByPlayerId, p.id);
+          const hasDead =
+            displayedDeadByPlayerId !== undefined &&
+            Object.prototype.hasOwnProperty.call(displayedDeadByPlayerId, p.id);
+          if (!hasHp && !hasDead) return p;
+          return {
+            ...p,
+            hp: hasHp ? displayedHpByPlayerId[p.id] : p.hp,
+            isDead: hasDead ? displayedDeadByPlayerId[p.id] : p.isDead,
+          };
+        })
+      : rawOpponents;
 
   const activeMaxHp = isMock ? myMaxHp : myPlayer?.maxHp ?? myMaxHp;
   const activeEquipments = isMock ? myEquipments : myPlayer?.equipments || myEquipments;

@@ -28,30 +28,36 @@
   }
 
   &--split {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: auto;
+    grid-template-rows: 0fr auto;
     justify-content: center;
+    justify-items: center;
+    align-content: center;
     align-items: center;
-    gap: 0;
+    row-gap: 0;
     padding: 2px;
     min-height: 0;
+    transition:
+      grid-template-rows 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      row-gap 360ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    &-open {
+      grid-template-rows: 1fr auto;
+      row-gap: 8px;
+    }
   }
 
   &__check-slot {
-    display: grid;
-    grid-template-rows: 0fr;
+    min-height: 0;
+    overflow: hidden;
     opacity: 0;
-    margin-bottom: 0;
     pointer-events: none;
-    will-change: grid-template-rows, opacity, margin-bottom;
-    transition:
-      grid-template-rows 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 0.28s ease,
-      margin-bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity;
+    transition: opacity 280ms ease;
 
     &--open {
-      grid-template-rows: 1fr;
       opacity: 1;
-      margin-bottom: 8px;
       pointer-events: auto;
 
       .inflight-chain__check-source {
@@ -70,7 +76,7 @@
     justify-content: center;
     align-items: center;
     transform: translateY(-10px) scale(0.94);
-    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
     will-change: transform;
 
     .game-card {
@@ -81,9 +87,11 @@
     }
   }
 
+  &__check-box,
   &__arena-box {
-    width: 96px;
-    min-height: 114px;
+    width: calc(var(--arena-card-w, 68px) * 1.4);
+    box-sizing: content-box;
+    min-height: calc(var(--arena-card-w, 68px) * 389 / 250);
     border-radius: 10px;
     border: 1.5px solid rgba(212, 163, 75, 0.55);
     background: rgba(16, 11, 8, 0.42);
@@ -91,7 +99,6 @@
     align-items: center;
     justify-content: center;
     padding: 6px;
-    box-sizing: border-box;
     position: relative;
     transition:
       border-color 0.25s ease,
@@ -115,6 +122,12 @@
       aspect-ratio: 250 / 389;
       border-radius: 6px;
     }
+  }
+
+  &__center-anchor {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
   }
 
   &__placeholder {

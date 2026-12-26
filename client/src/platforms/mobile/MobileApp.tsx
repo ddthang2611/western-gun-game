@@ -36,6 +36,7 @@ export const MobileApp: React.FC = () => {
     currentScreen,
     currentUser,
     authNotice,
+    clearAuthNotice,
     lobbySession,
     tableSession,
     tableUi,
@@ -73,6 +74,7 @@ export const MobileApp: React.FC = () => {
             <MobileAuth
               onAuthenticated={handleAuthenticated}
               noticeMessage={authNotice}
+              onClearNotice={clearAuthNotice}
               onOpenDevTest={openDevTest}
             />
           )}

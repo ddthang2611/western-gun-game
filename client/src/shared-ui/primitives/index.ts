@@ -62,4 +62,8 @@ export {
 export { Panel, type PanelProps } from "./Panel/Panel";
 export { TargetingArrow, type TargetingArrowProps } from "./TargetingArrow/TargetingArrow";
 export { renderWithPlayerHighlights } from "./textHighlights";
-export { VfxLayer, type VfxLayerProps } from "./VfxLayer/VfxLayer";
+export {
+  VfxLayer,
+  type HpDeltaPopup,
+  type VfxLayerProps,
+} from "./VfxLayer/VfxLayer";

@@ -33,15 +33,16 @@ export const MobilePlayerInspectorSheet: React.FC<
   const dist = player.distanceFromMe ?? 1;
   const fixedSlots = getFixedEquipmentSlots(player.equipments);
   const subtitleParts = [
-    player.isSheriff
-      ? tRole("SHERIFF")
-      : player.role
-      ? tRole(player.role)
-      : null,
+    !player.isSheriff && player.role ? tRole(player.role) : null,
     isDead ? t("modals.gameOver.eliminated") : `${player.hp}/${player.maxHp} HP`,
     t("table.handCount", { count: player.handCount }, `${player.handCount} cards`),
     t("table.distance", { dist }, `Distance: ${dist}`),
   ].filter(Boolean);
+
+  const jailCard = { name: "JAIL", border: "blue" as const };
+  const jailLoc = tCard(jailCard);
+  const dynamiteCard = { name: "DYNAMITE", border: "blue" as const };
+  const dynamiteLoc = tCard(dynamiteCard);
 
   return (
     <MobileBottomSheet isOpen={true} onClose={onClose}>
@@ -50,8 +51,14 @@ export const MobilePlayerInspectorSheet: React.FC<
         subtitle={subtitleParts.join(" · ")}
         extra={
           <div className="m-sheet__inspector-badges">
-            {player.isSheriff && <Badge variant="warning">SHERIFF</Badge>}
-            {player.isGhost && <Badge variant="danger">GHOST</Badge>}
+            {player.isSheriff && (
+              <Badge variant="warning">{tRole("SHERIFF")}</Badge>
+            )}
+            {player.isGhost && (
+              <Badge variant="danger">
+                {t("table.ghostTag", undefined, "Ghost")}
+              </Badge>
+            )}
           </div>
         }
       />
@@ -92,8 +99,40 @@ export const MobilePlayerInspectorSheet: React.FC<
               {t("modals.picker.trapsTitle", undefined, "Judgement Traps")}
             </div>
             <div className="m-sheet__inspector-chips">
-              {player.hasJail && <Badge variant="info">JAIL</Badge>}
-              {player.hasDynamite && <Badge variant="danger">DYNAMITE</Badge>}
+              {player.hasJail && (
+                <MobileCardPopover
+                  touchMode="tap"
+                  title={jailLoc.primary.name}
+                  content={
+                    <CardTooltipContent
+                      tacticalTag={resolveCardTacticalTag(jailCard)}
+                      primaryDesc={jailLoc.primary.desc}
+                      secondaryDesc={jailLoc.secondary?.desc}
+                    />
+                  }
+                >
+                  <Badge variant="info">
+                    {t("table.jailTag", undefined, "Jail")}
+                  </Badge>
+                </MobileCardPopover>
+              )}
+              {player.hasDynamite && (
+                <MobileCardPopover
+                  touchMode="tap"
+                  title={dynamiteLoc.primary.name}
+                  content={
+                    <CardTooltipContent
+                      tacticalTag={resolveCardTacticalTag(dynamiteCard)}
+                      primaryDesc={dynamiteLoc.primary.desc}
+                      secondaryDesc={dynamiteLoc.secondary?.desc}
+                    />
+                  }
+                >
+                  <Badge variant="danger">
+                    {t("table.dynamiteTag", undefined, "Dynamite")}
+                  </Badge>
+                </MobileCardPopover>
+              )}
             </div>
           </Panel>
         )}
@@ -120,7 +159,7 @@ export const MobilePlayerInspectorSheet: React.FC<
                 >
                   {card && loc ? (
                     <MobileCardPopover
-                      touchMode="hold"
+                      touchMode="tap"
                       title={loc.primary.name}
                       content={
                         <CardTooltipContent
@@ -167,7 +206,7 @@ export const MobilePlayerInspectorSheet: React.FC<
                 return (
                   <MobileCardPopover
                     key={g.card.id}
-                    touchMode="hold"
+                    touchMode="tap"
                     title={loc.primary.name}
                     content={
                       <CardTooltipContent
@@ -182,7 +221,6 @@ export const MobilePlayerInspectorSheet: React.FC<
                   >
                     <span className="m-sheet__inspector-green">
                       {loc.primary.name}
-                      {!g.isDelay ? " ✓" : ""}
                     </span>
                   </MobileCardPopover>
                 );

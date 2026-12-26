@@ -19,15 +19,27 @@ export type HostConfirmAction = "delete_match" | "delete_room" | null;
 export interface UseLobbySessionParams {
   currentUser?: { playerId: string; name: string };
   autoJoinInGame: boolean;
+  isTableActive?: boolean;
   onStartGame?: () => void;
   onLogout?: () => void;
   onKicked?: (reason: string) => void;
 }
 
+type LobbyErrorState =
+  | { kind: "none" }
+  | { kind: "ui"; key: string; params?: Record<string, string | number> }
+  | {
+      kind: "error";
+      code?: string;
+      message?: string;
+      params?: Record<string, string | number>;
+    };
+
 // Manage lobby state, status polling, and commands
 export function useLobbySession({
   currentUser,
   autoJoinInGame,
+  isTableActive = false,
   onStartGame,
   onLogout,
   onKicked,
@@ -36,7 +48,16 @@ export function useLobbySession({
   const { isConnected, sendMessage, subscribe, connectSocket, disconnectSocket } = useGameSocket();
 
   const [myPlayerId, setMyPlayerId] = useState(currentUser?.playerId || "");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorState, setErrorState] = useState<LobbyErrorState>({ kind: "none" });
+  const errorMessage = useMemo(() => {
+    if (errorState.kind === "none") return "";
+    if (errorState.kind === "ui") return t(errorState.key, errorState.params);
+    return tError({
+      code: errorState.code,
+      message: errorState.message,
+      params: errorState.params,
+    });
+  }, [errorState, t, tError]);
   const [isDbLocked, setIsDbLocked] = useState(false);
   const [isSessionLocked, setIsSessionLocked] = useState(false);
   const [lobbyState, setLobbyState] = useState<LobbyState | null>(null);
@@ -49,27 +70,36 @@ export function useLobbySession({
   const prevStatusRef = useRef<string | null>(null);
   const hasAutoLaunchedRef = useRef(false);
   const autoJoinInGameRef = useRef(autoJoinInGame);
+  const isTableActiveRef = useRef(isTableActive);
   const onStartGameRef = useRef(onStartGame);
   const onLogoutRef = useRef(onLogout);
   const onKickedRef = useRef(onKicked);
   const initialPlayerIdRef = useRef(currentUser?.playerId || "");
   const myPlayerIdRef = useRef(currentUser?.playerId || "");
+  const tRef = useRef(t);
   const tErrorRef = useRef(tError);
 
   useEffect(() => {
     autoJoinInGameRef.current = autoJoinInGame;
+    isTableActiveRef.current = isTableActive;
     onStartGameRef.current = onStartGame;
     onLogoutRef.current = onLogout;
     onKickedRef.current = onKicked;
+    tRef.current = t;
     tErrorRef.current = tError;
-  }, [autoJoinInGame, onStartGame, onLogout, onKicked, tError]);
+  }, [autoJoinInGame, isTableActive, onStartGame, onLogout, onKicked, t, tError]);
+
+  // Clear stale lobby alert on screen swap
+  useEffect(() => {
+    setErrorState({ kind: "none" });
+  }, [isTableActive]);
 
   // Bind socket lifecycle strictly to authenticated user
   useEffect(() => {
     if (!currentUser) {
       disconnectSocket();
       setLobbyState(null);
-      setErrorMessage("");
+      setErrorState({ kind: "none" });
       setIsSessionLocked(false);
       setConfirmAction(null);
       setMyPlayerId("");
@@ -144,16 +174,22 @@ export function useLobbySession({
           const incomingName =
             typeof msg.payload?.name === "string"
               ? msg.payload.name
-              : "another player";
+              : tRef.current("lobby.errors.anotherPlayer");
 
           if (
             initialPlayerIdRef.current &&
             incomingId &&
             initialPlayerIdRef.current !== incomingId
           ) {
-            const lockReason = `Browser session switched to ${incomingName}. This tab is locked; use an Incognito or separate browser window per player.`;
+            const lockReason = tRef.current("lobby.errors.sessionSwitched", {
+              name: incomingName,
+            });
             setIsSessionLocked(true);
-            setErrorMessage(lockReason);
+            setErrorState({
+              kind: "ui",
+              key: "lobby.errors.sessionSwitched",
+              params: { name: incomingName },
+            });
             disconnectSocket();
             onKickedRef.current?.(lockReason);
             return;
@@ -171,7 +207,7 @@ export function useLobbySession({
           const reason =
             typeof msg.payload?.reason === "string"
               ? msg.payload.reason
-              : "Session expired. Please sign in again.";
+              : tErrorRef.current({ code: "SESSION_EXPIRED" });
           disconnectSocket();
           setLobbyState(null);
           if (onKickedRef.current) {
@@ -179,14 +215,14 @@ export function useLobbySession({
           } else if (onLogoutRef.current) {
             onLogoutRef.current();
           } else {
-            setErrorMessage(reason);
+            setErrorState({ kind: "error", message: reason });
           }
           break;
         }
 
         case "DATABASE_UNLOCKED": {
           setIsDbLocked(false);
-          setErrorMessage("");
+          setErrorState({ kind: "none" });
           void refreshStatus();
           sendMessage("SYNC_LOBBY");
           break;
@@ -203,6 +239,9 @@ export function useLobbySession({
           if (!nextState.roomExists || newStatus === "waiting") {
             hasAutoLaunchedRef.current = false;
             setConfirmAction(null);
+          }
+          if (!nextState.roomExists || (prevStatus && prevStatus !== newStatus)) {
+            setErrorState({ kind: "none" });
           }
 
           const activeId = myPlayerIdRef.current;
@@ -226,25 +265,32 @@ export function useLobbySession({
           const reason =
             typeof msg.payload?.reason === "string"
               ? msg.payload.reason
-              : "You were removed from the room by the Host.";
+              : tErrorRef.current({ code: "KICKED_FROM_ROOM" });
           disconnectSocket();
           fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
           if (onKickedRef.current) {
             onKickedRef.current(reason);
           } else {
-            setErrorMessage(reason);
+            setErrorState({ kind: "error", message: reason });
           }
           break;
         }
 
         case "ERROR": {
-          const message = tErrorRef.current({
+          const scope =
+            typeof msg.payload?.scope === "string"
+              ? msg.payload.scope
+              : undefined;
+          if (scope === "game" || (isTableActiveRef.current && scope !== "lobby")) {
+            break;
+          }
+          setErrorState({
+            kind: "error",
             code: typeof msg.payload?.code === "string" ? msg.payload.code : undefined,
             message:
               typeof msg.payload?.message === "string" ? msg.payload.message : undefined,
             params: (msg.payload?.params as Record<string, string | number>) || undefined,
           });
-          setErrorMessage(message);
           break;
         }
 
@@ -274,16 +320,16 @@ export function useLobbySession({
 
   const toggleReady = useCallback(() => {
     if (!lobbyState) {
-      setErrorMessage("Syncing room state. Please try again.");
+      setErrorState({ kind: "ui", key: "lobby.errors.syncingRoom" });
       sendMessage("SYNC_LOBBY");
       return;
     }
     const player = lobbyState.players.find((p) => p.id === myPlayerId);
     if (!player) {
-      setErrorMessage("Join the room first.");
+      setErrorState({ kind: "ui", key: "lobby.errors.joinFirst" });
       return;
     }
-    setErrorMessage("");
+    setErrorState({ kind: "none" });
     sendMessage("SET_READY", { isReady: !player.isReady });
   }, [lobbyState, myPlayerId, sendMessage]);
 
@@ -291,33 +337,33 @@ export function useLobbySession({
     (key: string, value: unknown) => {
       if (!lobbyState) return;
       if (lobbyState.hostId !== myPlayerId) {
-        setErrorMessage(tError({ code: "HOST_ONLY_SETTINGS" }));
+        setErrorState({ kind: "error", code: "HOST_ONLY_SETTINGS" });
         return;
       }
       if (lobbyState.status !== "waiting") {
-        setErrorMessage(tError({ code: "MATCH_IN_PROGRESS" }));
+        setErrorState({ kind: "error", code: "MATCH_IN_PROGRESS" });
         return;
       }
-      setErrorMessage("");
+      setErrorState({ kind: "none" });
       sendMessage("UPDATE_SETTINGS", { [key]: value });
     },
-    [lobbyState, myPlayerId, sendMessage, tError]
+    [lobbyState, myPlayerId, sendMessage]
   );
 
   const toggleExpansion = useCallback(
     (expId: string, enabled: boolean) => {
       if (!lobbyState) return;
       if (lobbyState.hostId !== myPlayerId) {
-        setErrorMessage(tError({ code: "HOST_ONLY_SETTINGS" }));
+        setErrorState({ kind: "error", code: "HOST_ONLY_SETTINGS" });
         return;
       }
       if (lobbyState.status !== "waiting") {
-        setErrorMessage(tError({ code: "MATCH_IN_PROGRESS" }));
+        setErrorState({ kind: "error", code: "MATCH_IN_PROGRESS" });
         return;
       }
       const option = expansionOptions.find((e) => e.id === expId);
       if (!option || !isExpansionHostToggleable(option)) {
-        setErrorMessage(tError({ code: "EXPANSION_LOCKED" }));
+        setErrorState({ kind: "error", code: "EXPANSION_LOCKED" });
         return;
       }
       const current = new Set(lobbyState.settings.expansions || ["base"]);
@@ -329,13 +375,13 @@ export function useLobbySession({
       }
       updateSetting("expansions", Array.from(current));
     },
-    [expansionOptions, lobbyState, myPlayerId, tError, updateSetting]
+    [expansionOptions, lobbyState, myPlayerId, updateSetting]
   );
 
   const handleKickPlayer = useCallback(
     (targetPlayerId: string) => {
       if (!lobbyState || lobbyState.hostId !== myPlayerId) return;
-      setErrorMessage("");
+      setErrorState({ kind: "none" });
       sendMessage("KICK_PLAYER", { playerId: targetPlayerId });
     },
     [lobbyState, myPlayerId, sendMessage]
@@ -343,14 +389,14 @@ export function useLobbySession({
 
   const handleAddBot = useCallback(() => {
     if (!lobbyState || lobbyState.hostId !== myPlayerId) return;
-    setErrorMessage("");
+    setErrorState({ kind: "none" });
     sendMessage("ADD_BOT", {});
   }, [lobbyState, myPlayerId, sendMessage]);
 
   const handleRemoveBot = useCallback(
     (botId: string) => {
       if (!lobbyState || lobbyState.hostId !== myPlayerId) return;
-      setErrorMessage("");
+      setErrorState({ kind: "none" });
       sendMessage("REMOVE_BOT", { playerId: botId });
     },
     [lobbyState, myPlayerId, sendMessage]
@@ -358,7 +404,7 @@ export function useLobbySession({
 
   const handleFillBots = useCallback(() => {
     if (!lobbyState || lobbyState.hostId !== myPlayerId) return;
-    setErrorMessage("");
+    setErrorState({ kind: "none" });
     sendMessage("FILL_BOTS", {});
   }, [lobbyState, myPlayerId, sendMessage]);
 
@@ -371,13 +417,13 @@ export function useLobbySession({
         2000
       );
     } catch {
-      setErrorMessage("Clipboard access unavailable. Copy the URL manually.");
+      setErrorState({ kind: "ui", key: "lobby.errors.clipboardUnavailable" });
     }
   }, []);
 
   const handleCreateRoom = useCallback(
     (payload: CreateRoomPayload) => {
-      setErrorMessage("");
+      setErrorState({ kind: "none" });
       sendMessage("CREATE_ROOM", {
         roomName: payload.roomName,
         targetPlayers: payload.targetPlayers,
@@ -389,24 +435,24 @@ export function useLobbySession({
   );
 
   const handleJoinRoom = useCallback(() => {
-    setErrorMessage("");
+    setErrorState({ kind: "none" });
     sendMessage("JOIN_ROOM", {});
   }, [sendMessage]);
 
   const handleLeaveRoom = useCallback(() => {
-    setErrorMessage("");
+    setErrorState({ kind: "none" });
     sendMessage("LEAVE_ROOM", {});
   }, [sendMessage]);
 
   const handleStartGame = useCallback(() => {
     if (!lobbyState) return;
-    setErrorMessage("");
+    setErrorState({ kind: "none" });
     sendMessage("START_GAME", {});
   }, [lobbyState, sendMessage]);
 
   const handleConfirmHostAction = useCallback(() => {
     if (!confirmAction) return;
-    setErrorMessage("");
+    setErrorState({ kind: "none" });
     if (confirmAction === "delete_match") {
       sendMessage("DELETE_MATCH", {});
     } else if (confirmAction === "delete_room") {
@@ -418,7 +464,7 @@ export function useLobbySession({
   // Re-open closed socket before requesting lobby sync
   const retrySync = useCallback(() => {
     if (!currentUser || isSessionLocked) return;
-    setErrorMessage("");
+    setErrorState({ kind: "none" });
     if (!isConnected) {
       connectSocket();
     }

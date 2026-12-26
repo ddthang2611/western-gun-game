@@ -35,6 +35,7 @@ export const DesktopApp: React.FC = () => {
     currentScreen,
     currentUser,
     authNotice,
+    clearAuthNotice,
     lobbySession,
     tableSession,
     tableUi,
@@ -65,6 +66,7 @@ export const DesktopApp: React.FC = () => {
             <DesktopAuth
               onAuthenticated={handleAuthenticated}
               noticeMessage={authNotice}
+              onClearNotice={clearAuthNotice}
               onOpenDevTest={openDevTest}
             />
           )}

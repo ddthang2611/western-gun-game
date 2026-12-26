@@ -24,6 +24,9 @@ const resolveFlightCardWidth = (item?: FlyingCardItem): number => {
   const chainEl = document.querySelector<HTMLElement>(".inflight-chain");
   const stageEl = chainEl?.closest<HTMLElement>(".game-table__center-stage") ?? null;
   const baseCardW = resolveArenaBaseCardWidth(chainEl, stageEl);
+  if (chainEl?.classList.contains("inflight-chain--split")) {
+    return baseCardW;
+  }
   if (item?.arenaQueueTotal !== undefined && item.arenaQueueTotal > 0) {
     const isCompact = window.innerWidth <= 640 || baseCardW <= 68;
     return computeArenaCardWidth(baseCardW, item.arenaQueueTotal, isCompact);
@@ -38,6 +41,19 @@ const resolveArenaTailCenter = (item?: FlyingCardItem): AnchorBox | null => {
   if (chainRect.width === 0 && chainRect.height === 0) return null;
 
   const stageEl = chainEl.closest<HTMLElement>(".game-table__center-stage") ?? null;
+  if (chainEl.classList.contains("inflight-chain--split")) {
+    const splitBox = chainEl.querySelector<HTMLElement>(".inflight-chain__arena-box");
+    const boxRect = splitBox?.getBoundingClientRect();
+    if (boxRect && boxRect.width > 0 && boxRect.height > 0) {
+      const baseCardW = resolveArenaBaseCardWidth(chainEl, stageEl);
+      return {
+        x: boxRect.left + boxRect.width / 2,
+        y: boxRect.top + boxRect.height / 2,
+        width: baseCardW,
+        height: baseCardW * (389 / 250),
+      };
+    }
+  }
   const fanEl = chainEl.querySelector<HTMLElement>(".inflight-chain__fan");
   const slots = chainEl.querySelectorAll<HTMLElement>(
     ".inflight-chain__fan .inflight-chain__card-slot"

@@ -40,14 +40,14 @@ flowchart TD
 
 | Mã | Tài liệu phân vùng | Phạm vi mã nguồn chính | Vai trò cốt lõi |
 | --- | --- | --- | --- |
-| **Zone A** | [zone-A-contracts-and-data.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-A-contracts-and-data.md) | `shared/contracts/*`, `server/db/*`, `server/config.ts` | Hợp đồng gói tin WS/API, lược đồ SQLite WAL, Vault AES-256-GCM và tầng Repository. |
-| **Zone B** | [zone-B-edge-auth-and-transport.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-B-edge-auth-and-transport.md) | `server/index.ts`, `server/api/*`, `server/tunnel/*`, `server/ws/{socket_registry,room_transport,lobby_auth_service,ws_utils,protocol}.ts` | Khởi động máy chủ, xác thực cookie `httpOnly`, bảo vệ biên, giao vận WebSocket và tunnel. |
-| **Zone C** | [zone-C-lobby-and-match-orchestration.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-C-lobby-and-match-orchestration.md) | `server/ws/{lobby_handler,lobby_room_service,game_handler,character_shoe_service,match_timer_coordinator,inactivity_timeout_service,match_persistence_service,table_state_presenter,combat_log_formatter}.ts`, `server/ws/log_formatters/*` | Phòng chờ, vòng đời trận đấu, hàng đợi lệnh, đồng hồ lượt, phục hồi snapshot và chiếu trạng thái. |
-| **Zone D** | [zone-D-simulation-engine-core.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-D-simulation-engine-core.md) | `server/engine/{game_engine,index}.ts`, `server/engine/{types,board,deck,combat,phases,elimination,arena,state,utils}/*` | Lõi mô phỏng có thẩm quyền, vòng ghế, pha 0–3, bộ bài, xét loại, sàn bài và Fog-of-War. |
-| **Zone E** | [zone-E-rules-effects-and-expansions.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-E-rules-effects-and-expansions.md) | `server/engine/{cards,events,expansions,interact}/*` | Registry thẻ/kỹ năng/bản mở rộng, sự kiện vòng, đường ống thực thi thẻ và ngăn xếp phản ứng. |
-| **Zone F** | [zone-F-bot-ai-and-runner.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-F-bot-ai-and-runner.md) | `server/engine/bot/*`, `server/ws/bot_runner.ts` | Lập lịch nhịp độ bot, suy luận phe ẩn, chấm điểm mục tiêu và ra quyết định thuần theo Fog-of-War. |
-| **Zone G** | [zone-G-client-core-and-shared.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-G-client-core-and-shared.md) | `client/src/{App.tsx,App.scss,main.tsx,index.css,vite-env.d.ts}`, `client/src/core/*`, `client/src/shared-ui/*` | Lõi máy khách, mạng WS, giữ phiên xuyên nền tảng, hoạt ảnh, `i18n` và primitive dùng chung. |
-| **Zone H** | [zone-H-client-platforms-ui.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/zone-H-client-platforms-ui.md) | `client/src/platforms/desktop/*`, `client/src/platforms/mobile/*` | Hai hệ giao diện 2-DOM tách biệt cho PC và điện thoại. |
+| **Zone A** | [zone-A-contracts-and-data.md](./zone-A-contracts-and-data.md) | `shared/contracts/*`, `server/db/*`, `server/config.ts` | Hợp đồng gói tin WS/API, lược đồ SQLite WAL, Vault AES-256-GCM và tầng Repository. |
+| **Zone B** | [zone-B-edge-auth-and-transport.md](./zone-B-edge-auth-and-transport.md) | `server/index.ts`, `server/api/*`, `server/tunnel/*`, `server/ws/{socket_registry,room_transport,lobby_auth_service,ws_utils,protocol}.ts` | Khởi động máy chủ, xác thực cookie `httpOnly`, bảo vệ biên, giao vận WebSocket và tunnel. |
+| **Zone C** | [zone-C-lobby-and-match-orchestration.md](./zone-C-lobby-and-match-orchestration.md) | `server/ws/{lobby_handler,lobby_room_service,game_handler,character_shoe_service,match_timer_coordinator,inactivity_timeout_service,match_persistence_service,table_state_presenter,combat_log_formatter}.ts`, `server/ws/log_formatters/*` | Phòng chờ, vòng đời trận đấu, hàng đợi lệnh, đồng hồ lượt, phục hồi snapshot và chiếu trạng thái. |
+| **Zone D** | [zone-D-simulation-engine-core.md](./zone-D-simulation-engine-core.md) | `server/engine/{game_engine,index}.ts`, `server/engine/{types,board,deck,combat,phases,elimination,arena,state,utils}/*` | Lõi mô phỏng có thẩm quyền, vòng ghế, pha 0–3, bộ bài, xét loại, sàn bài và Fog-of-War. |
+| **Zone E** | [zone-E-rules-effects-and-expansions.md](./zone-E-rules-effects-and-expansions.md) | `server/engine/{cards,events,expansions,interact}/*` | Registry thẻ/kỹ năng/bản mở rộng, sự kiện vòng, đường ống thực thi thẻ và ngăn xếp phản ứng. |
+| **Zone F** | [zone-F-bot-ai-and-runner.md](./zone-F-bot-ai-and-runner.md) | `server/engine/bot/*`, `server/ws/bot_runner.ts` | Lập lịch nhịp độ bot, suy luận phe ẩn, chấm điểm mục tiêu và ra quyết định thuần theo Fog-of-War. |
+| **Zone G** | [zone-G-client-core-and-shared.md](./zone-G-client-core-and-shared.md) | `client/src/{App.tsx,App.scss,main.tsx,index.css,vite-env.d.ts}`, `client/src/core/*`, `client/src/shared-ui/*` | Lõi máy khách, mạng WS, giữ phiên xuyên nền tảng, hoạt ảnh, `i18n` và primitive dùng chung. |
+| **Zone H** | [zone-H-client-platforms-ui.md](./zone-H-client-platforms-ui.md) | `client/src/platforms/desktop/*`, `client/src/platforms/mobile/*` | Hai hệ giao diện 2-DOM tách biệt cho PC và điện thoại. |
 
 ---
 
@@ -55,9 +55,9 @@ flowchart TD
 
 Một số điểm liên kết chéo hiện đang chạy ổn định trong dự án, được ghi chú rõ tại đây để bạn không bất ngờ khi đọc luồng code:
 
-1. `Zone B -> Zone E`: [server/index.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/index.ts#L21) đọc `getExpansionCatalog` từ `expansion_config.ts` để trả danh mục bản mở rộng cho `/api/status` và `/api/health`.
+1. `Zone B -> Zone E`: [server/index.ts](../server/index.ts#L21) đọc `getExpansionCatalog` từ `expansion_config.ts` để trả danh mục bản mở rộng cho `/api/status` và `/api/health`.
 2. `Zone C -> Zone E`: các dịch vụ điều phối (`lobby_room_service.ts`, `table_state_presenter.ts`, `game_handler.ts`, `inactivity_timeout_service.ts`) đọc trực tiếp siêu dữ liệu tĩnh từ `CardRegistry`, `SkillRegistry`, `ExpansionManifestRegistry`, `SkillHooks` và `InteractManager.pruneStaleReactions`.
 3. Vòng gọi `Zone D <-> Zone E`: `distance_calculator.ts -> skill_hooks.ts -> active_skills.ts -> target_validator.ts -> distance_calculator.ts` (lưu ý chỉ gọi trong thân hàm, không gọi ở mức khởi tạo module).
-4. `Zone D -> Zone F`: [server/engine/index.ts](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/server/engine/index.ts#L3-L9) tái xuất `BotDecisionEngine` và `BotBeliefTracker` để tiện dùng cho script benchmark.
+4. `Zone D -> Zone F`: [server/engine/index.ts](../server/engine/index.ts#L3-L9) tái xuất `BotDecisionEngine` và `BotBeliefTracker` để tiện dùng cho script benchmark.
 
-Xem thêm hướng dẫn đọc review nhanh theo phân vùng tại [PR_REVIEW_PLAYBOOK.md](file:///media/ddthang/LEARNING/DATA/Game-creator/western-gun-game/zone/PR_REVIEW_PLAYBOOK.md).
+Xem thêm hướng dẫn đọc review nhanh theo phân vùng tại [PR_REVIEW_PLAYBOOK.md](./PR_REVIEW_PLAYBOOK.md).

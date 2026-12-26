@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import type { Character } from "@core/domain/types";
+import type { Character, RoleType } from "@core/domain/types";
 import type { HpRuleType } from "@core/table/modals/types";
 import { useCharacterSelectModal } from "@core/table/modals/useCharacterSelectModal";
 import { useI18n } from "@core/i18n";
@@ -19,6 +19,7 @@ export interface DesktopCharacterSelectModalProps {
   dualMode?: boolean;
   hpRule?: HpRuleType;
   isSheriff?: boolean;
+  myRole?: RoleType;
   onConfirm: (selected: Character[]) => void;
   onCancel?: () => void;
 }
@@ -30,10 +31,11 @@ export const DesktopCharacterSelectModal: React.FC<
   dualMode = false,
   hpRule = "strict",
   isSheriff = false,
+  myRole,
   onConfirm,
   onCancel,
 }) => {
-  const { t, tChar, bilingualCards } = useI18n();
+  const { t, tChar, tRole, bilingualCards } = useI18n();
   const [inspectedCharId, setInspectedCharId] = useState<string | null>(null);
   const {
     targetCount,
@@ -60,6 +62,8 @@ export const DesktopCharacterSelectModal: React.FC<
   const hpBonusLabel = isSheriff
     ? t("modals.charSelect.sheriffBonus")
     : t("modals.charSelect.baseBonus");
+  const effectiveRole = myRole || (isSheriff ? "sheriff" : undefined);
+  const roleLabel = effectiveRole ? tRole(effectiveRole).toUpperCase() : undefined;
 
   return (
     <DesktopDialog isOpen={true} size="large" onClose={onCancel}>
@@ -68,6 +72,20 @@ export const DesktopCharacterSelectModal: React.FC<
           selected: selectedIds.length,
           target: targetCount,
         })}
+        subtitle={
+          roleLabel ? (
+            <div className="char-select__role-banner">
+              <span className="char-select__role-prefix">
+                {t("modals.charSelect.youAre")}
+              </span>
+              <span
+                className={`char-select__role-value char-select__role-value--${effectiveRole}`}
+              >
+                {roleLabel}
+              </span>
+            </div>
+          ) : undefined
+        }
         extra={
           <div
             className={`char-select__timer ${
@@ -121,22 +139,26 @@ export const DesktopCharacterSelectModal: React.FC<
           <Panel
             className="char-select__preview-panel"
             headerExtra={
-              selectedChars.length > 0 ? (
-                <div className="char-select__preview-hp">
-                  <span className="char-select__preview-hp-label">
-                    {t("modals.charSelect.maxHp", {
-                      bonus: hpBonusLabel,
-                    })}
-                  </span>
-                  <BulletMeter
-                    currentHp={calculatedHp}
-                    maxHp={calculatedHp}
-                    size="small"
-                    orientation="horizontal"
-                    showText={false}
-                  />
+              <div className="char-select__preview-hp">
+                <span className="char-select__preview-hp-label">
+                  {t("modals.charSelect.maxHp", {
+                    bonus: hpBonusLabel,
+                  })}
+                </span>
+                <div className="char-select__preview-hp-meter">
+                  {selectedChars.length > 0 ? (
+                    <BulletMeter
+                      currentHp={calculatedHp}
+                      maxHp={calculatedHp}
+                      size="small"
+                      orientation="horizontal"
+                      showText={false}
+                    />
+                  ) : (
+                    <span className="char-select__preview-hp-empty">—</span>
+                  )}
                 </div>
-              ) : undefined
+              </div>
             }
           >
             {!activeCandidate || !activeLoc ? (

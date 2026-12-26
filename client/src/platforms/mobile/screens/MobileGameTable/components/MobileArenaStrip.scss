@@ -3,40 +3,49 @@
 .m-arena {
   flex-shrink: 0;
   min-width: 0;
-  padding: 2px 6px 4px;
+  padding: 4px 6px;
   background-color: rgba(18, 12, 9, 0.72);
   border-top: 1px solid rgba(90, 66, 50, 0.45);
   box-sizing: border-box;
 
   &--collapsed {
-    padding: 2px 6px;
-
-    .m-arena__toggle-bar {
-      margin-bottom: 0;
-    }
-
     .m-arena__strip {
-      height: 0;
-      overflow: hidden;
-      opacity: 0;
-      pointer-events: none;
+      height: 20px;
     }
-  }
 
-  &__toggle-bar {
-    height: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 4px;
+    .m-arena__pile,
+    .m-arena__pill--role,
+    .m-arena__log-btn {
+      display: none;
+    }
+
+    .m-arena__center-col {
+      height: 20px;
+      gap: 0;
+    }
+
+    .m-arena__toggle {
+      height: 20px;
+      min-height: 20px;
+    }
   }
 
   &__strip {
     display: flex;
-    align-items: flex-end;
+    align-items: stretch;
     gap: 4px;
+    height: 58px;
     min-width: 0;
-    overflow-x: clip;
+    overflow: hidden;
+  }
+
+  &__center-col {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 58px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
 
   &__pile {
@@ -107,6 +116,7 @@
   &__pill--role {
     min-width: 0;
     flex: 1 1 0;
+    min-height: 36px;
     padding: 0 6px;
     border-color: rgba(220, 38, 38, 0.65);
     color: #fecaca;
@@ -118,8 +128,11 @@
   }
 
   &__role-self {
-    font-weight: 800;
-    color: #fef08a;
+    font-size: 13.5px;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: #ef4444;
+    line-height: 1.1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -138,14 +151,21 @@
   }
 
   &__log-btn {
+    height: 58px;
+    min-height: 58px;
+    width: 68px;
+    min-width: 68px;
+    align-self: stretch;
+    justify-content: center;
     border-color: rgba(212, 163, 75, 0.55);
     color: $western-text-gold;
     cursor: pointer;
-    padding: 0 7px;
+    padding: 0 6px;
+    flex-shrink: 0;
   }
 
   &__toggle {
-    width: 48px;
+    width: 100%;
     height: 18px;
     min-height: 18px;
     padding: 0;
