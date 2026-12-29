@@ -1,0 +1,133 @@
+@use "../../../styles/desktop-breakpoints" as bp;
+
+.platform-desktop .game-table {
+  &__opponents-arena {
+    container-type: size;
+    container-name: opp-arena;
+    --ring-col-gap: 14px;
+    --ring-row-gap: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "top"
+      "center";
+    column-gap: var(--ring-col-gap);
+    row-gap: var(--ring-row-gap);
+    align-items: center;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+
+    &[data-top-count="3"] {
+      --seat-w: min(var(--seat-w-base), calc((100cqi - 4 * var(--ring-col-gap)) / 5));
+    }
+
+    &[data-top-count="2"] {
+      --seat-w: min(var(--seat-w-base), calc((100cqi - 3 * var(--ring-col-gap)) / 4));
+    }
+
+    &[data-wing-rows="1"] {
+      --seat-h: min(var(--seat-h-single, 240px), calc(100cqh - var(--arena-chain-h) - var(--ring-row-gap)));
+    }
+
+    &[data-wing-rows="2"] {
+      --seat-h: min(var(--seat-h-double, 192px), calc((100cqh - var(--ring-row-gap)) / 2));
+    }
+
+    &[data-has-wings="true"] {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas:
+        "left top right"
+        "left center right";
+
+      &[data-has-top="false"] {
+        grid-template-rows: minmax(0, 1fr);
+        grid-template-areas: "left center right";
+      }
+    }
+  }
+
+  &__opponents-seats {
+    display: contents;
+  }
+
+  &__opponents-slot {
+    display: contents;
+  }
+
+  &__opponents-wing {
+    display: flex;
+    gap: 10px;
+
+    &:empty {
+      display: none;
+    }
+
+    &--top {
+      grid-area: top;
+      justify-content: space-evenly;
+      align-items: flex-start;
+      width: 100%;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    &--left,
+    &--right {
+      align-self: stretch;
+      flex-direction: column;
+      justify-content: space-evenly;
+      align-items: center;
+      gap: 10px;
+    }
+
+    &--left {
+      grid-area: left;
+      flex-direction: column-reverse;
+    }
+
+    &--right {
+      grid-area: right;
+    }
+  }
+
+  &__center-stage {
+    grid-area: center;
+    container-type: size;
+    container-name: center-stage;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--arena-chain-h, 150px);
+    width: 100%;
+    padding: 0 8px;
+    box-sizing: border-box;
+  }
+
+  @include bp.desktop-wide {
+    &__opponents-arena {
+      --ring-col-gap: 18px;
+      --ring-row-gap: 14px;
+
+      &[data-opponent-count="3"] {
+        max-width: min(100%, 1600px);
+        margin: 0 auto;
+      }
+    }
+  }
+
+  @include bp.desktop-compact {
+    &__opponents-arena {
+      --ring-col-gap: 8px;
+      --ring-row-gap: 6px;
+    }
+
+    &__opponents-wing {
+      gap: 6px;
+    }
+  }
+}

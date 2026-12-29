@@ -1,0 +1,121 @@
+@use "@shared-ui/tokens/variables" as *;
+
+.platform-mobile {
+  width: 100%;
+  min-height: var(--app-vh, 100dvh);
+  background-color: $western-bg-table;
+  color: $western-text-main;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+
+  // Mobile layout defaults (phone-standard)
+  --topbar-h: 36px;
+  --m-font-min: 11px;
+  --m-touch-min: 44px;
+  --arena-card-w: 68px;
+  --arena-chain-h: 114px;
+  --arena-max-w: 100%;
+  --arena-pad: 2px 4px;
+  --arena-fan-pad: 2px 4px;
+  --arena-outcome-bottom: 3px;
+  --arena-outcome-pad: 1px 5px;
+  --arena-outcome-font: 10px;
+  --m-hand-card-w: 72px;
+  --card-w: var(--m-hand-card-w);
+  --card-mini-w: 72px;
+  --seat-portrait-w: 100%;
+  --seat-portrait-h: 100%;
+  --seat-portrait-aspect: 1 / 1;
+  --seat-portrait-margin: 0 auto;
+  --bullet-small-w: 8px;
+  --bullet-small-h: 18px;
+  --bullet-medium-w: 10px;
+  --bullet-medium-h: 22px;
+  --bullet-vertical-pad: 0 1px;
+  --bullet-vertical-gap: 0;
+  --bullet-vertical-justify: space-between;
+  --bullet-vertical-h: 100%;
+  --btn-font-weight: 700;
+  --btn-small-min-w: 76px;
+  --btn-small-min-h: 40px;
+  --btn-small-font: 12px;
+  --btn-medium-min-w: 112px;
+  --btn-medium-min-h: 44px;
+  --btn-medium-font: 13px;
+  --btn-large-min-w: 140px;
+  --btn-large-min-h: 46px;
+  --btn-large-font: 14px;
+  --modal-portrait-w: 104px;
+  --event-toast-pad: 8px 10px;
+  --event-toast-title-font: 13px;
+  --event-toast-desc-font: 11.5px;
+
+  &[data-density="phone-compact"] {
+    --topbar-h: 34px;
+    --arena-card-w: 68px;
+    --arena-chain-h: 114px;
+    --m-hand-card-w: 68px;
+    --bullet-small-w: 7px;
+    --bullet-small-h: 16px;
+    --bullet-medium-w: 9px;
+    --bullet-medium-h: 19px;
+    --bullet-vertical-gap: 0;
+  }
+
+  &[data-density="tablet-portrait"] {
+    --topbar-h: 48px;
+    --arena-card-w: 84px;
+    --arena-chain-h: 136px;
+    --m-hand-card-w: 92px;
+    --card-mini-w: 80px;
+    --bullet-small-w: 10px;
+    --bullet-small-h: 24px;
+    --bullet-medium-w: 12px;
+    --bullet-medium-h: 28px;
+    --bullet-vertical-gap: 0;
+    --modal-portrait-w: 126px;
+  }
+
+  @media (max-height: 700px) {
+    --arena-card-w: 60px;
+
+    .inflight-chain--split-open {
+      row-gap: 6px;
+    }
+  }
+
+  // Mobile-only 1:1 square seat portrait crop
+  .char-portrait--seat {
+    .char-portrait__frame {
+      width: var(--seat-portrait-w, 100%);
+      height: var(--seat-portrait-h, 100%);
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: var(--seat-portrait-aspect, 1 / 1);
+      margin: var(--seat-portrait-margin, 0 auto);
+      background-color: #231a14;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .char-portrait__img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 18%;
+      transform: scale(var(--seat-portrait-scale, 1.24));
+      transform-origin: 50% 18%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-mobile *,
+  .platform-mobile *::before,
+  .platform-mobile *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,32 @@
+@use "@shared-ui/tokens/variables" as *;
+@use "@shared-ui/tokens/mixins" as *;
+
+.platform-desktop .general-store {
+  &__order-arrow {
+    display: inline-block;
+    margin: 0 4px;
+    color: $western-text-muted;
+    font-weight: 700;
+  }
+
+  &__pool {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 18px 8px 8px;
+    justify-content: flex-start;
+    align-items: flex-start;
+  }
+
+  &__card {
+    @include flex-center;
+    flex: 0 0 auto;
+    border-radius: 6px;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}

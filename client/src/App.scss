@@ -1,0 +1,13 @@
+@use "@shared-ui/tokens/variables" as *;
+
+.app-shell {
+  width: 100%;
+  min-height: var(--app-vh, 100dvh);
+  position: relative;
+}
+
+.app-loading {
+  padding: 32px;
+  text-align: center;
+  color: $western-text-gold;
+}

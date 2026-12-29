@@ -1,0 +1,26 @@
+.card-flight-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 930;
+  overflow: hidden;
+
+  &__card {
+    position: fixed;
+    width: var(--flight-card-w, var(--arena-card-w, clamp(96px, 7.2vw, 118px)));
+    aspect-ratio: 250 / 389;
+    border-radius: clamp(5px, 0.7vw, 9px);
+    overflow: hidden;
+    background: transparent;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.58);
+    will-change: transform, opacity;
+  }
+
+  &__img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    display: block;
+  }
+}

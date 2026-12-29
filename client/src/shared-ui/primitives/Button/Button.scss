@@ -1,0 +1,83 @@
+@use "../../tokens/variables" as *;
+@use "../../tokens/mixins" as *;
+
+.ui-btn {
+  @include flex-center;
+  border: none;
+  border-radius: 4px;
+  font-weight: var(--btn-font-weight, bold);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+  box-sizing: border-box;
+
+  &--small {
+    min-width: var(--btn-small-min-w, 96px);
+    min-height: var(--btn-small-min-h, 30px);
+    padding: var(--btn-small-pad, 5px 12px);
+    font-size: var(--btn-small-font, 12px);
+  }
+
+  &--medium {
+    min-width: var(--btn-medium-min-w, 156px);
+    min-height: var(--btn-medium-min-h, 40px);
+    padding: var(--btn-medium-pad, 8px 20px);
+    font-size: var(--btn-medium-font, 13px);
+  }
+
+  &--large {
+    min-width: var(--btn-large-min-w, 176px);
+    min-height: var(--btn-large-min-h, 44px);
+    padding: var(--btn-large-pad, 10px 24px);
+    font-size: var(--btn-large-font, 14px);
+  }
+
+  &--primary {
+    background-color: $western-text-gold;
+    color: $western-bg-table;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+
+    &:hover:not(:disabled) {
+      background-color: $western-border-focus;
+    }
+  }
+
+  &--secondary {
+    background-color: $western-bg-panel;
+    color: $western-text-main;
+    border: 1px solid $western-border-wood;
+
+    &:hover:not(:disabled) {
+      background-color: #45382f;
+      border-color: $western-border-gold;
+    }
+  }
+
+  &--danger {
+    background-color: $western-danger-dark;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+
+    &:hover:not(:disabled) {
+      background-color: #b91c1c;
+    }
+  }
+
+  &--info {
+    background-color: $western-blue;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+
+    &:hover:not(:disabled) {
+      background-color: #1d4ed8;
+    }
+  }
+
+  &:disabled {
+    background-color: $western-border-subtle;
+    color: $western-text-dim;
+    cursor: not-allowed;
+    box-shadow: none;
+    border-color: transparent;
+  }
+}

@@ -1,0 +1,32 @@
+@use "sass:selector";
+
+// Single source of truth via data-density on .platform-desktop
+@mixin desktop-density($tier) {
+  @at-root #{selector.replace(&, ".platform-desktop", '.platform-desktop[data-density="#{$tier}"]')} {
+    @content;
+  }
+}
+
+@mixin desktop-compact {
+  @include desktop-density("compact") {
+    @content;
+  }
+}
+
+@mixin desktop-standard {
+  @include desktop-density("standard") {
+    @content;
+  }
+}
+
+@mixin desktop-wide {
+  @include desktop-density("wide") {
+    @content;
+  }
+}
+
+@mixin hover-fine {
+  @media (hover: hover) and (pointer: fine) {
+    @content;
+  }
+}
