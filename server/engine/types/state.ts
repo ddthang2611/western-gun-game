@@ -191,6 +191,7 @@ export interface SimulationState {
   vendettaExtraTurnUsed: boolean;
   pendingCharacterSelect: Map<string, PendingCharacterChoice>;
   pendingTurnStartChoice: PendingTurnStartChoice | null;
+  pendingTurnStartStep?: "CHOICES" | "HAZARDS" | null;
   pendingPhase0Continuation?: PendingPhase0Continuation | null;
   pendingPhase1Choice: PendingPhase1Choice | null;
   arenaPacingEnabled?: boolean;

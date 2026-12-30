@@ -147,10 +147,21 @@ export class AoePipeline {
     sourceCard: EngineCard,
     deckManager?: DeckManager
   ): CommandResult {
-    const targets = ClockwiseTraversal.getTraversalList(
+    const rawTargets = ClockwiseTraversal.getTraversalList(
       state,
       originPlayer.id,
       "ALL_PLAYERS"
+    );
+    const immunityEvents: DomainEvent[] = [];
+    const targets = rawTargets.filter(
+      (target) =>
+        !SkillHooks.checkAndEmitCardImmunity(
+          target,
+          sourceCard,
+          originPlayer,
+          state,
+          immunityEvents
+        )
     );
     const draftOrder = targets.map((t) => t.id);
 
@@ -159,7 +170,7 @@ export class AoePipeline {
       targets.length,
       deckManager
     );
-    const events: DomainEvent[] = [...drawEvents];
+    const events: DomainEvent[] = [...immunityEvents, ...drawEvents];
 
     if (drawnCards.length === 0 || draftOrder.length === 0) {
       state.activeChain = [];

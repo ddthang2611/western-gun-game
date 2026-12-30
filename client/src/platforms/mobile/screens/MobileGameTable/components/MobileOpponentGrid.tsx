@@ -9,6 +9,7 @@ import {
   countInPlayCards,
   getCardTargetDistance,
   hasStealableCards,
+  isAnyTargetHealCard,
   isManipulationCard,
   isTargetedCard,
 } from "@core/table/utils/cardRules";
@@ -106,6 +107,9 @@ export const MobileOpponentGrid: React.FC<MobileOpponentGridProps> = ({
     }
     if (activeCardName === "JAIL") {
       return !opp.isSheriff && !opp.hasJail;
+    }
+    if (isAnyTargetHealCard(activeCardName, cardRulesCatalog)) {
+      return !opp.isGhost && opp.hp > 0 && opp.hp < opp.maxHp;
     }
     const distanceRule = getCardTargetDistance(
       activeCardName,

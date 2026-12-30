@@ -4,6 +4,7 @@ import type {
   GreenCard,
 } from "@core/domain/types";
 import {
+  isAnyTargetHealCard,
   isGreenDefenseCard,
   isManipulationCard,
   isTargetedGreenCard,
@@ -31,6 +32,9 @@ export interface ComputeActionHintParams {
   canRicochetEquip: boolean;
   blockedCardErrorKey?: string | null;
   forcedPlayCardName?: string;
+  isSelfValidHealTarget?: boolean;
+  hasInjuredOpponent?: boolean;
+  selectedTargetName?: string;
   cardRulesCatalog?: CardRuleCatalog;
   t?: (key: string, params?: Record<string, string | number>, fallback?: string) => string;
 }
@@ -50,6 +54,9 @@ export function computeActionHint({
   canRicochetEquip,
   blockedCardErrorKey,
   forcedPlayCardName,
+  isSelfValidHealTarget,
+  hasInjuredOpponent,
+  selectedTargetName,
   cardRulesCatalog,
   t,
 }: ComputeActionHintParams): string | null {
@@ -101,6 +108,39 @@ export function computeActionHint({
     }
     if (discardCostIds.length < 1) {
       return tr("table.hints.extraSelectCost", {}, "Pick 1 extra card (0/1)");
+    }
+    if (isAnyTargetHealCard(selectedCard.name, cardRulesCatalog)) {
+      if (selectedTargetId) {
+        return isSelfValidHealTarget
+          ? tr(
+              "table.hints.tequilaTargetToggleSelf",
+              { target: selectedTargetName || "" },
+              "Heal target — tap again for self"
+            )
+          : tr(
+              "table.hints.tequilaTargetReady",
+              { target: selectedTargetName || "" },
+              "Heal target (cost 1/1)"
+            );
+      }
+      if (!isSelfValidHealTarget) {
+        return tr(
+          "table.hints.tequilaNeedInjured",
+          {},
+          "Pick injured target (cost 1/1)"
+        );
+      }
+      return hasInjuredOpponent
+        ? tr(
+            "table.hints.tequilaSelfOrAlly",
+            {},
+            "Play: heal self, or pick ally (1/1)"
+          )
+        : tr(
+            "table.hints.tequilaSelfReady",
+            {},
+            "Play: heal self (cost 1/1)"
+          );
     }
     if (
       isTargetedSingleCard(selectedCard.name, cardRulesCatalog) ||

@@ -100,8 +100,11 @@ export class InteractManager {
   }
 
   // Prune dead or stale reactions
-  public static pruneStaleReactions(state: SimulationState): void {
-    ReactionResolver.pruneStaleReactions(state);
+  public static pruneStaleReactions(
+    state: SimulationState,
+    events?: DomainEvent[]
+  ): void {
+    ReactionResolver.pruneStaleReactions(state, events);
   }
 
   // Route character active skill

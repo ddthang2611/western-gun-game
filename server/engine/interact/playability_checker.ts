@@ -162,7 +162,11 @@ export class PlayabilityChecker {
     }
 
     if (def.targeting.scope === "SINGLE_ANY") {
-      return Array.from(state.players.values()).some((p) => !p.isDead && !p.isGhost);
+      return Array.from(state.players.values()).some((p) => {
+        if (p.isDead || p.isGhost) return false;
+        if (def.healAmount && p.hp >= p.maxHp) return false;
+        return true;
+      });
     }
 
     if (def.targeting.scope === "SINGLE_OTHER") {

@@ -1,5 +1,7 @@
 import type {
+  ArenaChainState,
   Card,
+  CardRuleCatalog,
   Character,
   EquipmentSlot,
   EventCapabilities,
@@ -19,8 +21,10 @@ import type {
 import {
   countInPlayCards,
   getPhase3HandLimit,
+  isAnyTargetHealCard,
   isBangCardForCapabilities,
   isManipulationCard,
+  isReactionAoeCard,
   isTargetedSingleCard,
   requiresExtraHandDiscard,
 } from "./cardRules";
@@ -64,6 +68,101 @@ export const EMPTY_LIVE_TABLE: TableState = {
   turnTimer: null,
 };
 
+export interface SpotlightState {
+  active: boolean;
+  playerIds: Set<string>;
+  responderId: string | null;
+}
+
+// Compute active spotlight targets for checks and AOE chains
+export function computeSpotlightState(params: {
+  displayInFlightCards: InFlightCard[];
+  arenaChain?: ArenaChainState;
+  players: Player[];
+  cardRulesCatalog?: CardRuleCatalog;
+  activeResponderId: string | null;
+  pendingLuckyDukePlayerId?: string | null;
+  pendingElGringoVictimId?: string | null;
+  isArenaExiting?: boolean;
+}): SpotlightState {
+  const {
+    displayInFlightCards,
+    arenaChain,
+    players,
+    cardRulesCatalog,
+    activeResponderId,
+    pendingLuckyDukePlayerId,
+    pendingElGringoVictimId,
+    isArenaExiting = false,
+  } = params;
+  const empty: SpotlightState = {
+    active: false,
+    playerIds: new Set<string>(),
+    responderId: null,
+  };
+  if (displayInFlightCards.length === 0 || isArenaExiting) return empty;
+
+  const entries = arenaChain?.entries || [];
+  const lastCard = displayInFlightCards[displayInFlightCards.length - 1];
+  const lastCardKind = lastCard?.kind ?? lastCard?.meta?.kind;
+  const lastEntry = entries[entries.length - 1];
+  const isCheckKind = (kind?: string) =>
+    kind === "CHECK_SOURCE" || kind === "CHECK_RESULT";
+  const hasCheck = isCheckKind(lastCardKind) || isCheckKind(lastEntry?.kind);
+  const hasAoe = displayInFlightCards.some((c) =>
+    isReactionAoeCard(c.card.name, cardRulesCatalog)
+  );
+  if (!hasCheck && !hasAoe) return empty;
+
+  const ids = new Set<string>();
+  let responderId: string | null = null;
+  if (hasCheck) {
+    let trailingStart = entries.length;
+    while (trailingStart > 0 && isCheckKind(entries[trailingStart - 1].kind)) {
+      trailingStart -= 1;
+    }
+    entries.slice(trailingStart).forEach((e) => {
+      if (e.actorPlayerId) ids.add(e.actorPlayerId);
+      if (e.targetPlayerId) ids.add(e.targetPlayerId);
+    });
+    if (ids.size === 0 && lastCard?.meta) {
+      if (lastCard.meta.actor) {
+        const match = players.find((p) => p.name === lastCard.meta?.actor);
+        if (match) ids.add(match.id);
+      }
+      if (lastCard.meta.target) {
+        const match = players.find((p) => p.name === lastCard.meta?.target);
+        if (match) ids.add(match.id);
+      }
+    }
+    return { active: ids.size > 0, playerIds: ids, responderId };
+  }
+
+  const aoeResponderId =
+    pendingLuckyDukePlayerId ?? pendingElGringoVictimId ?? activeResponderId;
+  if (!aoeResponderId || arenaChain?.status !== "ACTIVE_CHAIN" || isArenaExiting) {
+    return empty;
+  }
+
+  const aoeEntry = entries.find((e) =>
+    isReactionAoeCard(e.card.name, cardRulesCatalog)
+  );
+  if (aoeEntry?.actorPlayerId) {
+    ids.add(aoeEntry.actorPlayerId);
+  } else {
+    const aoeCard = displayInFlightCards.find((c) =>
+      isReactionAoeCard(c.card.name, cardRulesCatalog)
+    );
+    if (aoeCard?.meta?.actor) {
+      const match = players.find((p) => p.name === aoeCard.meta?.actor);
+      if (match) ids.add(match.id);
+    }
+  }
+  ids.add(aoeResponderId);
+  responderId = aoeResponderId;
+  return { active: true, playerIds: ids, responderId };
+}
+
 export interface ComputeTableViewModelParams {
   state: TableState;
   isMock: boolean;
@@ -84,6 +183,7 @@ export interface ComputeTableViewModelParams {
   skillDiscardIds: string[];
   visibleArenaCards: InFlightCard[];
   isArenaBlockingActions: boolean;
+  isArenaExiting?: boolean;
   isStepAnimating: boolean;
   concealedInPlayCardIds: string[];
   displayedHpByPlayerId?: Record<string, number>;
@@ -108,6 +208,11 @@ export interface TableViewModel {
   isArenaLocked: boolean;
   isStepAnimating: boolean;
   isActionLocked: boolean;
+  canSelectTarget: boolean;
+  isSelfValidHealTarget: boolean;
+  canSelectSelfTarget: boolean;
+  activeResponderId: string | null;
+  spotlightState: SpotlightState;
   hasBlockingPrompt: boolean;
   activePlayerName: string | undefined;
   handLimit: number;
@@ -302,6 +407,7 @@ export function computeTableViewModel({
   skillDiscardIds,
   visibleArenaCards,
   isArenaBlockingActions,
+  isArenaExiting = false,
   isStepAnimating,
   concealedInPlayCardIds,
   displayedHpByPlayerId,
@@ -490,8 +596,38 @@ export function computeTableViewModel({
     blockedCardErrorKey,
     forcedPlayCardName:
       !isMock && isMyTurn && state.currentPhase === 2 ? forcedPlayCard?.name : undefined,
+    isSelfValidHealTarget: !myIsGhost && activeHp > 0 && activeHp < activeMaxHp,
+    hasInjuredOpponent: opponents.some(
+      (o) => !o.isDead && !o.isGhost && o.hp > 0 && o.hp < o.maxHp
+    ),
+    selectedTargetName: selectedTargetPlayer?.name,
     cardRulesCatalog: state.cardRulesCatalog,
     t,
+  });
+
+  const canSelectTarget =
+    !isActionLocked && (!requiresExtraDiscard || discardCostIds.length >= 1);
+  const isSelfValidHealTarget =
+    !myIsGhost && activeHp > 0 && activeHp < activeMaxHp;
+  const canSelectSelfTarget = Boolean(
+    selectedCard &&
+      isAnyTargetHealCard(selectedCard.name, state.cardRulesCatalog) &&
+      canSelectTarget &&
+      isSelfValidHealTarget &&
+      selectedTargetId !== null
+  );
+  const activeResponderId =
+    (state.pendingReactions || []).find((r) => r.targetPlayerId)?.targetPlayerId ??
+    null;
+  const spotlightState = computeSpotlightState({
+    displayInFlightCards,
+    arenaChain: state.arenaChain,
+    players: state.players,
+    cardRulesCatalog: state.cardRulesCatalog,
+    activeResponderId,
+    pendingLuckyDukePlayerId: state.pendingLuckyDukePick?.playerId ?? null,
+    pendingElGringoVictimId: state.pendingElGringoPick?.victimId ?? null,
+    isArenaExiting,
   });
 
   const isSkillMode = skillMode !== null;
@@ -533,6 +669,8 @@ export function computeTableViewModel({
       selectedCard.border !== "green" &&
       (isTargetedSingleCard(selectedCard.name, state.cardRulesCatalog) ||
         isManipulationCard(selectedCard.name, state.cardRulesCatalog) ||
+        (isAnyTargetHealCard(selectedCard.name, state.cardRulesCatalog) &&
+          !isSelfValidHealTarget) ||
         isBangSelected)
   );
   const selectedGreenNeedsTarget = Boolean(
@@ -622,6 +760,11 @@ export function computeTableViewModel({
     isArenaLocked,
     isStepAnimating,
     isActionLocked,
+    canSelectTarget,
+    isSelfValidHealTarget,
+    canSelectSelfTarget,
+    activeResponderId,
+    spotlightState,
     hasBlockingPrompt,
     activePlayerName,
     handLimit,

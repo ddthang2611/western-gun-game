@@ -3,7 +3,13 @@ import { EngineCard } from "../../types/cards";
 import { CommandResult, DomainEvent, PlayerCommand } from "../../types/actions";
 import { DeckManager } from "../../deck/deck_manager";
 import { PendingReaction, ReactionType } from "../interact_types";
-import { hasBlueCardInPlay, removeEquippedCardById } from "../../utils/inventory";
+import { AoePipeline } from "../pipeline/aoe_pipeline";
+import { AtomicEffects } from "../primitives/atomic_effects";
+import {
+  countPlayerTotalCards,
+  hasBlueCardInPlay,
+  removeEquippedCardById,
+} from "../../utils/inventory";
 
 export interface ReactionDispatchContext {
   state: SimulationState;
@@ -37,11 +43,75 @@ export class ReactionHandlerRegistry {
 }
 
 // Remove dead or inapplicable reactions
-export function pruneStaleReactions(state: SimulationState): void {
+export function pruneStaleReactions(
+  state: SimulationState,
+  events: DomainEvent[] = []
+): void {
   if (state.gameOver) {
     state.pendingReactions = [];
     state.pendingAoeQueue = null;
+    state.activeChain = [];
     return;
+  }
+
+  while (Array.isArray(state.activeChain) && state.activeChain.length > 0) {
+    const head = state.activeChain[0];
+    if (!head) {
+      state.activeChain.shift();
+      continue;
+    }
+    if (head.type === "LUCKY_DUKE_PICK") {
+      const owner = state.players.get(head.playerId);
+      if (!owner || owner.isDead) {
+        state.activeChain.shift();
+        continue;
+      }
+      break;
+    }
+    if (head.type === "EL_GRINGO_PICK") {
+      const victim = state.players.get(head.victimId);
+      const attacker = state.players.get(head.attackerId);
+      if (!victim || victim.isDead || !attacker || attacker.isDead || attacker.handCards.length === 0) {
+        state.activeChain.shift();
+        continue;
+      }
+      break;
+    }
+    if (head.type === "BRAWL_CARD_PICK") {
+      const actor = state.players.get(head.actorPlayerId);
+      if (!actor || actor.isDead) {
+        state.activeChain.shift();
+        continue;
+      }
+      const currentTarget = state.players.get(head.currentTargetId);
+      if (!currentTarget || currentTarget.isDead || countPlayerTotalCards(currentTarget) === 0) {
+        head.remainingTargetIds = head.remainingTargetIds.filter(
+          (id) => id !== head.currentTargetId
+        );
+        AoePipeline.advanceBrawlQueue(state, head, events);
+        if (head.remainingTargetIds.length === 0) {
+          state.activeChain.shift();
+          continue;
+        }
+      }
+      break;
+    }
+    if ("storePool" in head && Array.isArray(head.storePool)) {
+      while (head.currentPickerIndex < head.draftOrder.length) {
+        const picker = state.players.get(head.draftOrder[head.currentPickerIndex]);
+        if (picker && !picker.isDead) break;
+        head.currentPickerIndex += 1;
+      }
+      if (head.currentPickerIndex >= head.draftOrder.length || head.storePool.length === 0) {
+        if (head.storePool.length > 0) {
+          AtomicEffects.discardCards(state, head.storePool.splice(0));
+        }
+        state.activeChain.shift();
+        continue;
+      }
+      break;
+    }
+    break;
   }
 
   if (Array.isArray(state.pendingReactions) && state.pendingReactions.length > 0) {
@@ -73,6 +143,15 @@ export function pruneStaleReactions(state: SimulationState): void {
     if (remaining.length === 0) {
       state.pendingAoeQueue = null;
     }
+  }
+
+  if (
+    !state.gameOver &&
+    state.activeChain.length === 0 &&
+    state.pendingReactions.length === 0 &&
+    state.pendingAoeQueue
+  ) {
+    AoePipeline.advanceReactionAoeQueue(state, events);
   }
 }
 

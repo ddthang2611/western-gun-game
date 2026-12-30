@@ -126,6 +126,19 @@ export function isTargetedSingleCard(
   return TARGETED_SINGLE_CARDS.has(cardName);
 }
 
+// Check single-any heal card
+export function isAnyTargetHealCard(
+  cardName: string | undefined,
+  catalog?: CardRuleCatalog
+): boolean {
+  if (!cardName) return false;
+  const meta = lookupRule(cardName, catalog);
+  if (meta) {
+    return meta.targetScope === "SINGLE_ANY";
+  }
+  return cardName === "TEQUILA";
+}
+
 // Check reaction-triggering AOE card
 export function isReactionAoeCard(
   cardName: string | undefined,

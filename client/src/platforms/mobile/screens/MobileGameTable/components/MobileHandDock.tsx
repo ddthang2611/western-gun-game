@@ -47,6 +47,8 @@ export interface MobileHandDockProps {
   isGhost?: boolean;
   equipmentNegated?: boolean;
   isLocked?: boolean;
+  canSelectSelf?: boolean;
+  onSelectSelf?: () => void;
   onSelectCard: (card: Card) => void;
   onTriggerGreenCard: (card: GreenCard) => void;
 }
@@ -72,6 +74,8 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
   isGhost = false,
   equipmentNegated = false,
   isLocked = false,
+  canSelectSelf = false,
+  onSelectSelf,
   onSelectCard,
   onTriggerGreenCard,
 }) => {
@@ -394,7 +398,24 @@ export const MobileHandDock: React.FC<MobileHandDockProps> = ({
           </div>
 
           {primaryChar && (
-            <div className="m-dock__portrait" data-target-origin="player">
+            <div
+              className="m-dock__portrait"
+              data-target-origin="player"
+              role={canSelectSelf ? "button" : undefined}
+              tabIndex={canSelectSelf ? 0 : undefined}
+              style={canSelectSelf ? { cursor: "pointer" } : undefined}
+              onClick={canSelectSelf ? onSelectSelf : undefined}
+              onKeyDown={
+                canSelectSelf
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectSelf?.();
+                      }
+                    }
+                  : undefined
+              }
+            >
               <MobileCardPopover
                 touchMode="tap"
                 title={primaryCharLoc?.primary.name || primaryChar.name}

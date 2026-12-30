@@ -400,7 +400,7 @@ export function resolveTakeDamagePenalty(
     reaction.sourceCard,
     deckManager
   );
-  pruneStaleReactions(state);
+  pruneStaleReactions(state, events);
   SkillHooks.flushDeferredMollyDraws(state, reaction, events);
   return { success: true, events };
 }

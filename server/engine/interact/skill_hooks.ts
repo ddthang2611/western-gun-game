@@ -529,6 +529,13 @@ export class SkillHooks {
     if (!chosen) {
       return { success: false, message: "Invalid target character to copy." };
     }
+    const owner = state.players.get(chosen.ownerPlayerId);
+    if (!owner || owner.isDead || owner.isGhost) {
+      return {
+        success: false,
+        message: "Target character owner is no longer in play.",
+      };
+    }
 
     player.copiedCharacter = { ...chosen.character };
     state.pendingTurnStartChoice = null;

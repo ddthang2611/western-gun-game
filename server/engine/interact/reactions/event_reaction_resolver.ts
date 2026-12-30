@@ -3,6 +3,7 @@ import { CommandResult, DomainEvent } from "../../types/actions";
 import { SeatManager } from "../../board/seat_manager";
 import { EventEngine } from "../../events/event_engine";
 import { ArenaChainManager } from "../../arena/arena_chain_manager";
+import { CardRegistry } from "../../cards/card_registry";
 import { AtomicEffects } from "../primitives/atomic_effects";
 import { hasBlueCardInPlay } from "../../utils/inventory";
 import {
@@ -41,14 +42,17 @@ export function resolveDaltonsDiscard(
   }
 
   AtomicEffects.discardCard(state, removedCard, deckManager);
+  const isJudgement = CardRegistry.get(removedCard)?.zone === "JUDGEMENT";
   ArenaChainManager.appendBatch(state, [
     {
       kind: "DISCARD_CARD",
       card: removedCard,
       actorPlayerId: player.id,
       actorPlayerName: player.name,
-      originZone: "EQUIPMENT",
-      originSlotKey: ArenaChainManager.resolveEquipmentSlotKey(removedCard),
+      originZone: isJudgement ? "JUDGEMENT" : "EQUIPMENT",
+      originSlotKey: isJudgement
+        ? undefined
+        : ArenaChainManager.resolveEquipmentSlotKey(removedCard),
       destinationZone: "DISCARD",
       actionLabel: `The Daltons (${removedCard.name})`,
     },

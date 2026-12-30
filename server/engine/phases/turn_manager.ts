@@ -56,13 +56,20 @@ export class TurnManager {
     events: DomainEvent[],
     forceAdvanceRoundEvent: boolean = false
   ): void {
+    const prevTurnPlayerId = state.turnPlayerId;
+    if (prevTurnPlayerId && prevTurnPlayerId !== player.id) {
+      state.vendettaExtraTurnUsed = false;
+    }
+
     state.turnPlayerId = player.id;
     state.currentPhase = 0;
     state.bangCountThisTurn = 0;
     state.docHolydayUsedThisTurn = 0;
     state.joseDelgadoCountThisTurn = 0;
     state.pendingTurnStartChoice = null;
+    state.pendingTurnStartStep = null;
     state.pendingPhase1Choice = null;
+    player.copiedCharacter = null;
     player.forcedPlayCardId = null;
     player.greenCards.forEach((g) => {
       g.isDelay = false;
@@ -86,45 +93,110 @@ export class TurnManager {
       EventEngine.advanceRoundEvent(state, events);
     }
 
-    const prep = EventEngine.prepareTurnStart(state, player, events);
+    EventEngine.resolveDeadPlayerTurnEntry(state, player, events);
     if (player.isDead) {
       state.pendingTurnStartChoice = null;
-      if (state.pendingReactions.length > 0) {
+      state.pendingTurnStartStep = null;
+      if (state.pendingReactions.length > 0 || state.activeChain.length > 0) {
         return;
       }
       this.advanceToNextTurn(state, player.id, events);
       return;
     }
 
-    if (prep.needsHighNoonDamage) {
-      AtomicEffects.applyDamage(state, undefined, player, 1, events);
-      if (player.isDead) {
-        state.pendingTurnStartChoice = null;
-        this.advanceToNextTurn(state, player.id, events);
-        return;
-      }
-      const currentChoice = this.getTurnStartChoice(state);
-      if (
-        currentChoice?.type === "BLOOD_BROTHERS" &&
-        (player.isGhost || player.hp <= 1)
-      ) {
-        state.pendingTurnStartChoice = null;
-        EventEngine.maybeQueueVeraOrBloodBrothers(state, player, false);
-      }
-    }
+    state.pendingTurnStartStep = "CHOICES";
+    this.advanceTurnStartFlow(state, player, events);
+  }
 
-    if (prep.fistfulBangCount > 0 && !player.isDead) {
-      state.pendingReactions.push(
-        ...EventEngine.createFistfulBangReactions(state, player, prep.fistfulBangCount)
-      );
-    }
-
+  // Advance turn-start choices and hazards
+  public static advanceTurnStartFlow(
+    state: SimulationState,
+    player: EnginePlayer,
+    events: DomainEvent[]
+  ): void {
     if (
+      state.gameOver ||
       state.pendingReactions.length > 0 ||
-      prep.pausedForChoice ||
-      this.getTurnStartChoice(state) !== null
+      state.activeChain.length > 0
     ) {
       return;
+    }
+
+    if (player.isDead) {
+      state.pendingTurnStartChoice = null;
+      state.pendingTurnStartStep = null;
+      this.advanceToNextTurn(state, player.id, events);
+      return;
+    }
+
+    const existingChoice = this.getTurnStartChoice(state);
+    if (existingChoice) {
+      if (existingChoice.type === "BLOOD_BROTHERS") {
+        const validTargets = (existingChoice.eligibleTargetIds || []).filter((id) => {
+          const target = state.players.get(id);
+          return Boolean(target && !target.isDead && !target.isGhost && target.hp > 0);
+        });
+        if (player.isGhost || player.hp <= 1 || validTargets.length === 0) {
+          state.pendingTurnStartChoice = null;
+          EventEngine.maybeQueueVeraOrBloodBrothers(state, player, false);
+        } else {
+          existingChoice.eligibleTargetIds = validTargets;
+        }
+      } else if (existingChoice.type === "VERA_CUSTER_COPY") {
+        const validChars = (existingChoice.availableCharacters || []).filter((entry) => {
+          const owner = state.players.get(entry.ownerPlayerId);
+          return Boolean(owner && !owner.isDead && !owner.isGhost);
+        });
+        if (validChars.length === 0) {
+          state.pendingTurnStartChoice = null;
+        } else {
+          existingChoice.availableCharacters = validChars;
+        }
+      }
+    }
+
+    if (this.getTurnStartChoice(state)) {
+      return;
+    }
+
+    if (state.pendingTurnStartStep === "CHOICES") {
+      state.pendingTurnStartStep = "HAZARDS";
+      EventEngine.maybeQueueVeraOrBloodBrothers(state, player, true);
+      if (this.getTurnStartChoice(state)) {
+        return;
+      }
+    }
+
+    if (state.pendingTurnStartStep === "HAZARDS") {
+      state.pendingTurnStartStep = null;
+      const hazardPolicy = EventRuleRegistry.getTurnStartHazardPolicy(state);
+      if (hazardPolicy === "HIGH_NOON_DAMAGE" && !player.isGhost) {
+        AtomicEffects.applyDamage(state, undefined, player, 1, events);
+        if (player.isDead) {
+          this.advanceToNextTurn(state, player.id, events);
+          return;
+        }
+        if (state.pendingReactions.length > 0 || state.activeChain.length > 0) {
+          return;
+        }
+      }
+      if (
+        hazardPolicy === "FISTFUL_BANG_PER_HAND" &&
+        !player.isGhost &&
+        player.handCards.length > 0 &&
+        !player.isDead
+      ) {
+        state.pendingReactions.push(
+          ...EventEngine.createFistfulBangReactions(
+            state,
+            player,
+            player.handCards.length
+          )
+        );
+        if (state.pendingReactions.length > 0) {
+          return;
+        }
+      }
     }
 
     this.continueTurnAfterTurnStart(state, player, events);

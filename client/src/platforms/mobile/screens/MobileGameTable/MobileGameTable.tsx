@@ -2,7 +2,6 @@ import React, { useMemo, useState } from "react";
 import { useI18n } from "@core/i18n";
 import { usePlatform } from "@core/platform/PlatformContext";
 import { useTableController } from "@core/table/hooks/useTableController";
-import { isReactionAoeCard } from "@core/table/utils/cardRules";
 import type { GameTableViewProps } from "@core/table/types/tableSession";
 import {
   CardFlightLayer,
@@ -61,9 +60,7 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
     .filter((r) => r.type === "NEAR_DEATH_RESCUE" && r.targetPlayerId)
     .map((r) => r.targetPlayerId as string);
 
-  const activeResponderId =
-    (state.pendingReactions || []).find((r) => r.targetPlayerId)
-      ?.targetPlayerId ?? null;
+  const activeResponderId = vm.activeResponderId;
 
   const hasPendingCheckSource = useMemo(() => {
     const entries = state.arenaChain?.entries || [];
@@ -78,84 +75,7 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
     return entries.slice(start).some((e) => e.kind === "CHECK_SOURCE");
   }, [state.arenaChain?.entries]);
 
-  const spotlightState = useMemo(() => {
-    const cards = vm.displayInFlightCards;
-    if (cards.length === 0) {
-      return {
-        active: false,
-        playerIds: new Set<string>(),
-        responderId: null as string | null,
-      };
-    }
-    const entries = state.arenaChain?.entries || [];
-    const lastCard = cards[cards.length - 1];
-    const lastCardKind = lastCard?.kind ?? lastCard?.meta?.kind;
-    const lastEntry = entries[entries.length - 1];
-    const isCheckKind = (kind?: string) =>
-      kind === "CHECK_SOURCE" || kind === "CHECK_RESULT";
-    const hasCheck =
-      isCheckKind(lastCardKind) || isCheckKind(lastEntry?.kind);
-    const hasAoe = cards.some((c) =>
-      isReactionAoeCard(c.card.name, state.cardRulesCatalog)
-    );
-    if (!hasCheck && !hasAoe) {
-      return {
-        active: false,
-        playerIds: new Set<string>(),
-        responderId: null as string | null,
-      };
-    }
-    const ids = new Set<string>();
-    let responderId: string | null = null;
-    if (hasCheck) {
-      let trailingStart = entries.length;
-      while (trailingStart > 0 && isCheckKind(entries[trailingStart - 1].kind)) {
-        trailingStart -= 1;
-      }
-      entries.slice(trailingStart).forEach((e) => {
-        if (e.actorPlayerId) ids.add(e.actorPlayerId);
-        if (e.targetPlayerId) ids.add(e.targetPlayerId);
-      });
-      if (ids.size === 0 && lastCard?.meta) {
-        if (lastCard.meta.actor) {
-          const match = state.players.find((p) => p.name === lastCard.meta?.actor);
-          if (match) ids.add(match.id);
-        }
-        if (lastCard.meta.target) {
-          const match = state.players.find((p) => p.name === lastCard.meta?.target);
-          if (match) ids.add(match.id);
-        }
-      }
-    } else if (hasAoe) {
-      const aoeEntry = entries.find((e) =>
-        isReactionAoeCard(e.card.name, state.cardRulesCatalog)
-      );
-      if (aoeEntry?.actorPlayerId) ids.add(aoeEntry.actorPlayerId);
-      if (activeResponderId) {
-        ids.add(activeResponderId);
-        responderId = activeResponderId;
-      } else {
-        if (lastEntry?.actorPlayerId) ids.add(lastEntry.actorPlayerId);
-        if (lastEntry?.targetPlayerId) ids.add(lastEntry.targetPlayerId);
-      }
-      if (ids.size === 0) {
-        const aoeCard = cards.find((c) =>
-          isReactionAoeCard(c.card.name, state.cardRulesCatalog)
-        );
-        if (aoeCard?.meta?.actor) {
-          const match = state.players.find((p) => p.name === aoeCard.meta?.actor);
-          if (match) ids.add(match.id);
-        }
-      }
-    }
-    return { active: true, playerIds: ids, responderId };
-  }, [
-    activeResponderId,
-    state.arenaChain?.entries,
-    state.cardRulesCatalog,
-    state.players,
-    vm.displayInFlightCards,
-  ]);
+  const spotlightState = vm.spotlightState;
 
   const isSelfSpotlight = Boolean(
     spotlightState.active &&
@@ -246,7 +166,7 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
         cardRulesCatalog={state.cardRulesCatalog}
         nearDeathPlayerIds={nearDeathPlayerIds}
         equipmentNegated={vm.eventCaps.negatesEquipment}
-        canTarget={!vm.isActionLocked}
+        canTarget={vm.canSelectTarget}
         disabled={vm.isTurnLocked || vm.isArenaLocked}
         concealedInPlayCardIds={animations.concealedInPlayCardIds}
         spotlightActive={spotlightState.active}
@@ -257,15 +177,7 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
         stateSeq={state.stateSeq}
         timerFrozen={vm.isTurnLocked || vm.isArenaLocked}
         onSelectTarget={actions.handleSelectTarget}
-        onOutOfRangeTap={(opp) =>
-          ui.showError(
-            t(
-              "table.errors.outOfRange",
-              { target: opp.name },
-              `${opp.name} is out of range.`
-            )
-          )
-        }
+        onOutOfRangeTap={actions.handleInvalidTargetTap}
         onInspectPlayer={(player) => setInspectedPlayerId(player.id)}
         centerNode={
           <InFlightChain
@@ -358,6 +270,8 @@ export const MobileGameTable: React.FC<GameTableViewProps> = (props) => {
         isGhost={vm.myIsGhost}
         equipmentNegated={vm.eventCaps.negatesEquipment}
         isLocked={vm.isTurnLocked || vm.isArenaLocked}
+        canSelectSelf={vm.canSelectSelfTarget}
+        onSelectSelf={() => selection.setSelectedTargetId(null)}
         onSelectCard={selection.handleSelectHandCard}
         onTriggerGreenCard={selection.handleTriggerGreenCard}
       />

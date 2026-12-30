@@ -250,6 +250,9 @@ export function validateHandPlay(
     if (resolvedTarget.isDead || resolvedTarget.isGhost) {
       return { ok: false, message: "Target player cannot regain life points." };
     }
+    if (resolvedTarget.hp >= resolvedTarget.maxHp) {
+      return { ok: false, message: "Target player is already at maximum HP." };
+    }
   } else if (!isBangCard && def.targeting.scope === "SINGLE_OTHER") {
     if (!targetPlayer) {
       return { ok: false, message: `Target required for ${card.name}.` };

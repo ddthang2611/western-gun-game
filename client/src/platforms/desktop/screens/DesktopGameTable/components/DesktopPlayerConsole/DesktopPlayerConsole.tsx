@@ -31,6 +31,8 @@ export interface DesktopPlayerConsoleProps {
   isGhost?: boolean;
   equipmentNegated?: boolean;
   isLocked?: boolean;
+  canSelectSelf?: boolean;
+  onSelectSelf?: () => void;
   onSelectCard: (card: Card) => void;
   onTriggerGreenCard: (card: GreenCard) => void;
 }
@@ -55,6 +57,8 @@ export const DesktopPlayerConsole: React.FC<DesktopPlayerConsoleProps> = ({
   isGhost = false,
   equipmentNegated = false,
   isLocked = false,
+  canSelectSelf = false,
+  onSelectSelf,
   onSelectCard,
   onTriggerGreenCard,
 }) => {
@@ -103,6 +107,8 @@ export const DesktopPlayerConsole: React.FC<DesktopPlayerConsoleProps> = ({
         myMaxHp={myMaxHp}
         isGhost={isGhost}
         isNearDeath={isNearDeath}
+        canSelectSelf={canSelectSelf}
+        onSelectSelf={onSelectSelf}
       />
     </footer>
   );

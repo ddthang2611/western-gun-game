@@ -15,6 +15,8 @@ export interface CharacterProfilesProps {
   myMaxHp?: number;
   isGhost?: boolean;
   isNearDeath?: boolean;
+  canSelectSelf?: boolean;
+  onSelectSelf?: () => void;
 }
 
 export const CharacterProfiles: React.FC<CharacterProfilesProps> = ({
@@ -23,6 +25,8 @@ export const CharacterProfiles: React.FC<CharacterProfilesProps> = ({
   myMaxHp,
   isGhost = false,
   isNearDeath = false,
+  canSelectSelf = false,
+  onSelectSelf,
 }) => {
   const { tChar } = useI18n();
   const displayCharacters = characters.slice(0, 2);
@@ -36,6 +40,20 @@ export const CharacterProfiles: React.FC<CharacterProfilesProps> = ({
       <div
         className="game-table__character-columns-player"
         data-target-origin="player"
+        role={canSelectSelf ? "button" : undefined}
+        tabIndex={canSelectSelf ? 0 : undefined}
+        style={canSelectSelf ? { cursor: "pointer" } : undefined}
+        onClick={canSelectSelf ? onSelectSelf : undefined}
+        onKeyDown={
+          canSelectSelf
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectSelf?.();
+                }
+              }
+            : undefined
+        }
       >
         {displayCharacters.map((character) => {
           const charLoc = tChar(character);

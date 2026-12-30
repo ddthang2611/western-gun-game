@@ -1,10 +1,11 @@
 import { useCallback } from "react";
-import type { Card, GreenCard, TableState } from "@core/domain/types";
+import type { Card, GreenCard, Player, TableState } from "@core/domain/types";
 import { useI18n } from "@core/i18n";
 import {
   countInPlayCards,
   countInspectableCards,
   getManipulationAction,
+  isAnyTargetHealCard,
   isBangCardForCapabilities,
   isManipulationCard,
   isTargetedSingleCard,
@@ -343,6 +344,17 @@ export function useTableActions({
         showError(t("table.errors.selectTargetCard", { card: vm.selectedCard.name }));
         return;
       }
+      if (
+        !isMock &&
+        isAnyTargetHealCard(vm.selectedCard.name, state.cardRulesCatalog) &&
+        !vm.isSelfValidHealTarget &&
+        !selectedTargetId
+      ) {
+        showError(
+          t("table.errors.selectInjuredTarget", { card: vm.selectedCard.name })
+        );
+        return;
+      }
       if (!isMock) {
         if (
           sendLiveCommand("PLAY_CARD", {
@@ -409,6 +421,7 @@ export function useTableActions({
     vm.isActionLocked,
     vm.isArenaLocked,
     vm.isMyTurn,
+    vm.isSelfValidHealTarget,
     vm.isTurnLocked,
     vm.requiresExtraDiscard,
     vm.selectedCard,
@@ -496,11 +509,50 @@ export function useTableActions({
     });
   }, [setCardPickerConfig, vm.selectedTargetPlayer]);
 
+  const handleInvalidTargetTap = useCallback(
+    (opp: Player) => {
+      const handCardName =
+        vm.selectedCard && vm.selectedCard.border !== "green"
+          ? vm.selectedCard.name
+          : undefined;
+      const activeName =
+        vm.forcedTargetMode || vm.selectedGreenCard?.card.name || handCardName;
+      if (
+        isAnyTargetHealCard(activeName, state.cardRulesCatalog) &&
+        (opp.isGhost || opp.hp >= opp.maxHp)
+      ) {
+        showError(t("table.errors.targetFullHp", { target: opp.name }));
+        return;
+      }
+      if (activeName === "JAIL") {
+        showError(t("table.errors.invalidTarget", { target: opp.name }));
+        return;
+      }
+      if (
+        isManipulationCard(activeName, state.cardRulesCatalog) &&
+        countInspectableCards(opp) === 0
+      ) {
+        showError(t("table.errors.targetNoCards", { target: opp.name }));
+        return;
+      }
+      showError(t("table.errors.outOfRange", { target: opp.name }));
+    },
+    [
+      showError,
+      state.cardRulesCatalog,
+      t,
+      vm.forcedTargetMode,
+      vm.selectedCard,
+      vm.selectedGreenCard?.card.name,
+    ]
+  );
+
   return {
     handleConfirmSkill,
     handlePlayCard,
     handleEndTurn,
     handleSelectTarget,
+    handleInvalidTargetTap,
     handleOpenRicochetEquip,
   };
 }

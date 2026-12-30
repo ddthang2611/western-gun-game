@@ -218,7 +218,9 @@ export function buildForcedCardFallback(
   }
 
   if (def.targeting.scope === "SINGLE_ANY") {
-    const candidates = snapshot.players.filter((p) => !p.isDead && !p.isGhost);
+    const candidates = snapshot.players.filter(
+      (p) => !p.isDead && !p.isGhost && (!def.healAmount || p.hp < p.maxHp)
+    );
     for (const target of candidates) {
       if (target.id !== botId && isImmuneToCard(target, card, me, snapshot)) continue;
       const cmd = tryCommand({
@@ -230,13 +232,7 @@ export function buildForcedCardFallback(
       });
       if (cmd) return cmd;
     }
-    return tryCommand({
-      playerId: botId,
-      type: "PLAY_CARD",
-      cardId: card.id,
-      targetPlayerId: botId,
-      ...extraFields,
-    });
+    return null;
   }
 
   const others = snapshot.players.filter((p) => !p.isDead && p.id !== botId);

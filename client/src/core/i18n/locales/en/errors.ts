@@ -34,6 +34,8 @@ export const ERRORS_EN: Record<string, string> = {
   NOT_YOUR_TURN: "Wait for your turn.",
   INVALID_TARGET: "Target player is not valid or out of range.",
   BANG_LIMIT_REACHED: "You already played your BANG! for this turn.",
+  TARGET_ALREADY_MAX_HP: "Target player is already at maximum HP.",
+  TARGET_CANNOT_HEAL: "Target player cannot regain life points.",
   SERVER_ACTION_REJECTED: "Action rejected by server.",
   UNKNOWN_ERROR: "Unexpected error occurred.",
 };

@@ -482,6 +482,14 @@ export function useMockTableSimulation({
         );
         setState((prev) => ({
           ...prev,
+          players:
+            selectedCard.name === "TEQUILA" && healTarget !== state.myPlayerId
+              ? prev.players.map((p) =>
+                  p.id === healTarget
+                    ? { ...p, hp: Math.min(p.hp + healAmt, p.maxHp) }
+                    : p
+                )
+              : prev.players,
           combatLog: [`You: ${selectedCard.name} (+${healAmt} HP)`, ...prev.combatLog],
         }));
         return true;

@@ -34,6 +34,8 @@ export const ERRORS_VI: Record<string, string> = {
   NOT_YOUR_TURN: "Chưa tới lượt của bạn.",
   INVALID_TARGET: "Mục tiêu không hợp lệ hoặc ở ngoài tầm bắn.",
   BANG_LIMIT_REACHED: "Bạn đã bắn BANG! trong lượt này rồi.",
+  TARGET_ALREADY_MAX_HP: "Người chơi mục tiêu đã đầy máu.",
+  TARGET_CANNOT_HEAL: "Người chơi mục tiêu không thể hồi máu.",
   SERVER_ACTION_REJECTED: "Máy chủ từ chối thao tác.",
   UNKNOWN_ERROR: "Đã xảy ra lỗi không xác định.",
 };

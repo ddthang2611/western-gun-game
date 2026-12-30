@@ -144,6 +144,7 @@ export class GameEngine {
     this.state.vendettaExtraTurnUsed = false;
     this.state.pendingCharacterSelect.clear();
     this.state.pendingTurnStartChoice = null;
+    this.state.pendingTurnStartStep = null;
     this.state.pendingPhase0Continuation = null;
     this.state.pendingPhase1Choice = null;
     this.state.arenaPacingEnabled = this.enableArenaPacing;
@@ -284,7 +285,7 @@ export class GameEngine {
     }
 
     this.appendWinEventIfNeeded(events);
-    InteractManager.pruneStaleReactions(this.state);
+    InteractManager.pruneStaleReactions(this.state, events);
     if (
       !this.state.gameOver &&
       this.state.activeChain.length === 0 &&
@@ -416,7 +417,7 @@ export class GameEngine {
       return { success: true, events };
     }
 
-    InteractManager.pruneStaleReactions(this.state);
+    InteractManager.pruneStaleReactions(this.state, events);
     if (this.state.pendingReactions.length > 0 || this.state.activeChain.length > 0) {
       return {
         success: false,
@@ -567,28 +568,16 @@ export class GameEngine {
   // Resume Phase 0 after pauses
   private resumePhase0IfReady(events: DomainEvent[]): void {
     if (this.state.gameOver || this.state.matchPhase !== "PLAYING") return;
-    InteractManager.pruneStaleReactions(this.state);
+    InteractManager.pruneStaleReactions(this.state, events);
     if (this.state.pendingReactions.length > 0 || this.state.activeChain.length > 0) return;
 
     const turnPlayer = this.state.players.get(this.state.turnPlayerId);
     if (!turnPlayer) return;
 
-    if (this.state.pendingTurnStartChoice) {
-      const choice = this.state.pendingTurnStartChoice;
-      const choiceOwner = this.state.players.get(choice.playerId);
-      const invalidBlood =
-        choice.type === "BLOOD_BROTHERS" &&
-        (!choiceOwner ||
-          choiceOwner.isDead ||
-          choiceOwner.isGhost ||
-          choiceOwner.hp <= 1);
-      const invalidOwner = !choiceOwner || choiceOwner.isDead;
-      if (invalidBlood || invalidOwner) {
-        this.state.pendingTurnStartChoice = null;
-        if (!turnPlayer.isDead) {
-          EventEngine.maybeQueueVeraOrBloodBrothers(this.state, turnPlayer, false);
-        }
-      }
+    if (this.state.pendingTurnStartStep || this.state.pendingTurnStartChoice) {
+      TurnManager.advanceTurnStartFlow(this.state, turnPlayer, events);
+      this.appendWinEventIfNeeded(events);
+      return;
     }
 
     if (
@@ -615,6 +604,7 @@ export class GameEngine {
     this.state.pendingAoeQueue = null;
     this.state.activeChain = [];
     this.state.pendingTurnStartChoice = null;
+    this.state.pendingTurnStartStep = null;
     this.state.pendingPhase1Choice = null;
     if (!events.some((e) => e.type === "GAME_OVER")) {
       events.push({
@@ -630,6 +620,14 @@ export class GameEngine {
 
   // Project Fog of War snapshot
   public getFilteredSnapshot(playerId: string): FilteredWorldSnapshot {
+    if (
+      !this.state.gameOver &&
+      (this.state.pendingReactions.length > 0 ||
+        this.state.activeChain.length > 0 ||
+        Boolean(this.state.pendingAoeQueue))
+    ) {
+      InteractManager.pruneStaleReactions(this.state);
+    }
     return FogOfWarFilter.projectStateForPlayer(this.state, playerId);
   }
 
@@ -696,6 +694,7 @@ export class GameEngine {
       firstEliminatedPlayerId: cloned.firstEliminatedPlayerId ?? null,
       deadManReviveUsed: Boolean(cloned.deadManReviveUsed),
       pendingTurnStartChoice: cloned.pendingTurnStartChoice ?? null,
+      pendingTurnStartStep: cloned.pendingTurnStartStep ?? null,
       pendingPhase0Continuation: cloned.pendingPhase0Continuation ?? null,
       pendingPhase1Choice: cloned.pendingPhase1Choice ?? null,
       arenaPacingEnabled: options?.enableArenaPacing ?? false,

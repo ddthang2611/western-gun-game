@@ -216,6 +216,7 @@ const CARD_DEFINITIONS: CardDefinition[] = [
   }),
   def("GENERAL STORE", "HAND", {
     targeting: { scope: "ALL_LIVING", distance: "NONE" },
+    checkApacheKid: true,
   }),
   def("BEER", "HAND", {
     targeting: { scope: "SELF", distance: "NONE", allowSelf: true },

@@ -22,8 +22,11 @@ import {
 
 export class ReactionResolver {
   // Remove dead or inapplicable reactions
-  public static pruneStaleReactions(state: SimulationState): void {
-    pruneStaleReactions(state);
+  public static pruneStaleReactions(
+    state: SimulationState,
+    events?: DomainEvent[]
+  ): void {
+    pruneStaleReactions(state, events);
   }
 
   // Resolve Barrel or Jourdonnais check outcome
@@ -97,20 +100,20 @@ export class ReactionResolver {
     if (customHandler) {
       const customRes = customHandler(ctx);
       if (customRes) {
-        pruneStaleReactions(state);
+        pruneStaleReactions(state, customRes.events);
         return customRes;
       }
     }
 
     if (reaction.type === "NEAR_DEATH_RESCUE") {
       const rescueRes = resolveNearDeathRescue(ctx);
-      pruneStaleReactions(state);
+      pruneStaleReactions(state, rescueRes.events);
       return rescueRes;
     }
 
     if (reaction.type === "EVENT_DALTONS_DISCARD") {
       const daltonsRes = resolveDaltonsDiscard(ctx);
-      pruneStaleReactions(state);
+      pruneStaleReactions(state, daltonsRes.events);
       return daltonsRes;
     }
 

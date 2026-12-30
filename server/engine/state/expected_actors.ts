@@ -31,6 +31,14 @@ export function getExpectedActorIdsFromSimState(simState: SimulationState): stri
   });
   if (liveReaction) return [liveReaction.targetPlayerId];
 
+  if (simState.pendingAoeQueue) {
+    const nextTargetId = simState.pendingAoeQueue.remainingTargetIds.find((id) => {
+      const target = simState.players.get(id);
+      return Boolean(target && !target.isDead);
+    });
+    if (nextTargetId) return [nextTargetId];
+  }
+
   if (simState.pendingTurnStartChoice) {
     return [simState.pendingTurnStartChoice.playerId];
   }
