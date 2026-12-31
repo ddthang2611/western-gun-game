@@ -138,8 +138,8 @@ export function useLobbySession({
       setIsDbLocked(locked);
 
       if (Array.isArray(data.lanIps)) {
-        const port = data.port || window.location.port || 2611;
-        setLanUrls(data.lanIps.map((ip: string) => `http://${ip}:${port}`));
+        const port = data.port || window.location.port;
+        setLanUrls(data.lanIps.map((ip: string) => (port ? `http://${ip}:${port}` : `http://${ip}`)));
       }
       if (Array.isArray(data.expansionCatalog)) {
         setStatusExpansions(data.expansionCatalog);

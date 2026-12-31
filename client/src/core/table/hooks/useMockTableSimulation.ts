@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
-  ArenaCardEntry,
-  ArenaChainState,
   Card,
   Character,
   EquipmentSlot,
@@ -9,23 +7,30 @@ import type {
   GreenCard,
   TableState,
 } from "@core/domain/types";
-import type { SelectedTargetCard } from "../modals/types";
-import {
-  buildMockDrawCheckDrafts,
-  buildMockDynamiteCheckDrafts,
-  buildMockJailCheckDrafts,
-} from "@data/mock/mockDevScenarios";
+import { buildMockDrawCheckDrafts } from "@core/mock/mockDevScenarios";
 import {
   createMockTableState,
+  initialMyCharacters,
   initialMyEquipments,
   initialMyGreenCards,
   initialMyHand,
-  initialMyCharacters,
   type MockPlayerCount,
-} from "@data/mock/mockGameTable";
-import { resolveEquipmentSlotKey } from "@core/domain/equipments";
-import { TARGETED_SINGLE_CARDS } from "../utils/cardRules";
-import type { SkillModeType } from "../utils/tableSelectors";
+} from "@core/mock/mockGameTable";
+import {
+  IDLE_ARENA,
+  applyManipulationToPlayers,
+  buildArenaEntries,
+  buildDefenseCardDraft,
+  computeInitialHp,
+  resolveMockEndTurnTransition,
+  resolveMockGreenCardTransition,
+  resolveMockHandCardTransition,
+  resolveMockSkillTransition,
+  type MockArenaEntryDraft,
+  type MockTransitionEffect,
+} from "@core/mock/mockSimulationHelpers";
+import type { SelectedTargetCard } from "../modals/types";
+import type { SkillModeType } from "../selectors/tableViewModel";
 
 export interface UseMockTableSimulationParams {
   externalCharacters?: Character[];
@@ -33,13 +38,7 @@ export interface UseMockTableSimulationParams {
   showError: (message: string) => void;
 }
 
-const IDLE_ARENA: ArenaChainState = {
-  chainId: "",
-  status: "IDLE",
-  entries: [],
-};
-
-// Isolate offline /dev-test mock simulation using the same ArenaChain pipeline as live server
+// Isolate offline /dev-test mock simulation on ArenaChain pipeline
 export function useMockTableSimulation({
   externalCharacters,
   playerCount = 4,
@@ -53,18 +52,14 @@ export function useMockTableSimulation({
   const [myCharacters, setMyCharacters] = useState<Character[]>(
     () => externalCharacters || initialMyCharacters
   );
-  const [myHp, setMyHp] = useState(() =>
-    externalCharacters && externalCharacters.length > 0
-      ? Math.min(...externalCharacters.map((c) => c.baseHp))
-      : 4
-  );
+  const [myHp, setMyHp] = useState(() => computeInitialHp(externalCharacters));
   const [myMaxHp, setMyMaxHp] = useState(() =>
-    externalCharacters && externalCharacters.length > 0
-      ? Math.min(...externalCharacters.map((c) => c.baseHp))
-      : 4
+    computeInitialHp(externalCharacters)
   );
-  const [myEquipments, setMyEquipments] = useState<EquipmentSlot>(initialMyEquipments);
-  const [myGreenCards, setMyGreenCards] = useState<GreenCard[]>(initialMyGreenCards);
+  const [myEquipments, setMyEquipments] =
+    useState<EquipmentSlot>(initialMyEquipments);
+  const [myGreenCards, setMyGreenCards] =
+    useState<GreenCard[]>(initialMyGreenCards);
   const [myJudgements, setMyJudgements] = useState({
     hasJail: false,
     hasDynamite: false,
@@ -83,9 +78,7 @@ export function useMockTableSimulation({
 
   const showMockArenaChain = useCallback(
     (
-      drafts: Array<
-        Omit<ArenaCardEntry, "id" | "stepIndex" | "batchIndex" | "addedAt">
-      >,
+      drafts: MockArenaEntryDraft[],
       holdMs = 1350,
       onCleared?: () => void
     ) => {
@@ -95,14 +88,7 @@ export function useMockTableSimulation({
       }
       chainSeqRef.current += 1;
       const chainId = `mock_chain_${chainSeqRef.current}`;
-      const now = Date.now();
-      const entries: ArenaCardEntry[] = drafts.map((d, idx) => ({
-        ...d,
-        id: `${chainId}_s${idx}`,
-        stepIndex: idx,
-        batchIndex: 0,
-        addedAt: now,
-      }));
+      const entries = buildArenaEntries(chainId, drafts, Date.now());
       setState((prev) => ({
         ...prev,
         arenaChain: {
@@ -114,68 +100,46 @@ export function useMockTableSimulation({
       }));
       settleTimerRef.current = window.setTimeout(() => {
         settleTimerRef.current = null;
-        setState((prev) => ({
-          ...prev,
-          arenaChain: IDLE_ARENA,
-        }));
+        setState((prev) => ({ ...prev, arenaChain: IDLE_ARENA }));
         onCleared?.();
       }, holdMs);
     },
     []
   );
 
-  const applyMockManipulation = useCallback(
-    (
-      targetPlayerId: string,
-      chosen: Pick<SelectedTargetCard, "region" | "cardId" | "label">,
-      isSteal: boolean,
-      actionName: string
-    ) => {
+  const commitTransition = useCallback(
+    (effect: MockTransitionEffect) => {
+      if (effect.nextHp !== undefined) setMyHp(effect.nextHp);
+      if (effect.nextHand !== undefined) setMyHand(effect.nextHand);
+      if (effect.nextGreenCards !== undefined) {
+        setMyGreenCards(effect.nextGreenCards);
+      }
+      if (effect.nextEquipments !== undefined) {
+        setMyEquipments(effect.nextEquipments);
+      }
+      if (effect.drafts && effect.drafts.length > 0) {
+        const discardCard = effect.discardOnClear;
+        showMockArenaChain(
+          effect.drafts,
+          effect.holdMs ?? 1450,
+          discardCard
+            ? () => {
+                setState((prev) => ({
+                  ...prev,
+                  discardCount: prev.discardCount + 1,
+                  topDiscard: discardCard,
+                }));
+              }
+            : undefined
+        );
+      }
       setState((prev) => ({
         ...prev,
-        players: prev.players.map((p) => {
-          if (p.id !== targetPlayerId) return p;
-          const nextEquip = { ...p.equipments };
-          let nextHandCount = p.handCount;
-          let nextGreen = p.greenCards;
-          let nextHasJail = p.hasJail;
-          let nextHasDyn = p.hasDynamite;
-          let nextJudgements = p.judgements;
-
-          if (chosen.region === "hand" && nextHandCount > 0) {
-            nextHandCount -= 1;
-          } else if (chosen.region === "equipment" && chosen.cardId) {
-            if (nextEquip.weapon?.id === chosen.cardId) delete nextEquip.weapon;
-            else if (nextEquip.horseDef?.id === chosen.cardId) delete nextEquip.horseDef;
-            else if (nextEquip.horseOff?.id === chosen.cardId) delete nextEquip.horseOff;
-            else if (nextEquip.barrel?.id === chosen.cardId) delete nextEquip.barrel;
-            else if (nextEquip.extra?.id === chosen.cardId) delete nextEquip.extra;
-          } else if (chosen.region === "green" && chosen.cardId) {
-            nextGreen = nextGreen.filter((g) => g.id !== chosen.cardId);
-          } else if (chosen.region === "judgement" && chosen.cardId) {
-            if (chosen.cardId === "jail") nextHasJail = false;
-            if (chosen.cardId === "dynamite") nextHasDyn = false;
-            if (nextJudgements) {
-              nextJudgements = nextJudgements.filter((j) => j.id !== chosen.cardId);
-            }
-          }
-          return {
-            ...p,
-            handCount: nextHandCount,
-            equipments: nextEquip,
-            greenCards: nextGreen,
-            hasJail: nextHasJail,
-            hasDynamite: nextHasDyn,
-            judgements: nextJudgements,
-          };
-        }),
-        combatLog: [
-          `${actionName}: ${isSteal ? "Steal" : "Discard"} ${chosen.label}`,
-          ...prev.combatLog,
-        ],
+        players: effect.nextPlayers ?? prev.players,
+        combatLog: [effect.logLine, ...prev.combatLog],
       }));
     },
-    []
+    [showMockArenaChain]
   );
 
   const confirmMockManipulationPicker = useCallback(
@@ -193,7 +157,14 @@ export function useMockTableSimulation({
         : myGreenCards.find((g) => g.id === sourceGreenCardId)?.card;
       const targetPlayer = state.players.find((p) => p.id === targetId);
 
-      applyMockManipulation(targetId, chosen, isSteal, cardName);
+      setState((prev) => ({
+        ...prev,
+        players: applyManipulationToPlayers(prev.players, targetId, chosen),
+        combatLog: [
+          `${cardName}: ${isSteal ? "Steal" : "Discard"} ${chosen.label}`,
+          ...prev.combatLog,
+        ],
+      }));
       if (selectedCardId) {
         const removed = new Set([selectedCardId, ...discardCostIds]);
         setMyHand((prev) => prev.filter((c) => !removed.has(c.id)));
@@ -220,14 +191,7 @@ export function useMockTableSimulation({
         );
       }
     },
-    [
-      applyMockManipulation,
-      myGreenCards,
-      myHand,
-      showMockArenaChain,
-      state.myPlayerId,
-      state.players,
-    ]
+    [myGreenCards, myHand, showMockArenaChain, state.myPlayerId, state.players]
   );
 
   const confirmMockSkill = useCallback(
@@ -236,168 +200,40 @@ export function useMockTableSimulation({
       skillDiscardIds: string[],
       selectedTargetId: string | null
     ): boolean => {
-      if (skillMode === "CHUCK_WENGAM_SACRIFICE") {
-        if (myHp <= 1) {
-          showError("Cannot sacrifice your last HP.");
-          return false;
-        }
-        setMyHp((prev) => prev - 1);
-        setState((prev) => ({
-          ...prev,
-          combatLog: ["Chuck Wengam: -1 HP, Draw 2", ...prev.combatLog],
-        }));
-        return true;
+      const result = resolveMockSkillTransition({
+        skillMode,
+        skillDiscardIds,
+        selectedTargetId,
+        myHand,
+        myHp,
+        myMaxHp,
+        myPlayerId: state.myPlayerId,
+        players: state.players,
+      });
+      if (!result.ok || !result.effect) {
+        if (result.error) showError(result.error);
+        return false;
       }
-
-      if (skillMode === "JOSE_DELGADO_DRAW") {
-        const chosenCard = myHand.find((c) => c.id === skillDiscardIds[0]);
-        if (!chosenCard || chosenCard.border !== "blue") {
-          showError("Select a blue card for Jose Delgado.");
-          return false;
-        }
-        setMyHand((prev) => prev.filter((c) => c.id !== chosenCard.id));
-        showMockArenaChain(
-          [
-            {
-              kind: "EXTRA_COST",
-              card: chosenCard,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND",
-              destinationZone: "DISCARD",
-              actionLabel: "Jose Delgado (+2)",
-              vfxType: "draw",
-            },
-          ],
-          1350
-        );
-        setState((prev) => ({
-          ...prev,
-          combatLog: [`Jose Delgado: -${chosenCard.name}, Draw 2`, ...prev.combatLog],
-        }));
-        return true;
-      }
-
-      if (skillMode === "SID_KETCHUM_HEAL") {
-        if (skillDiscardIds.length !== 2) {
-          showError("Select 2 cards from your hand for Sid Ketchum.");
-          return false;
-        }
-        const chosenIds = skillDiscardIds.slice(0, 2);
-        const discarded = myHand.filter((c) => chosenIds.includes(c.id));
-        setMyHand((prev) => prev.filter((c) => !chosenIds.includes(c.id)));
-        setMyHp((prev) => Math.min(prev + 1, myMaxHp));
-        showMockArenaChain(
-          discarded.map((c, idx) => ({
-            kind: "EXTRA_COST",
-            card: c,
-            actorPlayerId: state.myPlayerId,
-            actorPlayerName: "You",
-            originZone: "HAND",
-            destinationZone: "DISCARD",
-            actionLabel: "Sid Ketchum (+1 HP)",
-            vfxType: idx === 0 ? "heal" : undefined,
-            vfxTargetId: idx === 0 ? state.myPlayerId : undefined,
-          })),
-          1700
-        );
-        setState((prev) => ({
-          ...prev,
-          combatLog: ["Sid Ketchum: +1 HP", ...prev.combatLog],
-        }));
-        return true;
-      }
-
-      if (skillMode === "DOC_HOLYDAY_BANG") {
-        if (skillDiscardIds.length < 2) {
-          showError("Select 2 cards from your hand to discard for Doc Holyday.");
-          return false;
-        }
-        if (!selectedTargetId) {
-          showError("Select a target opponent to shoot.");
-          return false;
-        }
-        const discarded = myHand.filter((c) => skillDiscardIds.includes(c.id)).slice(0, 2);
-        const target = state.players.find((p) => p.id === selectedTargetId);
-        setMyHand((prev) => prev.filter((c) => !skillDiscardIds.includes(c.id)));
-        showMockArenaChain(
-          discarded.map((c, idx) => ({
-            kind: idx === 0 ? "PLAYED_CARD" : "EXTRA_COST",
-            card: c,
-            actorPlayerId: state.myPlayerId,
-            actorPlayerName: "You",
-            targetPlayerId: selectedTargetId,
-            targetPlayerName: target?.name,
-            originZone: "HAND",
-            destinationZone: "DISCARD",
-            actionLabel: "Doc Holyday BANG!",
-            vfxType: idx === 0 ? "bullet" : undefined,
-            vfxTargetId: idx === 0 ? selectedTargetId : undefined,
-          })),
-          1750
-        );
-        setState((prev) => ({
-          ...prev,
-          combatLog: ["Doc Holyday: BANG!", ...prev.combatLog],
-        }));
-        return true;
-      }
-
-      return false;
+      commitTransition(result.effect);
+      return true;
     },
-    [myHand, myHp, myMaxHp, showError, showMockArenaChain, state.myPlayerId, state.players]
+    [commitTransition, myHand, myHp, myMaxHp, showError, state.myPlayerId, state.players]
   );
 
   const playMockGreenCard = useCallback(
     (selectedGreenCard: GreenCard, selectedTargetId: string | null) => {
-      const gName = selectedGreenCard.card.name;
-      const target = selectedTargetId
-        ? state.players.find((p) => p.id === selectedTargetId)
-        : undefined;
-      let vfxType: ArenaCardEntry["vfxType"] = "bullet";
-      let vfxTargetId: string | undefined = selectedTargetId || undefined;
-      let vfxAoe = false;
-
-      if (TARGETED_SINGLE_CARDS.has(gName) && selectedTargetId) {
-        vfxType = "bullet";
-      } else if (gName === "CANTEEN") {
-        setMyHp((prev) => Math.min(prev + 1, myMaxHp));
-        vfxType = "heal";
-        vfxTargetId = state.myPlayerId;
-      } else if (gName === "PONY EXPRESS") {
-        vfxType = "draw";
-        vfxTargetId = undefined;
-      } else {
-        vfxType = "bullet";
-        vfxAoe = true;
-      }
-
-      setMyGreenCards((prev) => prev.filter((g) => g.id !== selectedGreenCard.id));
-      showMockArenaChain(
-        [
-          {
-            kind: "PLAYED_CARD",
-            card: selectedGreenCard.card,
-            actorPlayerId: state.myPlayerId,
-            actorPlayerName: "You",
-            targetPlayerId: target?.id,
-            targetPlayerName: target?.name,
-            originZone: "GREEN",
-            destinationZone: "DISCARD",
-            actionLabel: target ? `${gName} -> ${target.name}` : gName,
-            vfxType,
-            vfxTargetId,
-            vfxAoe,
-          },
-        ],
-        1450
-      );
-      setState((prev) => ({
-        ...prev,
-        combatLog: [`You: ${gName}`, ...prev.combatLog],
-      }));
+      const effect = resolveMockGreenCardTransition({
+        selectedGreenCard,
+        selectedTargetId,
+        myGreenCards,
+        myHp,
+        myMaxHp,
+        myPlayerId: state.myPlayerId,
+        players: state.players,
+      });
+      commitTransition(effect);
     },
-    [myMaxHp, showMockArenaChain, state.myPlayerId, state.players]
+    [commitTransition, myGreenCards, myHp, myMaxHp, state.myPlayerId, state.players]
   );
 
   const playMockHandCard = useCallback(
@@ -406,337 +242,83 @@ export function useMockTableSimulation({
       discardCostIds: string[],
       selectedTargetId: string | null
     ): boolean => {
-      if (selectedCard.border === "green") {
-        if (myGreenCards.length >= 10) {
-          showError("Green-Delay Grid is full (max 10 cards).");
-          return false;
-        }
-        setMyGreenCards((prev) => [
-          ...prev,
-          { id: `g_${Date.now()}`, card: selectedCard, isDelay: true },
-        ]);
-        setMyHand((prev) => prev.filter((c) => c.id !== selectedCard.id));
-        showMockArenaChain(
-          [
-            {
-              kind: "EQUIP_PLACEMENT",
-              card: selectedCard,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND",
-              destinationZone: "GREEN",
-              destinationPlayerId: state.myPlayerId,
-              actionLabel: `Place ${selectedCard.name}`,
-            },
-          ],
-          1450
-        );
-        setState((prev) => ({
-          ...prev,
-          combatLog: [`Set: ${selectedCard.name}`, ...prev.combatLog],
-        }));
-        return true;
+      const result = resolveMockHandCardTransition({
+        selectedCard,
+        discardCostIds,
+        selectedTargetId,
+        myHand,
+        myGreenCards,
+        myEquipments,
+        myHp,
+        myMaxHp,
+        myPlayerId: state.myPlayerId,
+        players: state.players,
+      });
+      if (!result.ok || !result.effect) {
+        if (result.error) showError(result.error);
+        return false;
       }
-
-      const removedIds = new Set([selectedCard.id, ...discardCostIds]);
-      const extraCards = myHand.filter((c) => discardCostIds.includes(c.id));
-
-      if (
-        selectedCard.name === "BEER" ||
-        selectedCard.name === "WHISKY" ||
-        selectedCard.name === "TEQUILA"
-      ) {
-        const healAmt = selectedCard.name === "WHISKY" ? 2 : 1;
-        const healTarget =
-          selectedCard.name === "TEQUILA" && selectedTargetId
-            ? selectedTargetId
-            : state.myPlayerId;
-        if (healTarget === state.myPlayerId) {
-          setMyHp((prev) => Math.min(prev + healAmt, myMaxHp));
-        }
-        setMyHand((prev) => prev.filter((c) => !removedIds.has(c.id)));
-        showMockArenaChain(
-          [
-            {
-              kind: "PLAYED_CARD",
-              card: selectedCard,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND",
-              destinationZone: "DISCARD",
-              actionLabel: `${selectedCard.name} (+${healAmt} HP)`,
-              vfxType: "heal",
-              vfxTargetId: healTarget,
-            },
-            ...extraCards.map((c) => ({
-              kind: "EXTRA_COST" as const,
-              card: c,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND" as const,
-              destinationZone: "DISCARD" as const,
-              actionLabel: `Cost (${c.name})`,
-            })),
-          ],
-          1450
-        );
-        setState((prev) => ({
-          ...prev,
-          players:
-            selectedCard.name === "TEQUILA" && healTarget !== state.myPlayerId
-              ? prev.players.map((p) =>
-                  p.id === healTarget
-                    ? { ...p, hp: Math.min(p.hp + healAmt, p.maxHp) }
-                    : p
-                )
-              : prev.players,
-          combatLog: [`You: ${selectedCard.name} (+${healAmt} HP)`, ...prev.combatLog],
-        }));
-        return true;
-      }
-
-      if (selectedCard.name === "SALOON") {
-        setMyHp((prev) => Math.min(prev + 1, myMaxHp));
-        setMyHand((prev) => prev.filter((c) => !removedIds.has(c.id)));
-        showMockArenaChain(
-          [
-            {
-              kind: "PLAYED_CARD",
-              card: selectedCard,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND",
-              destinationZone: "DISCARD",
-              actionLabel: "SALOON (+1 HP All)",
-              vfxType: "heal",
-              vfxAoe: true,
-            },
-          ],
-          1450
-        );
-        setState((prev) => ({
-          ...prev,
-          combatLog: ["You: SALOON (+1 HP all)", ...prev.combatLog],
-        }));
-        return true;
-      }
-
-      if (
-        selectedCard.name === "GATLING" ||
-        selectedCard.name === "INDIANS!" ||
-        selectedCard.name === "BRAWL"
-      ) {
-        setMyHand((prev) => prev.filter((c) => !removedIds.has(c.id)));
-        showMockArenaChain(
-          [
-            {
-              kind: "PLAYED_CARD",
-              card: selectedCard,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND",
-              destinationZone: "DISCARD",
-              actionLabel: selectedCard.name,
-              vfxType: "bullet",
-              vfxAoe: true,
-            },
-            ...extraCards.map((c) => ({
-              kind: "EXTRA_COST" as const,
-              card: c,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND" as const,
-              destinationZone: "DISCARD" as const,
-              actionLabel: `Cost (${c.name})`,
-            })),
-          ],
-          1550
-        );
-        setState((prev) => ({
-          ...prev,
-          combatLog: [`You: ${selectedCard.name}`, ...prev.combatLog],
-        }));
-        return true;
-      }
-
-      if (selectedCard.border === "blue") {
-        const slotKey = resolveEquipmentSlotKey(selectedCard);
-        setMyEquipments((prev) => {
-          if (slotKey === "weapon") return { ...prev, weapon: selectedCard };
-          if (slotKey === "barrel") return { ...prev, barrel: selectedCard };
-          if (slotKey === "horseDef") return { ...prev, horseDef: selectedCard };
-          if (slotKey === "horseOff") return { ...prev, horseOff: selectedCard };
-          const extras = [...(prev.extras || []), selectedCard];
-          return { ...prev, extra: extras[0], extras };
-        });
-        setMyHand((prev) => prev.filter((c) => !removedIds.has(c.id)));
-        showMockArenaChain(
-          [
-            {
-              kind: "EQUIP_PLACEMENT",
-              card: selectedCard,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND",
-              destinationZone: "EQUIPMENT",
-              destinationPlayerId: state.myPlayerId,
-              destinationSlotKey: slotKey,
-              actionLabel: `Equip ${selectedCard.name}`,
-            },
-          ],
-          1450
-        );
-        setState((prev) => ({
-          ...prev,
-          combatLog: [`Equip: ${selectedCard.name}`, ...prev.combatLog],
-        }));
-        return true;
-      }
-
-      if (
-        selectedCard.name === "BANG!" ||
-        selectedCard.name === "SPRINGFIELD" ||
-        selectedCard.name === "PUNCH"
-      ) {
-        if (!selectedTargetId) {
-          showError(`Select a target opponent for ${selectedCard.name}.`);
-          return false;
-        }
-        const target = state.players.find((p) => p.id === selectedTargetId);
-        if (!target) return false;
-
-        setMyHand((prev) => prev.filter((c) => !removedIds.has(c.id)));
-        showMockArenaChain(
-          [
-            {
-              kind: "PLAYED_CARD",
-              card: selectedCard,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              targetPlayerId: target.id,
-              targetPlayerName: target.name,
-              originZone: "HAND",
-              destinationZone: "DISCARD",
-              actionLabel: `${selectedCard.name} -> ${target.name}`,
-              vfxType: "bullet",
-              vfxTargetId: target.id,
-            },
-            ...extraCards.map((c) => ({
-              kind: "EXTRA_COST" as const,
-              card: c,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND" as const,
-              destinationZone: "DISCARD" as const,
-              actionLabel: `Cost (${c.name})`,
-            })),
-          ],
-          1850,
-          () => {
-            setState((prev) => ({
-              ...prev,
-              discardCount: prev.discardCount + 1,
-              topDiscard: selectedCard,
-            }));
-          }
-        );
-        setState((prev) => ({
-          ...prev,
-          combatLog: [`You -> ${target.name}: ${selectedCard.name}`, ...prev.combatLog],
-        }));
-        return true;
-      }
-
-      setMyHand((prev) => prev.filter((c) => !removedIds.has(c.id)));
-      showMockArenaChain(
-        [
-          {
-            kind: "PLAYED_CARD",
-            card: selectedCard,
-            actorPlayerId: state.myPlayerId,
-            actorPlayerName: "You",
-            originZone: "HAND",
-            destinationZone: "DISCARD",
-            actionLabel: selectedCard.name,
-          },
-        ],
-        1400
-      );
-      setState((prev) => ({
-        ...prev,
-        combatLog: [`You: ${selectedCard.name}`, ...prev.combatLog],
-      }));
+      commitTransition(result.effect);
       return true;
     },
     [
-      myGreenCards.length,
+      commitTransition,
+      myEquipments,
+      myGreenCards,
       myHand,
+      myHp,
       myMaxHp,
       showError,
-      showMockArenaChain,
       state.myPlayerId,
       state.players,
     ]
   );
 
   const endMockTurn = useCallback(() => {
-    const judgeDrafts: Array<
-      Omit<ArenaCardEntry, "id" | "stepIndex" | "batchIndex" | "addedAt">
-    > = [];
-
-    if (myJudgements.hasDynamite) {
-      const isExploded = Math.random() < 0.25;
-      judgeDrafts.push(
-        ...buildMockDynamiteCheckDrafts(state.myPlayerId, isExploded)
-      );
-      if (isExploded) {
-        setMyHp((h) => Math.max(0, h - 3));
-        setMyJudgements((j) => ({ ...j, hasDynamite: false }));
-      }
+    const { judgeDrafts, dynamiteExploded, clearJail } =
+      resolveMockEndTurnTransition(state.myPlayerId, myJudgements);
+    if (dynamiteExploded) {
+      setMyHp((h) => Math.max(0, h - 3));
+      setMyJudgements((j) => ({ ...j, hasDynamite: false }));
     }
-
-    if (myJudgements.hasJail) {
-      const isEscaped = Math.random() < 0.25;
-      judgeDrafts.push(
-        ...buildMockJailCheckDrafts(state.myPlayerId, isEscaped)
-      );
+    if (clearJail) {
       setMyJudgements((j) => ({ ...j, hasJail: false }));
     }
-
     setState((prev) => ({
       ...prev,
       currentPhase: 2,
       combatLog: ["End Turn", ...prev.combatLog],
     }));
-
     if (judgeDrafts.length > 0) {
       showMockArenaChain(judgeDrafts, 2200);
     }
-
     setMyGreenCards((prev) => prev.map((g) => ({ ...g, isDelay: false })));
-  }, [myJudgements.hasDynamite, myJudgements.hasJail, showMockArenaChain, state.myPlayerId]);
+  }, [myJudgements, showMockArenaChain, state.myPlayerId]);
 
-  const resetMockWithCharacters = useCallback((selectedCharacters: Character[]) => {
-    if (selectedCharacters.length === 0) return;
-    setMyCharacters(selectedCharacters);
-    const minBaseHp = Math.min(...selectedCharacters.map((c) => c.baseHp));
-    setMyHp(minBaseHp);
-    setMyMaxHp(minBaseHp);
-    setMyHand(initialMyHand);
-    setMyEquipments(initialMyEquipments);
-    setMyGreenCards(initialMyGreenCards);
-    setState((prev) => ({
-      ...prev,
-      inFlightCards: [],
-      arenaChain: IDLE_ARENA,
-      combatLog: [
-        `[${new Date().toLocaleTimeString()}] Reset mock data with characters: ${selectedCharacters
-          .map((c) => c.name)
-          .join(" & ")}.`,
-        ...prev.combatLog,
-      ],
-    }));
-  }, []);
+  const resetMockWithCharacters = useCallback(
+    (selectedCharacters: Character[]) => {
+      if (selectedCharacters.length === 0) return;
+      const minBaseHp = computeInitialHp(selectedCharacters);
+      setMyCharacters(selectedCharacters);
+      setMyHp(minBaseHp);
+      setMyMaxHp(minBaseHp);
+      setMyHand(initialMyHand);
+      setMyEquipments(initialMyEquipments);
+      setMyGreenCards(initialMyGreenCards);
+      setState((prev) => ({
+        ...prev,
+        inFlightCards: [],
+        arenaChain: IDLE_ARENA,
+        combatLog: [
+          `[${new Date().toLocaleTimeString()}] Reset mock data with characters: ${selectedCharacters
+            .map((c) => c.name)
+            .join(" & ")}.`,
+          ...prev.combatLog,
+        ],
+      }));
+    },
+    []
+  );
 
   const resolveMockDrawCheck = useCallback(
     (source: "BARREL" | "JOURDONNAIS") => {
@@ -773,17 +355,7 @@ export function useMockTableSimulation({
       setMyHand((prev) => prev.filter((c) => c.id !== cardId));
       if (card) {
         showMockArenaChain(
-          [
-            {
-              kind: "DEFENSE_CARD",
-              card,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "HAND",
-              destinationZone: "DISCARD",
-              actionLabel: card.name,
-            },
-          ],
+          [buildDefenseCardDraft(card, state.myPlayerId, "HAND", card.name)],
           1500
         );
       }
@@ -805,15 +377,12 @@ export function useMockTableSimulation({
       if (entry) {
         showMockArenaChain(
           [
-            {
-              kind: "DEFENSE_CARD",
-              card: entry.card,
-              actorPlayerId: state.myPlayerId,
-              actorPlayerName: "You",
-              originZone: "GREEN",
-              destinationZone: "DISCARD",
-              actionLabel: `${entry.card.name} (Missed!)`,
-            },
+            buildDefenseCardDraft(
+              entry.card,
+              state.myPlayerId,
+              "GREEN",
+              `${entry.card.name} (Missed!)`
+            ),
           ],
           1500
         );

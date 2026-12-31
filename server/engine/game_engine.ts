@@ -7,17 +7,17 @@ import {
 } from "./types/state";
 import { EngineCard, EngineEventCard } from "./types/cards";
 import { PlayerCommand, CommandResult, DomainEvent } from "./types/actions";
-import { DeckManager } from "./deck/deck_manager";
-import { SetupDealer } from "./deck/setup_dealer";
-import { TurnManager } from "./phases/turn_manager";
-import { EventEngine } from "./events/event_engine";
-import { filterActiveExpansions } from "./events/expansion_config";
-import { FogOfWarFilter, FilteredWorldSnapshot } from "./state/fog_of_war";
-import { WinConditionEvaluator } from "./elimination/win_condition";
-import { InteractManager } from "./interact/interact_manager";
-import { AoePipeline } from "./interact/pipeline/aoe_pipeline";
-import { ArenaChainManager } from "./arena/arena_chain_manager";
-import { SkillRegistry } from "./cards/skill_registry";
+import { DeckManager } from "./core/deck/deck_manager";
+import { SetupDealer } from "./core/deck/setup_dealer";
+import { TurnManager } from "./core/phases/turn_manager";
+import { EventEngine } from "./rules/events/event_engine";
+import { filterActiveExpansions } from "./rules/expansions/expansion_manifest";
+import { FogOfWarFilter, FilteredWorldSnapshot } from "./core/state/fog_of_war";
+import { WinConditionEvaluator } from "./core/elimination/win_condition";
+import { InteractManager } from "./rules/interact/interact_manager";
+import { AoePipeline } from "./rules/interact/pipeline/aoe_pipeline";
+import { ArenaChainManager } from "./core/arena/arena_chain_manager";
+import { SkillRegistry } from "./rules/cards/skill_registry";
 
 export interface GameEngineOptions {
   defaultEnableCharacterSelect?: boolean;

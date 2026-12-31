@@ -15,7 +15,7 @@ import type {
   SelectedTargetCard,
 } from "../modals/types";
 import type { GameEventMessage } from "../utils/gameEventChoreography";
-import type { SkillModeType } from "../utils/tableSelectors";
+import type { SkillModeType } from "../selectors/tableViewModel";
 
 export interface MockModalHandlers {
   resetMockWithCharacters: (characters: Character[]) => void;

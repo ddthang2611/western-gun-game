@@ -2,18 +2,18 @@ import React, { useState } from "react";
 import type { Character } from "@core/domain/types";
 import type { DevForcedModalType } from "@core/table/modals/types";
 import { BulletMeter, LanguageSwitcher } from "@shared-ui/primitives";
-import { allMockCharacters } from "@data/mock/mockCharacters";
+import { allMockCharacters } from "@core/mock/mockCharacters";
 import {
   initialMyCharacters,
   type MockPlayerCount,
-} from "@data/mock/mockGameTable";
+} from "@core/mock/mockGameTable";
 import {
   mockEventPreviewCatalog,
   mockGameOver,
   mockGeneralStore,
   mockPendingReaction,
   type MockEventPreviewEntry,
-} from "@data/mock/mockDevScenarios";
+} from "@core/mock/mockDevScenarios";
 import { MockDesktopGameTable } from "./MockDesktopGameTable";
 import "../DesktopLobby/DesktopLobby.scss";
 import "./DesktopDevTest.scss";

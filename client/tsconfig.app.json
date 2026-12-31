@@ -23,8 +23,7 @@
       "@shared-ui/*": ["./src/shared-ui/*"],
       "@desktop/*": ["./src/platforms/desktop/*"],
       "@mobile/*": ["./src/platforms/mobile/*"],
-      "@shared/*": ["../shared/*"],
-      "@data/*": ["../data/*"]
+      "@shared/*": ["../shared/*"]
     },
 
     /* Linting */
@@ -32,5 +31,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "../data/mock", "../shared"]
+  "include": ["src", "../shared"]
 }

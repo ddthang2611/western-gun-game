@@ -17,6 +17,33 @@ if (fs.existsSync(configJsonPath)) {
   }
 }
 
+function cleanEnvSecret(value: string | undefined, placeholder: string): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed === placeholder) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+function parseDevClientPorts(): string[] {
+  const raw = process.env.DEV_CLIENT_PORTS || "";
+  const ports = new Set(
+    raw
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => /^\d+$/.test(item))
+  );
+  const viteDevPort = process.env.VITE_DEV_PORT?.trim();
+  if (viteDevPort && /^\d+$/.test(viteDevPort)) {
+    ports.add(viteDevPort);
+  }
+  if (ports.size === 0) {
+    ports.add("5173");
+    ports.add("4173");
+  }
+  return Array.from(ports);
+}
+
 export const CONFIG = {
   HOST: process.env.HOST || fileConfig.server?.host || "0.0.0.0",
   PORT: Number(process.env.PORT || fileConfig.server?.port || 2611),
@@ -29,8 +56,10 @@ export const CONFIG = {
     BASE_DIR,
     process.env.RUNTIME_DB_PATH || fileConfig.database?.runtime_path || "./data/western_gun_runtime.db"
   ),
-  DB_SECRET_KEY: process.env.DB_SECRET_KEY,
-  SESSION_HMAC_SECRET: process.env.SESSION_HMAC_SECRET,
+  DB_SECRET_KEY: cleanEnvSecret(process.env.DB_SECRET_KEY, "YOUR_SECRET_KEY_HERE"),
+  SESSION_HMAC_SECRET: cleanEnvSecret(process.env.SESSION_HMAC_SECRET, "YOUR_RANDOM_HMAC_SECRET_HERE"),
+  MIN_PLAYERS: Number(process.env.MIN_PLAYERS || fileConfig.game_rules?.min_players || 3),
+  DEV_CLIENT_PORTS: parseDevClientPorts(),
   CLOUDFLARED_SHA256: process.env.CLOUDFLARED_SHA256 || fileConfig.server?.cloudflared_sha256,
   ENABLE_TUNNEL:
     process.argv.includes("--tunnel") ||

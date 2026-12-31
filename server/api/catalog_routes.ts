@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { isDatabaseUnlocked, unlockCatalogDatabaseAsync } from "../db/database";
 import { CatalogRepository } from "../db/catalog_repository";
-import { LobbyManager } from "../ws/lobby_handler";
+import { LobbyManager } from "../orchestration/lobby/lobby_handler";
 import { RateLimiter } from "./rate_limiter";
 import { getClientIp } from "./request_utils";
 

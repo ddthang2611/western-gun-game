@@ -9,12 +9,12 @@ import type { DevForcedModalType } from "@core/table/modals/types";
 import type { TableSessionController } from "@core/table/types/tableSession";
 import { useMockTableSimulation } from "@core/table/hooks/useMockTableSimulation";
 import { useTableUi } from "@core/table/hooks/useTableUi";
-import type { MockEventPreviewEntry } from "@data/mock/mockDevScenarios";
+import type { MockEventPreviewEntry } from "@core/mock/mockDevScenarios";
 import {
   initialMockState,
   mockCandidateCharacters,
   type MockPlayerCount,
-} from "@data/mock/mockGameTable";
+} from "@core/mock/mockGameTable";
 import { DesktopGameTable } from "../DesktopGameTable/DesktopGameTable";
 
 export interface MockDesktopGameTableProps {

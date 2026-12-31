@@ -567,8 +567,9 @@ export class TunnelManager {
       if (isLocalOrLan) {
         const allowedPorts = new Set<string>([String(CONFIG.PORT), ""]);
         if (process.env.NODE_ENV !== "production") {
-          allowedPorts.add("5173");
-          allowedPorts.add("4173");
+          for (const devPort of CONFIG.DEV_CLIENT_PORTS) {
+            allowedPorts.add(devPort);
+          }
         }
         if (allowedPorts.has(url.port)) {
           return true;

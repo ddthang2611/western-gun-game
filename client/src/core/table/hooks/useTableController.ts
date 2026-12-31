@@ -7,7 +7,7 @@ import {
   dispatchGameEventChoreography,
   type GameEventMessage,
 } from "../utils/gameEventChoreography";
-import { computeTableViewModel } from "../utils/tableSelectors";
+import { computeTableViewModel } from "../selectors/tableViewModel";
 import { useTableActions } from "./useTableActions";
 import { useTableAnimations } from "./useTableAnimations";
 import { useTableSelection } from "./useTableSelection";

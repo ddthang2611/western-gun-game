@@ -11,7 +11,7 @@ import type {
 import { useGameSocket } from "@core/network/useGameSocket";
 import { useI18n } from "@core/i18n";
 import type { GameEventMessage } from "../utils/gameEventChoreography";
-import { EMPTY_LIVE_TABLE } from "../utils/tableSelectors";
+import { EMPTY_LIVE_TABLE } from "../selectors/tableViewModel";
 
 export interface UseLiveTableSessionParams {
   enabled: boolean;

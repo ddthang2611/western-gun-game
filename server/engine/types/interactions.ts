@@ -102,10 +102,3 @@ export type PendingInteraction =
   | BrawlCardPickState
   | LuckyDukePickState
   | ElGringoPickState;
-
-export interface DuelState {
-  initiatorPlayerId: string;
-  targetPlayerId: string;
-  currentTurnPlayerId: string;
-  duelCard: EngineCard;
-}

@@ -13,7 +13,7 @@ import {
   isGreenDefenseCard,
   requiresExtraHandDiscard,
 } from "../utils/cardRules";
-import type { SkillModeType } from "../utils/tableSelectors";
+import type { SkillModeType } from "../selectors/tableViewModel";
 
 export interface UseTableSelectionParams {
   isMock: boolean;

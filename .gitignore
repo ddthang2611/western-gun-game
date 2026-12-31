@@ -76,7 +76,6 @@ plan
 /plan
 .data
 data/*
-!data/mock/
 assets
 /assets/
 /client/public/assets

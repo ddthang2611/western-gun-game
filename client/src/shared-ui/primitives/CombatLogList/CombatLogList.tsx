@@ -1,6 +1,6 @@
 import React from "react";
 import type { StructuredLogEntry } from "@core/domain/types";
-import { formatSimpleLog } from "@core/domain/formatters";
+import { formatSimpleLog } from "@core/i18n/logFormatter";
 import { resolveCombatLogEntries, useI18n } from "@core/i18n";
 import { CombatLogEntryText } from "../CombatLogEntryText/CombatLogEntryText";
 

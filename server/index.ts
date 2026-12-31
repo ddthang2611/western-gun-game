@@ -16,9 +16,9 @@ import {
 } from "./db/database";
 import { CatalogRepository } from "./db/catalog_repository";
 import { SessionRepository } from "./db/session_repository";
-import { LobbyManager } from "./ws/lobby_handler";
+import { LobbyManager } from "./orchestration/lobby/lobby_handler";
 import { TunnelManager } from "./tunnel/tunnel_manager";
-import { getExpansionCatalog } from "./engine/events/expansion_config";
+import { getExpansionCatalog } from "./engine/rules/expansions/expansion_manifest";
 import { authRouter } from "./api/auth_routes";
 import { catalogRouter } from "./api/catalog_routes";
 import { parseCookies } from "./api/cookie_utils";
@@ -47,6 +47,10 @@ async function startServer() {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("Runtime database initialization failure:", message);
+  }
+
+  if (!CONFIG.SESSION_HMAC_SECRET) {
+    console.warn("[Western Gun] SESSION_HMAC_SECRET not set; using ephemeral session signing key.");
   }
 
   // Attempt auto-unlock using DB_SECRET_KEY in environment

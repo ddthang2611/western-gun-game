@@ -14,7 +14,7 @@ import type {
   CardPickerConfig,
   SkillModeType,
   TableViewModel,
-} from "../utils/tableSelectors";
+} from "../selectors/tableViewModel";
 import type { VfxBeam } from "./useTableAnimations";
 
 export interface UseTableActionsParams {

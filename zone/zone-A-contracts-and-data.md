@@ -55,7 +55,7 @@ flowchart LR
 
 ### Luồng 1: Nạp cấu hình và mở khóa kho danh mục
 
-1. [config.ts](../server/config.ts) -> `CONFIG`: xác định `BASE_DIR`, gọi `dotenv.config`, đọc `config.json` nếu có và xuất `DB_PATH`, `VAULT_PATH`, `RUNTIME_DB_PATH`, `DB_SECRET_KEY`, `SESSION_HMAC_SECRET`.
+1. [config.ts](../server/config.ts) -> `CONFIG`: xác định `BASE_DIR`, gọi `dotenv.config`, đọc `config.json` nếu có, lọc chuỗi giữ chỗ khỏi `DB_SECRET_KEY` và `SESSION_HMAC_SECRET`, đồng thời xuất `DB_PATH`, `VAULT_PATH`, `RUNTIME_DB_PATH`, `MIN_PLAYERS`, `DEV_CLIENT_PORTS`.
 2. [catalog_repository.ts](../server/db/catalog_repository.ts) -> module init dòng 261–263: đăng ký sẵn callback qua `onCatalogUnlocked` để tự động gọi `CatalogRepository.getInstance().initialize()`.
 3. [database.ts](../server/db/database.ts) -> `unlockCatalogDatabase` khi khởi động máy chủ hoặc `unlockCatalogDatabaseAsync` khi nhận lệnh mở khóa từ API:
    - Nếu `hasCatalogVaultFile()` đúng: đọc `CONFIG.VAULT_PATH`, gọi `decryptVaultBufferSync` hoặc `decryptVaultBufferAsync` trong [vault_crypto.ts](../server/db/vault_crypto.ts) để tách header qua `parseVaultEnvelope`, dẫn xuất khóa 32 byte bằng `scrypt`, giải mã qua `decipherWithKey`, rồi nạp vào RAM bằng `openUnlockedCatalogFromBuffer`.
@@ -77,7 +77,7 @@ flowchart LR
 ## 3. Lộ trình đọc mã nguồn nhanh (Read-First Path)
 
 1. [ws_protocol.d.ts](../shared/contracts/ws_protocol.d.ts#L1-L215): đọc toàn bộ để nắm 32 `ClientMessageType`, 16 `ServerMessageType`, `ErrorScope`, `ServerErrorPayload`, cấu trúc `GameActionPayload`, `CardRuleMeta`, `PlayerCapabilitySummary` và `LobbyState`.
-2. [config.ts](../server/config.ts#L20-L45): kiểm tra nguồn biến môi trường và đường dẫn vật lý của 3 tệp kho dữ liệu.
+2. [config.ts](../server/config.ts#L45-L74): kiểm tra nguồn biến môi trường và đường dẫn vật lý của 3 tệp kho dữ liệu.
 3. [vault_crypto.ts](../server/db/vault_crypto.ts#L6-L85): nắm bố cục nhị phân của tệp `.vault` tại `parseVaultEnvelope` và cơ chế AAD trong `encryptVaultBuffer`, `decipherWithKey`.
 4. [database.ts](../server/db/database.ts#L105-L278): đọc `unlockCatalogDatabaseAsync`, `unlockCatalogDatabase`, `getCatalogAssetBlob` và toàn bộ phần khởi tạo lược đồ WAL trong `getRuntimeDatabase`.
 5. [session_repository.ts](../server/db/session_repository.ts#L85-L223) và [session_repository.ts](../server/db/session_repository.ts#L314-L405): đọc bộ statement cache, luồng `authenticatePlayer`, `invalidateSession`, `saveMatchTick` và `deleteMatchData`.
@@ -93,8 +93,8 @@ flowchart LR
 
 | Phân vùng tiêu thụ | Tệp gọi đã xác minh | Hợp đồng sử dụng từ Zone A |
 | --- | --- | --- |
-| **Zone B** | `server/index.ts`, `server/api/catalog_routes.ts`, `server/api/auth_routes.ts`, `server/ws/lobby_auth_service.ts`, `server/ws/protocol.ts`, `server/tunnel/tunnel_manager.ts` | `CONFIG`, `unlockCatalogDatabase`, `unlockCatalogDatabaseAsync`, `isDatabaseUnlocked`, `getCatalogAssetBlob`, `CatalogRepository`, `SessionRepository`, tái xuất toàn bộ kiểu từ `shared/contracts/ws_protocol.d.ts` |
-| **Zone C** | `server/ws/lobby_handler.ts`, `server/ws/lobby_room_service.ts`, `server/ws/game_handler.ts`, `server/ws/match_persistence_service.ts` | `CatalogRepository`, `SessionRepository` cho lưu phòng, khôi phục trận, ghi tick sự kiện và xóa dữ liệu trận; các kiểu `LobbyState`, `GameSettings`, `GameActionPayload` |
+| **Zone B** | `server/index.ts`, `server/api/catalog_routes.ts`, `server/api/auth_routes.ts`, `server/transport/lobby_auth_service.ts`, `server/transport/protocol.ts`, `server/tunnel/tunnel_manager.ts` | `CONFIG`, `unlockCatalogDatabase`, `unlockCatalogDatabaseAsync`, `isDatabaseUnlocked`, `getCatalogAssetBlob`, `CatalogRepository`, `SessionRepository`, tái xuất toàn bộ kiểu từ `shared/contracts/ws_protocol.d.ts` |
+| **Zone C** | `server/orchestration/lobby/lobby_handler.ts`, `server/orchestration/lobby/lobby_room_service.ts`, `server/orchestration/match/game_handler.ts`, `server/orchestration/match/match_persistence_service.ts` | `CatalogRepository`, `SessionRepository` cho lưu phòng, khôi phục trận, ghi tick sự kiện và xóa dữ liệu trận; các kiểu `LobbyState`, `GameSettings`, `GameActionPayload` |
 | **Zone D, E, F** | Tầng lõi mô phỏng, quy tắc và bot thông qua kiểu dữ liệu chia sẻ | Kiểu `CardRow`, `CharacterRow`, `RoleRow`, `EventRow`, `GameSettings`, `CardRuleCatalog`, `PlayerCapabilitySummary`, `ArenaOriginZone`, `ArenaDestinationZone`, `ArenaEntryKind` |
 | **Zone G** | `client/src/core/network/wsClient.ts`, `client/src/core/session/useLobbySession.ts`, `client/src/core/table/modals/useTableModalActions.ts`, `client/src/core/table/modals/useTurnPromptModal.ts` | Chỉ import kiểu TypeScript từ `shared/contracts/ws_protocol.d.ts` tại thời điểm biên dịch; tuyệt đối không import mã runtime từ `server/*` |
 
@@ -114,7 +114,7 @@ flowchart LR
 2. **Không chặn Event Loop ở luồng HTTP/WS trực tuyến**: đường dẫn mở khóa từ API phải dùng `unlockCatalogDatabaseAsync` và xác thực người chơi phải dùng `authenticatePlayer` chạy `scryptAsync` trên Libuv threadpool; hàm đồng bộ `unlockCatalogDatabase` chỉ dùng lúc khởi động máy chủ hoặc CLI.
 3. **Không tồn tại tệp danh mục giải mã trên đĩa**: khi `CONFIG.VAULT_PATH` tồn tại, bộ đệm giải mã chỉ được giữ trong RAM qua `openUnlockedCatalogFromBuffer`.
 4. **Tính nguyên tử của nhịp trận đấu và xóa trận**: mọi cập nhật trạng thái kèm sự kiện phải đi qua `saveMatchTick` trong một giao dịch duy nhất; xóa dữ liệu trận phải đi qua `deleteMatchData` để tránh trạng thái mồ côi giữa `active_session` và `match_events`.
-5. **Một nguồn sự thật cho hợp đồng WS**: mọi thay đổi tên gói tin hoặc trường payload phải cập nhật trước tại [ws_protocol.d.ts](../shared/contracts/ws_protocol.d.ts); tệp `server/ws/protocol.ts` chỉ tái xuất, không định nghĩa trùng lặp.
+5. **Một nguồn sự thật cho hợp đồng WS**: mọi thay đổi tên gói tin hoặc trường payload phải cập nhật trước tại [ws_protocol.d.ts](../shared/contracts/ws_protocol.d.ts); tệp `server/transport/protocol.ts` chỉ tái xuất, không định nghĩa trùng lặp.
 
 ### Các điểm dễ phát sinh lỗi
 

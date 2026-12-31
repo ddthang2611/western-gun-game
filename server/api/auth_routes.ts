@@ -1,6 +1,6 @@
 import { Router, Request, Response } from "express";
 import { SessionRepository } from "../db/session_repository";
-import { LobbyManager } from "../ws/lobby_handler";
+import { LobbyManager } from "../orchestration/lobby/lobby_handler";
 import { RateLimiter } from "./rate_limiter";
 import { parseCookies } from "./cookie_utils";
 import { getClientIp, isHttpsRequest } from "./request_utils";

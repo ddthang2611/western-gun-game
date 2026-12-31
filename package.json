@@ -13,11 +13,11 @@
     "server:dev": "tsx watch server/index.ts",
     "server:tunnel": "tsx server/index.ts --tunnel",
     "server:start": "tsx server/index.ts",
-    "db:seed": "tsx scripts/seed_db.ts",
-    "vault:pack": "tsx scripts/pack_vault.ts",
+    "db:seed": "tsx scripts/db/seed_db.ts",
+    "vault:pack": "tsx scripts/db/pack_vault.ts",
     "client:dev": "npm --prefix client run dev",
     "client:build": "npm --prefix client run build",
-    "test": "tsx scripts/test_engine_comprehensive.ts"
+    "test": "tsx scripts/test/test_engine_comprehensive.ts"
   },
   "keywords": [],
   "type": "commonjs",
