@@ -5,9 +5,11 @@ import {
   isExpansionHostToggleable,
   resolveExpansionCatalog,
 } from "@core/domain/expansions";
-import type { ExpansionOptionInfo } from "@core/domain/types";
+import type { BotDifficultyMode, ExpansionOptionInfo } from "@core/domain/types";
 import { useI18n } from "@core/i18n";
 import { MobileExpansionsGrid } from "./MobileExpansionsGrid";
+
+const BOT_DIFFICULTY_OPTIONS: readonly BotDifficultyMode[] = ["normal", "hard", "mixed"];
 
 export interface MobileCreateRoomCardProps {
   isConnected: boolean;
@@ -17,6 +19,7 @@ export interface MobileCreateRoomCardProps {
     targetPlayers: number;
     expansions: string[];
     autoFillBots: boolean;
+    botDifficulty?: BotDifficultyMode;
   }) => void;
 }
 
@@ -34,6 +37,8 @@ export const MobileCreateRoomCard: React.FC<MobileCreateRoomCardProps> = ({
   const [roomName, setRoomName] = useState(defaultRoomName);
   const [createTargetPlayers, setCreateTargetPlayers] = useState(5);
   const [createAutoBots, setCreateAutoBots] = useState(true);
+  const [createBotDifficulty, setCreateBotDifficulty] =
+    useState<BotDifficultyMode>("normal");
   const [customCreateExpansions, setCustomCreateExpansions] = useState<
     string[] | null
   >(null);
@@ -70,6 +75,7 @@ export const MobileCreateRoomCard: React.FC<MobileCreateRoomCardProps> = ({
             targetPlayers: createTargetPlayers,
             expansions: Array.from(new Set(["base", ...enabled])),
             autoFillBots: createAutoBots,
+            botDifficulty: createBotDifficulty,
           });
         }}
       >
@@ -113,6 +119,23 @@ export const MobileCreateRoomCard: React.FC<MobileCreateRoomCardProps> = ({
             <span>{t("lobby.autoFillBots")}</span>
           </label>
         </div>
+
+        <label className="mobile-lobby__field">
+          <span className="mobile-lobby__label">{t("lobby.botDifficulty")}</span>
+          <select
+            value={createBotDifficulty}
+            onChange={(e) =>
+              setCreateBotDifficulty(e.target.value as BotDifficultyMode)
+            }
+            className="mobile-lobby__select"
+          >
+            {BOT_DIFFICULTY_OPTIONS.map((mode) => (
+              <option key={mode} value={mode}>
+                {t(`lobby.botDifficulty.${mode}`)}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <div className="mobile-lobby__field">
           <div className="mobile-lobby__label-row">

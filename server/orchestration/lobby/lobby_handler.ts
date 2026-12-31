@@ -6,6 +6,7 @@ import { LobbyAuthService } from "../../transport/lobby_auth_service";
 import { LobbyCommandError, LobbyRoomService } from "./lobby_room_service";
 import type { ClientMessage } from "../../transport/protocol";
 import type { RoomTransport } from "../../transport/room_transport";
+import type { BotDifficultyMode } from "../../../shared/contracts/ws_protocol";
 import { SocketConnectionRegistry } from "../../transport/socket_registry";
 import {
   isValidClientMessage,
@@ -34,6 +35,10 @@ export class LobbyManager implements RoomTransport {
 
   public getBotIds(): string[] {
     return this.room.getBotIds();
+  }
+
+  public getBotDifficulty(): BotDifficultyMode {
+    return this.room.getState().settings.botDifficulty ?? "normal";
   }
 
   public isPlayerOnline(playerId: string): boolean {

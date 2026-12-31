@@ -15,7 +15,7 @@ import {
   getStructuredLogsForPlayer,
 } from "../presentation/combat_log_formatter";
 import { buildTableState } from "../presentation/table_state_presenter";
-import { BotRunner } from "../../bot/bot_runner";
+import { BotRunner, resolveBotDifficulties } from "../../bot/bot_runner";
 import { CharacterShoeService } from "../lobby/character_shoe_service";
 import { InactivityTimeoutService } from "./inactivity_timeout_service";
 import { MatchPersistenceService } from "./match_persistence_service";
@@ -298,7 +298,9 @@ export class GameSessionManager {
         .getBotIds()
         .filter((id) => engine.getState().players.has(id));
       if (botIds.length > 0) {
-        const runner = new BotRunner(botIds);
+        const mode = transport.getBotDifficulty?.() ?? "normal";
+        const diffMap = resolveBotDifficulties(botIds, mode);
+        const runner = new BotRunner(botIds, { difficulty: diffMap });
         this.botRunners.set(roomId, runner);
         runner.observeEvents(restoredEvents, engine);
       }
@@ -430,7 +432,9 @@ export class GameSessionManager {
       this.engines.set(roomId, engine);
       const botIds = players.filter((p) => p.isBot).map((p) => p.id);
       if (botIds.length > 0) {
-        this.botRunners.set(roomId, new BotRunner(botIds));
+        const mode = settings.botDifficulty ?? "normal";
+        const diffMap = resolveBotDifficulties(botIds, mode);
+        this.botRunners.set(roomId, new BotRunner(botIds, { difficulty: diffMap }));
       }
       this.matchIds.set(roomId, nextMatchId);
       this.matchEventSeqs.set(roomId, seq);

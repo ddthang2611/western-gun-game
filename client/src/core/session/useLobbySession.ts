@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ExpansionOptionInfo, LobbyState } from "@core/domain/types";
+import type { BotDifficultyMode, ExpansionOptionInfo, LobbyState } from "@core/domain/types";
 import {
   isExpansionHostToggleable,
   resolveExpansionCatalog,
@@ -12,6 +12,7 @@ export interface CreateRoomPayload {
   targetPlayers: number;
   expansions: string[];
   autoFillBots: boolean;
+  botDifficulty?: BotDifficultyMode;
 }
 
 export type HostConfirmAction = "delete_match" | "delete_room" | null;
@@ -436,6 +437,7 @@ export function useLobbySession({
         targetPlayers: payload.targetPlayers,
         expansions: payload.expansions,
         autoFillBots: payload.autoFillBots,
+        botDifficulty: payload.botDifficulty,
       });
     },
     [sendMessage]
@@ -482,6 +484,7 @@ export function useLobbySession({
   const isHost = lobbyState?.hostId === myPlayerId;
   const targetPlayers = lobbyState?.settings?.targetPlayers ?? lobbyState?.maxPlayers ?? 5;
   const autoFillBots = lobbyState?.settings?.autoFillBots ?? true;
+  const botDifficulty: BotDifficultyMode = lobbyState?.settings?.botDifficulty ?? "normal";
   const seatedPlayers = lobbyState?.players || [];
   const botCount = seatedPlayers.filter((p) => p.isBot).length;
   const humanPlayersList = seatedPlayers.filter((p) => !p.isBot);
@@ -525,6 +528,7 @@ export function useLobbySession({
     isHost,
     targetPlayers,
     autoFillBots,
+    botDifficulty,
     seatedPlayers,
     botCount,
     humanCount,

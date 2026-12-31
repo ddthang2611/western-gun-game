@@ -15,7 +15,9 @@ import { evaluateKeepValue } from "../bot_card_evaluator";
 import {
   computeHostility,
   estimateLivingRoleCount,
+  evaluateTargetStrategicModifiers,
   pickBestManipulationArea,
+  resolveManipulationStance,
   scoreJailTarget,
 } from "../bot_target_scorer";
 
@@ -87,7 +89,7 @@ export function computeRangeUnlockBonus(
       unlockedBest = Math.max(unlockedBest, 42 + Math.min(2, readyAttacks) * 16 + (target.hp <= 1 ? 20 : 0));
     }
   }
-  return ctx.difficulty === "normal" ? unlockedBest * 0.4 : unlockedBest;
+  return unlockedBest;
 }
 
 // Score AOE attack net value
@@ -122,22 +124,45 @@ export function scoreAoeAttack(card: EngineCard, ctx: BotDecisionContext): numbe
     } else if (h < -20) {
       total += h * (target.hp <= 2 ? 0.75 : 0.45);
     }
+
+    if (ctx.difficulty === "hard") {
+      total += evaluateTargetStrategicModifiers(target, ctx, {
+        isAoe: true,
+        ...(target.isGhost ? { killProb: 0 } : {}),
+      }).totalDelta;
+    }
   }
 
   return hitEnemies > 0 ? total : -50;
 }
 
-// Score Brawl across targets with cards
+// Score Brawl across targets with 3-band stance
 export function scoreBrawlPlay(card: EngineCard, ctx: BotDecisionContext): number {
   const { snapshot, me, botId } = ctx;
   let total = 0;
   for (const target of ctx.alivePlayers) {
     if (target.id === botId) continue;
     if (isImmuneToCard(target, card, me, snapshot)) continue;
-    const sel = pickBestManipulationArea(target, false, ctx, { allowHand: true, sourceCard: card });
-    if (sel) {
-      total += sel.utility * 0.65;
+
+    const stance = resolveManipulationStance(target, ctx);
+    if (stance === "NEUTRAL") continue;
+
+    const sel = pickBestManipulationArea(target, false, ctx, {
+      allowHand: true,
+      sourceCard: card,
+      selfPlacedJailCardIds: ctx.selfPlacedJailCardIds,
+    });
+    if (!sel) continue;
+
+    if (stance === "ALLY_RESCUE") {
+      const isRescueJudgement = sel.targetArea === "JUDGEMENT" && sel.utility > 0;
+      if (isRescueJudgement || sel.utility < 0) {
+        total += sel.utility * 0.65;
+      }
+      continue;
     }
+
+    total += sel.utility * 0.65;
   }
   return total;
 }
@@ -251,6 +276,15 @@ export function evaluateEquipOrJudgement(
   }
 
   if (name === "VOLCANIC") {
+    // Guard Willy the Kid against redundant Volcanic
+    if (hasSkill(me, "Willy the Kid", snapshot)) {
+      if (isForcedCard) {
+        pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, 8, "forced_equip_volcanic");
+      } else if (isSuzyLastCard) {
+        pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, 42, "suzy_equip_volcanic");
+      }
+      return;
+    }
     if (curRange >= 2 && !(hasEnemyAtDist1 && bangCount >= 2)) {
       if (isForcedCard) {
         pushCand(out, { playerId: botId, type: "PLAY_CARD", cardId: card.id }, 8, "forced_equip_volcanic");

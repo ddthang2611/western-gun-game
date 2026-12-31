@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import type { ExpansionOptionInfo } from "@core/domain/types";
+import type { BotDifficultyMode, ExpansionOptionInfo } from "@core/domain/types";
 import {
   TABLE_SIZE_OPTIONS,
   getDefaultSelectedExpansions,
@@ -9,6 +9,8 @@ import {
 import { useI18n } from "@core/i18n";
 import type { CreateRoomPayload } from "@core/session/useLobbySession";
 import { ExpansionSelectorList } from "./ExpansionSelectorList";
+
+const BOT_DIFFICULTY_OPTIONS: readonly BotDifficultyMode[] = ["normal", "hard", "mixed"];
 
 export interface CreateRoomCardProps {
   expansionOptions: ExpansionOptionInfo[];
@@ -30,6 +32,7 @@ export const CreateRoomCard: React.FC<CreateRoomCardProps> = ({
   const [targetPlayers, setTargetPlayers] = useState<number>(5);
   const [customExpansions, setCustomExpansions] = useState<string[] | null>(null);
   const [autoFillBots, setAutoFillBots] = useState<boolean>(true);
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficultyMode>("normal");
   const defaults = useMemo(
     () => getDefaultSelectedExpansions(expansionOptions),
     [expansionOptions]
@@ -58,6 +61,7 @@ export const CreateRoomCard: React.FC<CreateRoomCardProps> = ({
       targetPlayers,
       expansions: cleanExpansions,
       autoFillBots,
+      botDifficulty,
     });
   };
 
@@ -111,6 +115,29 @@ export const CreateRoomCard: React.FC<CreateRoomCardProps> = ({
               <span>{t("lobby.autoFillBots")}</span>
             </label>
           </div>
+        </div>
+
+        <div className="lobby-screen__form-group">
+          <label
+            htmlFor="lobby-create-bot-difficulty"
+            className="lobby-screen__label"
+          >
+            {t("lobby.botDifficulty")}
+          </label>
+          <select
+            id="lobby-create-bot-difficulty"
+            value={botDifficulty}
+            onChange={(e) =>
+              setBotDifficulty(e.target.value as BotDifficultyMode)
+            }
+            className="lobby-screen__select"
+          >
+            {BOT_DIFFICULTY_OPTIONS.map((mode) => (
+              <option key={mode} value={mode}>
+                {t(`lobby.botDifficulty.${mode}`)}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="lobby-screen__form-group">

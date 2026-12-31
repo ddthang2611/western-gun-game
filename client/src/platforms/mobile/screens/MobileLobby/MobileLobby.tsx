@@ -46,6 +46,7 @@ export const MobileLobby: React.FC<MobileLobbyProps> = ({
     isHost,
     targetPlayers,
     autoFillBots,
+    botDifficulty,
     seatedPlayers,
     botCount,
     humanCount,
@@ -259,6 +260,7 @@ export const MobileLobby: React.FC<MobileLobbyProps> = ({
                 targetPlayers={targetPlayers}
                 humanCount={humanCount}
                 autoFillBots={autoFillBots}
+                botDifficulty={botDifficulty}
                 catalog={catalog}
                 selectedExpansions={lobbyState.settings?.expansions || []}
                 tunnelUrl={tunnelUrl}

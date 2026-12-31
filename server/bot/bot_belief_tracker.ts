@@ -1,50 +1,61 @@
-import { SetupDealer } from "../engine/core/deck/setup_dealer";
+import { SanitizedGameState } from "../engine/core/state/fog_of_war";
 import { EventRuleRegistry } from "../engine/rules/events/event_rule_registry";
 import { DomainEvent } from "../engine/types/actions";
 import { EngineCard } from "../engine/types/cards";
-import { SanitizedGameState } from "../engine/core/state/fog_of_war";
 import { RoleType } from "../engine/types/state";
-import { BotRoleBelief } from "./bot_types";
 import { getPlayerById } from "./bot_state_utils";
+import { BotDifficulty, BotRoleBelief, PlayerHandEstimate } from "./bot_types";
+import {
+  addSwingScore,
+  AOE_EVENT_TYPES,
+  applyDiscreteEventBelief,
+  computeLikelihoodForTargetRole,
+  computeRemainingHiddenCounts,
+  couldTargetSheriff,
+  enforceGlobalConstraints,
+  estimateLivingRoleSum,
+  EvidenceKind,
+  exactRoleBelief,
+  getAreaAttackLikelihood,
+  getSparedSheriffLikelihood,
+  getTargetDistribution,
+  mapEventToEvidence,
+  PROBE_HEART_CARD,
+  PROBE_SPADE_CARD,
+  SeenCardStats,
+  STRIP_EVENT_TYPES,
+  TurnAttackTracker,
+} from "./belief/bot_belief_models";
+import { BotHandModel } from "./belief/bot_hand_model";
+import { RoleInference, TargetLikelihoods } from "./belief/bot_role_inference";
 
-type HiddenRole = "deputy" | "outlaw" | "renegade";
+export type { SeenCardStats } from "./belief/bot_belief_models";
 
-const HIDDEN_ROLES: HiddenRole[] = ["deputy", "outlaw", "renegade"];
-const BELIEF_FLOOR = 0.02;
-
-interface LikelihoodWeights {
-  deputy: number;
-  outlaw: number;
-  renegade: number;
-}
-
-const PROBE_SPADE_CARD: EngineCard = {
-  id: "__probe_spade",
-  seq: 0,
-  templateId: "__probe_spade",
-  pack: "base",
-  name: "PROBE",
-  border: "brown",
-  category: "brown",
-  rank: "A",
-  suit: "spades",
-  desc: "",
-};
-
-const PROBE_HEART_CARD: EngineCard = {
-  ...PROBE_SPADE_CARD,
-  id: "__probe_heart",
-  templateId: "__probe_heart",
-  suit: "hearts",
-};
+// Evidence weight when Sheriff out of range
+const OUT_OF_RANGE_WEIGHT = 0.7;
+const STRIP_UNKNOWN_WEIGHT = 0.8;
+const JAIL_THEFT_WEIGHT = 0.7;
+const DYNAMITE_REMOVAL_WEIGHT = 0.4;
+const BRAWL_PICK_EVENTS = new Set(["BRAWL_PICK_STARTED", "BRAWL_PICK_ADVANCED", "BRAWL_RESOLVED"]);
 
 export class BotBeliefTracker {
+  private readonly defaultDifficulty: BotDifficulty;
   private beliefs = new Map<string, BotRoleBelief>();
   private swingScores = new Map<string, number>();
   private seenCardIds = new Set<string>();
   private seenRedCount = 0;
   private seenBlackCount = 0;
+  private seenHeartsCount = 0;
+  private seenDeckTotal = 0;
+  private turnCountKey = "";
+  private readonly roleInference = new RoleInference();
+  private readonly handModel = new BotHandModel();
+  private turnAttackTracker: TurnAttackTracker | null = null;
   private initialized = false;
+
+  constructor(difficulty: BotDifficulty = "hard") {
+    this.defaultDifficulty = difficulty;
+  }
 
   // Reset tracker for new match
   public reset(): void {
@@ -53,6 +64,12 @@ export class BotBeliefTracker {
     this.seenCardIds.clear();
     this.seenRedCount = 0;
     this.seenBlackCount = 0;
+    this.seenHeartsCount = 0;
+    this.seenDeckTotal = 0;
+    this.turnCountKey = "";
+    this.roleInference.reset();
+    this.handModel.reset();
+    this.turnAttackTracker = null;
     this.initialized = false;
   }
 
@@ -64,20 +81,34 @@ export class BotBeliefTracker {
     return this.swingScores;
   }
 
-  // Synchronize priors and revealed roles from snapshot
-  public syncWithSnapshot(snapshot: SanitizedGameState, botId: string): void {
-    const remainingCounts = this.computeRemainingHiddenCounts(snapshot, botId);
+  // Expose seen deck counts
+  public getSeenCardStats(): SeenCardStats {
+    return {
+      seenHeartsCount: this.seenHeartsCount,
+      seenDeckTotal: this.seenDeckTotal,
+      seenRedCount: this.seenRedCount,
+      seenBlackCount: this.seenBlackCount,
+    };
+  }
+
+  // Expose opponent hand estimates
+  public getHandEstimates(): Map<string, PlayerHandEstimate> {
+    return this.handModel.getEstimates();
+  }
+
+  // Synchronize priors and revealed roles
+  public syncWithSnapshot(snapshot: SanitizedGameState, botId: string, difficulty?: BotDifficulty): void {
+    const mode = difficulty ?? this.defaultDifficulty;
+    const remainingCounts = computeRemainingHiddenCounts(snapshot, botId);
 
     if (!this.initialized) {
-      const unknownPlayers = snapshot.players.filter(
-        (p) => p.role === "UNKNOWN" && p.id !== botId
-      );
+      const unknownPlayers = snapshot.players.filter((p) => p.role === "UNKNOWN" && p.id !== botId);
       const totalUnknown = Math.max(1, unknownPlayers.length);
 
       for (const p of snapshot.players) {
         this.swingScores.set(p.id, 0);
         if (p.role !== "UNKNOWN") {
-          this.beliefs.set(p.id, this.exactRoleBelief(p.role));
+          this.beliefs.set(p.id, exactRoleBelief(p.role));
         } else {
           this.beliefs.set(p.id, {
             deputy: remainingCounts.deputy / totalUnknown,
@@ -86,326 +117,211 @@ export class BotBeliefTracker {
           });
         }
       }
+      this.turnCountKey = this.buildTurnKey(snapshot);
+      this.turnAttackTracker = this.createTurnTracker(snapshot);
       this.initialized = true;
     } else {
-      for (const p of snapshot.players) {
-        if (p.role !== "UNKNOWN") {
-          this.beliefs.set(p.id, this.exactRoleBelief(p.role));
-        } else if (!this.beliefs.has(p.id)) {
-          this.beliefs.set(p.id, { deputy: 0.25, outlaw: 0.5, renegade: 0.25 });
-        }
-      }
+      this.handleTurnTransition(snapshot, botId, mode);
+      this.syncRevealedRoles(snapshot);
     }
 
     this.recordVisibleCardsFromSnapshot(snapshot);
-    this.enforceGlobalConstraints(snapshot, botId, remainingCounts);
+    if (mode === "hard") this.handModel.sync(snapshot, botId);
+    this.applyRoleConstraints(snapshot, botId, mode);
   }
 
-  // Update Bayesian beliefs from public domain events
+  // Update beliefs from domain events
   public observeEvents(
     events: DomainEvent[],
     snapshot: SanitizedGameState,
-    botId: string
+    botId: string,
+    difficulty?: BotDifficulty
   ): void {
-    if (!this.initialized) {
-      this.syncWithSnapshot(snapshot, botId);
-    }
+    const mode = difficulty ?? this.defaultDifficulty;
+    if (!this.initialized) this.syncWithSnapshot(snapshot, botId, mode);
+    else this.handleTurnTransition(snapshot, botId, mode);
 
+    const isBrawlBatch =
+      Boolean(snapshot.pendingBrawlPick) || events.some((ev) => BRAWL_PICK_EVENTS.has(ev.type));
+    const isRicochetBatch = events.some((ev) => ev.type === "RICOCHET_SHOT_RESOLVED");
     for (const ev of events) {
-      this.recordCardsFromEvent(ev);
-      this.processEventForBeliefs(ev, snapshot, botId);
+      this.recordCardsFromEvent(ev, snapshot, mode);
+      if (mode === "normal") {
+        applyDiscreteEventBelief(ev, snapshot, botId, this.beliefs, this.swingScores);
+        continue;
+      }
+      // Forced or already counted removals
+      if ((isBrawlBatch || isRicochetBatch) && STRIP_EVENT_TYPES.has(ev.type)) continue;
+      this.processEventForBeliefsHard(ev, snapshot, botId);
     }
 
-    const remainingCounts = this.computeRemainingHiddenCounts(snapshot, botId);
-    this.enforceGlobalConstraints(snapshot, botId, remainingCounts);
+    if (mode === "hard") this.handModel.observe(events, snapshot);
+    this.syncRevealedRoles(snapshot);
+    this.applyRoleConstraints(snapshot, botId, mode);
   }
 
-  // Estimate preferred Peyote guess from seen cards
+  // Estimate preferred Peyote color guess
   public getPreferredPeyoteColor(snapshot: SanitizedGameState): "RED" | "BLACK" {
     const suitA = EventRuleRegistry.getEffectiveSuit(snapshot, PROBE_SPADE_CARD);
     const suitB = EventRuleRegistry.getEffectiveSuit(snapshot, PROBE_HEART_CARD);
     if (suitA === suitB) {
       return suitA === "hearts" || suitA === "diamonds" ? "RED" : "BLACK";
     }
-
-    // Standard deck split is near 50/50 red vs black
-    const hasDodgeCity =
-      Array.isArray(snapshot.expansions) &&
-      snapshot.expansions.includes("dodge_city");
+    const hasDodgeCity = Array.isArray(snapshot.expansions) && snapshot.expansions.includes("dodge_city");
     const totalPerColor = hasDodgeCity ? 60 : 40;
     const remRed = Math.max(1, totalPerColor - this.seenRedCount);
     const remBlack = Math.max(1, totalPerColor - this.seenBlackCount);
     return remRed >= remBlack ? "RED" : "BLACK";
   }
 
-  // Compute remaining hidden role counts from public info
-  private computeRemainingHiddenCounts(
-    snapshot: SanitizedGameState,
-    botId: string
-  ): Record<HiddenRole, number> {
-    const counts: Record<HiddenRole, number> = {
-      deputy: 0,
-      outlaw: 0,
-      renegade: 0,
-    };
-
-    const totalPlayers = snapshot.players.length;
-    if (totalPlayers < 3 || totalPlayers > 8) return counts;
-
-    const distribution = SetupDealer.getRoleDistribution(
-      totalPlayers,
-      snapshot.is3PlayerVariant
-    );
-    for (const r of distribution) {
-      if (r === "deputy" || r === "outlaw" || r === "renegade") {
-        counts[r] += 1;
-      }
-    }
-
-    for (const p of snapshot.players) {
-      const role = p.id === botId ? snapshot.myState?.role ?? p.role : p.role;
-      if (role === "deputy" || role === "outlaw" || role === "renegade") {
-        counts[role] = Math.max(0, counts[role] - 1);
-      }
-    }
-    return counts;
+  private buildTurnKey(snapshot: SanitizedGameState): string {
+    return `${snapshot.roundNumber}:${snapshot.turnPlayerId}`;
   }
 
-  private exactRoleBelief(role: RoleType): BotRoleBelief {
+  private createTurnTracker(snapshot: SanitizedGameState): TurnAttackTracker {
     return {
-      deputy: role === "deputy" ? 1 : 0,
-      outlaw: role === "outlaw" ? 1 : 0,
-      renegade: role === "renegade" ? 1 : 0,
+      turnKey: this.buildTurnKey(snapshot),
+      turnPlayerId: snapshot.turnPlayerId,
+      attackedSheriff: false,
+      passedReachableSheriff: false,
+      omissionEvaluated: false,
     };
   }
 
-  // Apply Bayesian likelihood shift for one event
-  private processEventForBeliefs(
-    ev: DomainEvent,
-    snapshot: SanitizedGameState,
-    botId: string
-  ): void {
-    const payload = ev.payload || {};
-    const actorId: string | undefined =
-      payload.sourcePlayerId ??
-      payload.initiatorId ??
-      payload.fromPlayerId ??
-      payload.playerId ??
-      payload.attackerId;
-    const targetId: string | undefined =
-      payload.targetPlayerId ?? payload.targetId ?? payload.victimId;
-
-    if (!actorId || actorId === botId) return;
-    const actor = getPlayerById(snapshot, actorId);
-    if (!actor || actor.role !== "UNKNOWN") return;
-
-    const target = getPlayerById(snapshot, targetId);
-    const targetIsSheriff = Boolean(target?.isSheriff);
-    const targetBelief = targetId ? this.beliefs.get(targetId) : undefined;
-    const targetLikelyOutlaw = (targetBelief?.outlaw ?? 0) >= 0.65;
-    const targetLikelyDeputy = (targetBelief?.deputy ?? 0) >= 0.55;
-    const sheriffHp = targetIsSheriff ? target?.hp ?? 4 : 4;
-    const estimatedOutlaws = this.estimateLivingRoleSum(snapshot, "outlaw");
-
-    if (
-      ev.type === "BANG_ATTACK_LAUNCHED" ||
-      ev.type === "PUNCH_LAUNCHED" ||
-      ev.type === "SPRINGFIELD_LAUNCHED" ||
-      ev.type === "RICOCHET_SHOT_LAUNCHED" ||
-      ev.type === "DUEL_STARTED" ||
-      ev.type === "DOC_HOLYDAY_BANG"
-    ) {
-      if (!target || target.id === actor.id) return;
-      if (targetIsSheriff) {
-        if (sheriffHp <= 2 && estimatedOutlaws >= 0.8) {
-          this.multiplyBelief(actorId, { deputy: 0.02, outlaw: 3.5, renegade: 0.25 });
-        } else {
-          this.multiplyBelief(actorId, { deputy: 0.08, outlaw: 2.6, renegade: 0.85 });
-        }
-      } else if (targetLikelyOutlaw) {
-        this.multiplyBelief(actorId, { deputy: 2.0, outlaw: 0.45, renegade: 1.8 });
-        this.addSwing(actorId, 0.35);
-      } else if (targetLikelyDeputy) {
-        this.multiplyBelief(actorId, { deputy: 0.3, outlaw: 2.1, renegade: 1.45 });
-        this.addSwing(actorId, 0.2);
-      }
-      return;
-    }
-
-    if (
-      ev.type === "CARD_STOLEN_FROM_HAND" ||
-      ev.type === "CARD_DESTROYED_FROM_HAND" ||
-      ev.type === "EQUIPMENT_STOLEN" ||
-      ev.type === "EQUIPMENT_DESTROYED" ||
-      ev.type === "GREEN_CARD_STOLEN" ||
-      ev.type === "GREEN_CARD_DESTROYED" ||
-      ev.type === "JUDGEMENT_STOLEN" ||
-      ev.type === "JUDGEMENT_DESTROYED"
-    ) {
-      if (!target || target.id === actor.id) return;
-      const cardName = String(payload.card?.name ?? payload.destroyedCard?.name ?? "").toUpperCase();
-      const removedHazard =
-        ev.type === "JUDGEMENT_STOLEN" ||
-        ev.type === "JUDGEMENT_DESTROYED" ||
-        cardName === "DYNAMITE" ||
-        cardName === "JAIL";
-
-      if (targetIsSheriff) {
-        if (removedHazard) {
-          this.multiplyBelief(actorId, { deputy: 3.2, outlaw: 0.1, renegade: 1.4 });
-          this.addSwing(actorId, 0.4);
-        } else {
-          this.multiplyBelief(actorId, { deputy: 0.12, outlaw: 2.1, renegade: 0.75 });
-        }
-      } else if (targetLikelyOutlaw && !removedHazard) {
-        this.multiplyBelief(actorId, { deputy: 1.65, outlaw: 0.55, renegade: 1.45 });
-      } else if (targetLikelyDeputy && !removedHazard) {
-        this.multiplyBelief(actorId, { deputy: 0.35, outlaw: 1.9, renegade: 1.3 });
-      }
-      return;
-    }
-
-    if (ev.type === "JAIL_ATTACHED") {
-      if (!target || target.id === actor.id) return;
-      if (targetIsSheriff) {
-        return;
-      } else if (targetLikelyOutlaw) {
-        this.multiplyBelief(actorId, { deputy: 1.9, outlaw: 0.4, renegade: 1.7 });
-      } else if (targetLikelyDeputy) {
-        this.multiplyBelief(actorId, { deputy: 0.3, outlaw: 2.2, renegade: 1.3 });
-      }
-      return;
-    }
-
-    if (
-      ev.type === "EVENT_BLOOD_BROTHERS_RESOLVED" ||
-      ev.type === "HEAL_RESOLVED"
-    ) {
-      if (!target || target.id === actor.id) return;
-      if (targetIsSheriff) {
-        this.multiplyBelief(actorId, { deputy: 3.6, outlaw: 0.05, renegade: 1.6 });
-        this.addSwing(actorId, 0.5);
-      } else if (targetLikelyOutlaw) {
-        this.multiplyBelief(actorId, { deputy: 0.25, outlaw: 2.3, renegade: 0.7 });
-      }
-      return;
-    }
-
-    if (
-      ev.type === "REACTION_AOE_LAUNCHED" ||
-      ev.type === "BRAWL_RESOLVED" ||
-      ev.type === "SALOON_HEALED"
-    ) {
-      if (ev.type === "SALOON_HEALED") {
-        this.multiplyBelief(actorId, { deputy: 1.15, outlaw: 0.9, renegade: 1.05 });
-      } else {
-        this.multiplyBelief(actorId, { deputy: 0.85, outlaw: 1.2, renegade: 1.15 });
-      }
-    }
+  private handleTurnTransition(snapshot: SanitizedGameState, botId: string, mode: BotDifficulty): void {
+    const nextKey = this.buildTurnKey(snapshot);
+    this.turnCountKey = nextKey;
+    if (this.turnAttackTracker?.turnKey === nextKey) return;
+    if (this.turnAttackTracker && mode === "hard") this.evaluateSparedSheriff(snapshot, botId);
+    this.turnAttackTracker = this.createTurnTracker(snapshot);
   }
 
-  private multiplyBelief(playerId: string, w: LikelihoodWeights): void {
-    const current = this.beliefs.get(playerId);
-    if (!current) return;
-    current.deputy = Math.max(BELIEF_FLOOR, current.deputy * w.deputy);
-    current.outlaw = Math.max(BELIEF_FLOOR, current.outlaw * w.outlaw);
-    current.renegade = Math.max(BELIEF_FLOOR, current.renegade * w.renegade);
-    this.normalizeRow(current);
-  }
-
-  private addSwing(playerId: string, delta: number): void {
-    const prev = this.swingScores.get(playerId) ?? 0;
-    this.swingScores.set(playerId, prev + delta);
-  }
-
-  private normalizeRow(b: BotRoleBelief): void {
-    const sum = b.deputy + b.outlaw + b.renegade;
-    if (sum <= 0) {
-      b.deputy = 1 / 3;
-      b.outlaw = 1 / 3;
-      b.renegade = 1 / 3;
-      return;
-    }
-    b.deputy /= sum;
-    b.outlaw /= sum;
-    b.renegade /= sum;
-  }
-
-  // Two-pass iterative proportional fitting across unknown seats
-  private enforceGlobalConstraints(
-    snapshot: SanitizedGameState,
-    botId: string,
-    remainingCounts: Record<HiddenRole, number>
-  ): void {
-    const unknownIds = snapshot.players
-      .filter((p) => p.role === "UNKNOWN" && p.id !== botId)
-      .map((p) => p.id);
-
-    if (unknownIds.length === 0) return;
-
-    // Zero out roles with zero remaining seats
-    for (const id of unknownIds) {
-      const b = this.beliefs.get(id);
-      if (!b) continue;
-      for (const r of HIDDEN_ROLES) {
-        if (remainingCounts[r] <= 0) {
-          b[r] = 0;
-        } else if (b[r] < BELIEF_FLOOR) {
-          b[r] = BELIEF_FLOOR;
-        }
-      }
-      this.normalizeRow(b);
-    }
-
-    // Two-pass column/row IPF scaling
-    for (let pass = 0; pass < 2; pass++) {
-      for (const r of HIDDEN_ROLES) {
-        const targetSum = remainingCounts[r];
-        if (targetSum <= 0) continue;
-        let colSum = 0;
-        for (const id of unknownIds) {
-          colSum += this.beliefs.get(id)?.[r] ?? 0;
-        }
-        if (colSum > 0) {
-          const scale = targetSum / colSum;
-          for (const id of unknownIds) {
-            const b = this.beliefs.get(id);
-            if (b) b[r] *= scale;
-          }
-        }
-      }
-      for (const id of unknownIds) {
-        const b = this.beliefs.get(id);
-        if (b) this.normalizeRow(b);
-      }
-    }
-  }
-
-  private estimateLivingRoleSum(
-    snapshot: SanitizedGameState,
-    role: HiddenRole
-  ): number {
-    let total = 0;
+  private syncRevealedRoles(snapshot: SanitizedGameState): void {
     for (const p of snapshot.players) {
-      if (p.isDead || p.hp <= 0) continue;
-      if (p.role === role) {
-        total += 1;
-      } else if (p.role === "UNKNOWN") {
-        total += this.beliefs.get(p.id)?.[role] ?? 0;
+      if (p.role !== "UNKNOWN") {
+        this.beliefs.set(p.id, exactRoleBelief(p.role));
+      } else if (!this.beliefs.has(p.id)) {
+        this.beliefs.set(p.id, { deputy: 0.25, outlaw: 0.5, renegade: 0.25 });
       }
     }
-    return total;
+  }
+
+  // Match beliefs to remaining role counts
+  private applyRoleConstraints(snapshot: SanitizedGameState, botId: string, mode: BotDifficulty): void {
+    if (mode === "hard") {
+      const rows = this.roleInference.computeBeliefs(snapshot, botId);
+      if (rows) {
+        for (const [id, row] of rows) this.beliefs.set(id, row);
+        return;
+      }
+    }
+    const remainingCounts = computeRemainingHiddenCounts(snapshot, botId);
+    enforceGlobalConstraints(this.beliefs, snapshot, botId, remainingCounts, mode === "hard" ? 4 : 2);
+  }
+
+  // Judge turns that spared Sheriff
+  private evaluateSparedSheriff(snapshot: SanitizedGameState, botId: string): void {
+    const tracker = this.turnAttackTracker;
+    if (!tracker || tracker.omissionEvaluated) return;
+    tracker.omissionEvaluated = true;
+    if (!tracker.passedReachableSheriff || tracker.attackedSheriff) return;
+    const actor = getPlayerById(snapshot, tracker.turnPlayerId);
+    const sheriff = snapshot.players.find((p) => p.isSheriff);
+    if (!actor || actor.id === botId || !sheriff || sheriff.isDead) return;
+    this.roleInference.addUnary(actor.id, "SPARED_SHERIFF", getSparedSheriffLikelihood(sheriff.hp));
+  }
+
+  // Record hard evidence without touching beliefs
+  private processEventForBeliefsHard(ev: DomainEvent, snapshot: SanitizedGameState, botId: string): void {
+    const payload = ev.payload || {};
+
+    if (ev.type === "TURN_ENDED") {
+      if (payload.playerId === this.turnAttackTracker?.turnPlayerId) {
+        this.evaluateSparedSheriff(snapshot, botId);
+      }
+      return;
+    }
+
+    const sheriff = snapshot.players.find((p) => p.isSheriff);
+    const sheriffHp = sheriff && !sheriff.isDead ? sheriff.hp : 4;
+
+    if (AOE_EVENT_TYPES.has(ev.type)) {
+      const aoeActorId: string | undefined = payload.sourcePlayerId ?? payload.playerId;
+      if (!aoeActorId) return;
+      this.roleInference.addUnary(
+        aoeActorId,
+        ev.type,
+        ev.type === "SALOON_HEALED"
+          ? { deputy: 1.15, outlaw: 0.9, renegade: 1.05 }
+          : getAreaAttackLikelihood(sheriffHp)
+      );
+      return;
+    }
+
+    const mapped = mapEventToEvidence(ev, snapshot);
+    if (!mapped) return;
+    const { actorId, targetId, kind } = mapped;
+    if (!actorId || !targetId || targetId === actorId) return;
+    const actor = getPlayerById(snapshot, actorId);
+    const target = getPlayerById(snapshot, targetId);
+    if (!actor || !target || actor.isSheriff) return;
+
+    const sheriffInReach = kind !== "ATTACK" || target.isSheriff || couldTargetSheriff(snapshot, actorId, ev);
+    const tracker = this.turnAttackTracker;
+    if (kind === "ATTACK" && tracker && actorId === tracker.turnPlayerId) {
+      if (target.isSheriff) tracker.attackedSheriff = true;
+      else if (sheriffInReach) tracker.passedReachableSheriff = true;
+    }
+
+    const ctx = {
+      sheriffHp,
+      estOutlaws: estimateLivingRoleSum(snapshot, this.beliefs, "outlaw"),
+      targetHp: target.hp,
+    };
+    const likelihoods: TargetLikelihoods = {
+      sheriff: computeLikelihoodForTargetRole(kind, "sheriff", ctx),
+      deputy: computeLikelihoodForTargetRole(kind, "deputy", ctx),
+      outlaw: computeLikelihoodForTargetRole(kind, "outlaw", ctx),
+      renegade: computeLikelihoodForTargetRole(kind, "renegade", ctx),
+    };
+    this.roleInference.addTargeted(
+      snapshot,
+      this.turnCountKey,
+      actorId,
+      targetId,
+      kind,
+      likelihoods,
+      this.getEvidenceStrength(ev, kind, target.isSheriff, sheriffInReach)
+    );
+
+    if (actorId === botId || actor.role !== "UNKNOWN") return;
+    const outlawShare = getTargetDistribution(target, this.beliefs).outlaw;
+    if (kind === "SUPPORT" && target.isSheriff && sheriffHp <= 2) {
+      addSwingScore(this.swingScores, actorId, 0.45);
+    } else if (kind === "ATTACK" && outlawShare >= 0.5) {
+      addSwingScore(this.swingScores, actorId, 0.35 * outlawShare);
+    }
+  }
+
+  private getEvidenceStrength(
+    ev: DomainEvent,
+    kind: EvidenceKind,
+    targetIsSheriff: boolean,
+    sheriffInReach: boolean
+  ): number {
+    if (ev.type === "JUDGEMENT_STOLEN" || ev.type === "JUDGEMENT_DESTROYED") {
+      const isDynamite = String(ev.payload?.card?.name || "").trim().toUpperCase() === "DYNAMITE";
+      if (isDynamite) return DYNAMITE_REMOVAL_WEIGHT;
+      return ev.type === "JUDGEMENT_STOLEN" ? JAIL_THEFT_WEIGHT : 1;
+    }
+    if (targetIsSheriff) return 1;
+    if (kind === "STRIP_GOOD") return STRIP_UNKNOWN_WEIGHT;
+    return sheriffInReach ? 1 : OUT_OF_RANGE_WEIGHT;
   }
 
   private recordVisibleCardsFromSnapshot(snapshot: SanitizedGameState): void {
-    if (snapshot.topDiscardCard) {
-      this.trackPublicCard(snapshot.topDiscardCard);
-    }
-    if (snapshot.myState?.handCards) {
-      for (const c of snapshot.myState.handCards) {
-        this.trackPublicCard(c);
-      }
-    }
+    if (snapshot.topDiscardCard) this.trackPublicCard(snapshot.topDiscardCard);
+    for (const c of snapshot.myState?.handCards || []) this.trackPublicCard(c);
     for (const p of snapshot.players) {
       const eq = p.equipments || {};
       if (eq.weapon) this.trackPublicCard(eq.weapon);
@@ -419,34 +335,37 @@ export class BotBeliefTracker {
     }
   }
 
-  private recordCardsFromEvent(ev: DomainEvent): void {
+  private recordCardsFromEvent(ev: DomainEvent, snapshot: SanitizedGameState, mode: BotDifficulty): void {
     const p = ev.payload || {};
+    // Masked cards carry no information
+    if (mode === "hard" && p.card?.id === "SECRET") return;
     if (ev.type === "DECK_RESHUFFLED") {
       this.seenCardIds.clear();
       this.seenRedCount = 0;
       this.seenBlackCount = 0;
+      this.seenHeartsCount = 0;
+      this.seenDeckTotal = 0;
+      this.recordVisibleCardsFromSnapshot(snapshot);
       return;
     }
-    const candidates: Array<EngineCard | undefined> = [
-      p.card,
-      p.sourceCard,
-      p.chosenCard,
-      p.destroyedCard,
-    ];
-    for (const c of candidates) {
-      if (c && c.id && c.suit) this.trackPublicCard(c);
+    for (const c of [p.card, p.sourceCard, p.chosenCard, p.destroyedCard] as Array<EngineCard | undefined>) {
+      if (c?.id && c.suit) this.trackPublicCard(c);
     }
     if (Array.isArray(p.drawnCards)) {
       for (const c of p.drawnCards) {
-        if (c && c.id && c.suit) this.trackPublicCard(c);
+        if (c?.id && c.suit) this.trackPublicCard(c);
       }
     }
   }
 
   private trackPublicCard(card: EngineCard): void {
-    if (!card?.id || this.seenCardIds.has(card.id)) return;
+    if (!card?.id || !card?.suit || this.seenCardIds.has(card.id)) return;
     this.seenCardIds.add(card.id);
-    if (card.suit === "hearts" || card.suit === "diamonds") {
+    this.seenDeckTotal += 1;
+    if (card.suit === "hearts") {
+      this.seenHeartsCount += 1;
+      this.seenRedCount += 1;
+    } else if (card.suit === "diamonds") {
       this.seenRedCount += 1;
     } else if (card.suit === "spades" || card.suit === "clubs") {
       this.seenBlackCount += 1;

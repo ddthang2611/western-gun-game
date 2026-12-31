@@ -4,6 +4,7 @@ import { getExpansionCatalog, ExpansionManifestRegistry } from "../../engine/rul
 import { GameSessionManager } from "../match/game_handler";
 import type { LobbyPlayer, LobbyState } from "../../transport/protocol";
 import type { RoomTransport } from "../../transport/room_transport";
+import type { BotDifficultyMode } from "../../../shared/contracts/ws_protocol";
 
 export class LobbyCommandError extends Error {
   public readonly code: string;
@@ -38,6 +39,13 @@ export function clampTargetPlayers(raw: unknown, min = 3, max = 8): number {
   return Math.max(min, Math.min(max, Math.trunc(num)));
 }
 
+function parseBotDifficulty(raw: unknown): BotDifficultyMode | undefined {
+  if (raw === "normal" || raw === "hard" || raw === "mixed") {
+    return raw;
+  }
+  return undefined;
+}
+
 // Manage lobby room seats, bots, settings, and persistence
 export class LobbyRoomService {
   public readonly kickedPlayerIds: Set<string> = new Set();
@@ -63,6 +71,7 @@ export class LobbyRoomService {
       expansions: ExpansionManifestRegistry.getDefaultRoomExpansions(),
       targetPlayers: 5,
       autoFillBots: true,
+      botDifficulty: "normal",
     };
   }
 
@@ -208,6 +217,7 @@ export class LobbyRoomService {
       typeof rawPayload.autoFillBots === "boolean"
         ? rawPayload.autoFillBots
         : true;
+    const botDifficulty = parseBotDifficulty(rawPayload.botDifficulty) ?? "normal";
     const expansions = this.validateAndResolveExpansions(rawPayload.expansions);
     const playerName =
       this.playerNames.get(playerId) ||
@@ -231,6 +241,7 @@ export class LobbyRoomService {
       expansions,
       targetPlayers,
       autoFillBots,
+      botDifficulty,
     };
     this.state.players = [
       {
@@ -372,6 +383,10 @@ export class LobbyRoomService {
     }
     if (typeof rawPayload.autoFillBots === "boolean") {
       sanitized.autoFillBots = rawPayload.autoFillBots;
+    }
+    const parsedBotDifficulty = parseBotDifficulty(rawPayload.botDifficulty);
+    if (parsedBotDifficulty) {
+      sanitized.botDifficulty = parsedBotDifficulty;
     }
 
     this.state.settings = { ...this.state.settings, ...sanitized };
@@ -615,6 +630,7 @@ export class LobbyRoomService {
       );
       const autoFillBots =
         typeof parsed.autoFillBots === "boolean" ? parsed.autoFillBots : true;
+      const botDifficulty = parseBotDifficulty(parsed.botDifficulty) ?? "normal";
       const dualCharacterHpRule =
         parsed.dualCharacterHpRule === "strict" ||
         parsed.dualCharacterHpRule === "balanced" ||
@@ -640,6 +656,7 @@ export class LobbyRoomService {
           : ExpansionManifestRegistry.getDefaultRoomExpansions(),
         targetPlayers,
         autoFillBots,
+        botDifficulty,
       };
       this.state.players = savedPlayers.map((p, idx) => {
         const playerId = String(p.id || "");

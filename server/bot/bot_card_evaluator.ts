@@ -1,8 +1,9 @@
 import { CardRegistry } from "../engine/rules/cards/card_registry";
+import { SkillRegistry } from "../engine/rules/cards/skill_registry";
 import { EngineCard } from "../engine/types/cards";
 import { EngineCharacter, RoleType } from "../engine/types/state";
 import { SanitizedGameState, SanitizedPlayerState } from "../engine/core/state/fog_of_war";
-import { BotDecisionContext } from "./bot_types";
+import { BotDecisionContext, ManipulationStance } from "./bot_types";
 import {
   canUseBeerHeal,
   getAllInPlayCards,
@@ -11,50 +12,8 @@ import {
   getPlayerById,
   getWeaponRange,
   hasEquippedByName,
-  hasSkill,
   isEquipmentEffective,
 } from "./bot_state_utils";
-
-interface RoleHeroWeights {
-  sheriff: number;
-  deputy: number;
-  outlaw: number;
-  renegade: number;
-}
-
-const HERO_ROLE_TABLE: Record<string, RoleHeroWeights> = {
-  "bart cassidy": { sheriff: 94, deputy: 78, outlaw: 72, renegade: 84 },
-  "el gringo": { sheriff: 88, deputy: 76, outlaw: 78, renegade: 86 },
-  "jourdonnais": { sheriff: 95, deputy: 82, outlaw: 74, renegade: 88 },
-  "paul regret": { sheriff: 92, deputy: 84, outlaw: 80, renegade: 94 },
-  "lucky duke": { sheriff: 86, deputy: 76, outlaw: 74, renegade: 84 },
-  "sid ketchum": { sheriff: 90, deputy: 80, outlaw: 76, renegade: 95 },
-  "willy the kid": { sheriff: 74, deputy: 82, outlaw: 95, renegade: 84 },
-  "slab the killer": { sheriff: 78, deputy: 84, outlaw: 94, renegade: 86 },
-  "suzy lafayette": { sheriff: 84, deputy: 86, outlaw: 88, renegade: 90 },
-  "calamity janet": { sheriff: 86, deputy: 84, outlaw: 86, renegade: 90 },
-  "kit carlson": { sheriff: 84, deputy: 84, outlaw: 82, renegade: 88 },
-  "jesse jones": { sheriff: 82, deputy: 80, outlaw: 86, renegade: 84 },
-  "pedro ramirez": { sheriff: 80, deputy: 78, outlaw: 80, renegade: 82 },
-  "black jack": { sheriff: 82, deputy: 82, outlaw: 84, renegade: 84 },
-  "rose doolan": { sheriff: 78, deputy: 82, outlaw: 88, renegade: 82 },
-  "vulture sam": { sheriff: 76, deputy: 72, outlaw: 82, renegade: 92 },
-  "apache kid": { sheriff: 78, deputy: 78, outlaw: 80, renegade: 84 },
-  "belle star": { sheriff: 76, deputy: 84, outlaw: 92, renegade: 86 },
-  "bill noface": { sheriff: 90, deputy: 84, outlaw: 86, renegade: 92 },
-  "chuck wengam": { sheriff: 88, deputy: 86, outlaw: 90, renegade: 92 },
-  "doc holyday": { sheriff: 78, deputy: 82, outlaw: 90, renegade: 84 },
-  "elena fuente": { sheriff: 86, deputy: 84, outlaw: 80, renegade: 92 },
-  "greg digger": { sheriff: 80, deputy: 76, outlaw: 78, renegade: 90 },
-  "herb hunter": { sheriff: 82, deputy: 76, outlaw: 80, renegade: 90 },
-  "jose delgado": { sheriff: 84, deputy: 82, outlaw: 84, renegade: 86 },
-  "molly stark": { sheriff: 86, deputy: 82, outlaw: 80, renegade: 88 },
-  "pat brennan": { sheriff: 80, deputy: 82, outlaw: 84, renegade: 82 },
-  "pixie pete": { sheriff: 74, deputy: 80, outlaw: 84, renegade: 82 },
-  "sean mallory": { sheriff: 72, deputy: 72, outlaw: 70, renegade: 78 },
-  "tequila joe": { sheriff: 90, deputy: 84, outlaw: 78, renegade: 92 },
-  "vera custer": { sheriff: 80, deputy: 82, outlaw: 84, renegade: 88 },
-};
 
 function norm(name: string): string {
   const u = (name || "").trim().toUpperCase();
@@ -67,12 +26,13 @@ export function evaluateCharacterForRole(
   role: RoleType,
   is3PlayerVariant: boolean
 ): number {
-  const key = (char.name || "").trim().toLowerCase();
-  const table = HERO_ROLE_TABLE[key];
-  let score = table ? table[role] : 72;
+  const weights =
+    SkillRegistry.get(char.name)?.aiMeta?.roleWeights ??
+    SkillRegistry.get(char.id)?.aiMeta?.roleWeights;
+  let score = weights ? weights[role] : 72;
   if (is3PlayerVariant) {
     // 3P Quarry favors burst and sustainability
-    score = (table ? table.outlaw * 0.55 + table.renegade * 0.45 : 74);
+    score = weights ? weights.outlaw * 0.55 + weights.renegade * 0.45 : 74;
   }
   score += (char.baseHp || 4) * 3.5;
   return score;
@@ -85,16 +45,20 @@ export function evaluateKeepValue(
 ): number {
   const { snapshot, me, hand, myRole } = ctx;
   const name = norm(card.name);
+  const def = CardRegistry.get(card);
+  const baseKeep = def?.aiMeta?.baseKeepValue ?? 45;
   const living = getLivingContenders(snapshot).length;
   const hpRatio = me.maxHp > 0 ? me.hp / me.maxHp : 0.5;
   const lowHp = me.hp <= 2;
   const criticalHp = me.hp <= 1;
 
-  const isCalamity = hasSkill(me, "Calamity Janet", snapshot);
-  const isWilly = hasSkill(me, "Willy the Kid", snapshot);
-  const isTequilaJoe = hasSkill(me, "Tequila Joe", snapshot);
-  const isJose = hasSkill(me, "Jose Delgado", snapshot);
-  const isElena = hasSkill(me, "Elena Fuente", snapshot);
+  const activeSkills = SkillRegistry.getActiveDefinitions(me, snapshot);
+  const isCalamity = activeSkills.some((d) => Boolean(d.substitution?.allowMissedAsBang));
+  const isWilly = activeSkills.some((d) => Boolean(d.passive?.unlimitedBang));
+  const isTequilaJoe = activeSkills.some((d) => (d.passive?.beerHealAmount ?? 1) > 1);
+  const isJose = activeSkills.some((d) => d.activeSkill?.code === "JOSE_DELGADO_DRAW");
+  const isElena = activeSkills.some((d) => Boolean(d.substitution?.allowAnyHandAsMissed));
+  const isLuckyDuke = activeSkills.some((d) => (d.passive?.drawCheckFlipCount ?? 1) > 1);
   const hasVolcanic = norm(me.equipments?.weapon?.name || "") === "VOLCANIC";
   const hasBarrel = Boolean(me.equipments?.barrel);
 
@@ -104,72 +68,69 @@ export function evaluateKeepValue(
   }).length;
 
   // Immediate card draw engines
-  if (name === "WELLS FARGO") return 92;
-  if (name === "STAGECOACH") return 86;
-  if (name === "PONY EXPRESS") return 80;
-  if (name === "GENERAL STORE") return 54;
+  if (name === "WELLS FARGO" || name === "STAGECOACH" || name === "PONY EXPRESS" || name === "GENERAL STORE") {
+    return baseKeep;
+  }
 
   // Defense cards
   if (name === "DODGE") {
-    let v = 76 + (lowHp ? 14 : 0) + (criticalHp ? 8 : 0) - Math.max(0, missedCount - 2) * 8;
+    const v = baseKeep + (lowHp ? 14 : 0) + (criticalHp ? 8 : 0) - Math.max(0, missedCount - 2) * 8;
     return clamp(v, 35, 98);
   }
   if (name === "MISSED!") {
-    let v = 64 + (lowHp ? 16 : 0) + (criticalHp ? 10 : 0) - (hasBarrel ? 6 : 0);
+    let v = baseKeep + (lowHp ? 16 : 0) + (criticalHp ? 10 : 0) - (hasBarrel ? 6 : 0);
     if (isCalamity) v += 10;
     v -= Math.max(0, missedCount - 2) * 10;
     return clamp(v, 28, 95);
   }
-  if (name === "BIBLE") return clamp(78 + (lowHp ? 12 : 0), 40, 95);
+  if (name === "BIBLE") return clamp(baseKeep + (lowHp ? 12 : 0), 40, 95);
   if (name === "SOMBRERO" || name === "IRON PLATE" || name === "TEN GALLON HAT") {
     const dup = (me.greenCards || []).some((g) => norm(g.card.name) === name);
-    return dup ? 22 : clamp(68 + (lowHp ? 12 : 0), 35, 88);
+    return dup ? 22 : clamp(baseKeep + (lowHp ? 12 : 0), 35, 88);
   }
 
   // Healing cards
   if (name === "BEER") {
     if (!canUseBeerHeal(snapshot)) return isElena ? 38 : 16;
-    let v = 62 + (lowHp ? 24 : 0) + (criticalHp ? 12 : 0) + (isTequilaJoe ? 10 : 0);
+    let v = baseKeep + (lowHp ? 24 : 0) + (criticalHp ? 12 : 0) + (isTequilaJoe ? 10 : 0);
     if (myRole === "renegade" || myRole === "sheriff") v += 6;
     return clamp(v, 20, 99);
   }
   if (name === "WHISKY") {
-    let v = 58 + (lowHp ? 22 : 0) + (hpRatio <= 0.5 ? 10 : 0);
+    let v = baseKeep + (lowHp ? 22 : 0) + (hpRatio <= 0.5 ? 10 : 0);
     if (hand.length <= 1) v -= 20;
     return clamp(v, 22, 92);
   }
   if (name === "TEQUILA") {
-    let v = 52 + (lowHp ? 16 : 0) + (myRole === "deputy" ? 14 : 0);
+    let v = baseKeep + (lowHp ? 16 : 0) + (myRole === "deputy" ? 14 : 0);
     if (hand.length <= 1) v -= 18;
     return clamp(v, 20, 86);
   }
   if (name === "SALOON") {
-    let v = 50 + (lowHp ? 14 : 0) + (myRole === "deputy" ? 10 : 0);
+    let v = baseKeep + (lowHp ? 14 : 0) + (myRole === "deputy" ? 10 : 0);
     if (living === 2) v -= 18;
     return clamp(v, 20, 82);
   }
   if (name === "CANTEEN") {
     const dup = (me.greenCards || []).some((g) => norm(g.card.name) === "CANTEEN");
-    return dup ? 20 : clamp(64 + (lowHp ? 16 : 0), 30, 86);
+    return dup ? 20 : clamp(baseKeep + (lowHp ? 16 : 0), 30, 86);
   }
 
   // Control and manipulation
-  if (name === "PANIC!") return 78;
-  if (name === "CAT BALOU") return 76;
-  if (name === "RAG TIME") return hand.length >= 2 ? 70 : 40;
+  if (name === "PANIC!" || name === "CAT BALOU") return baseKeep;
+  if (name === "RAG TIME") return hand.length >= 2 ? baseKeep : 40;
   if (name === "CAN CAN" || name === "CONESTOGA") {
     const dup = (me.greenCards || []).some((g) => norm(g.card.name) === name);
-    return dup ? 22 : 72;
+    return dup ? 22 : baseKeep;
   }
-  if (name === "JAIL") return living > 2 ? 76 : 68;
+  if (name === "JAIL") return living > 2 ? baseKeep : 68;
   if (name === "DYNAMITE") {
-    if (hasSkill(me, "Lucky Duke", snapshot)) return 52;
-    return 24;
+    return isLuckyDuke ? 52 : baseKeep;
   }
 
   // Offensive cards
   if (name === "BANG!") {
-    let v = 58;
+    let v = baseKeep;
     if (isWilly || hasVolcanic) v += 18;
     if (isCalamity) v += 12;
     if (myRole === "outlaw") v += 6;
@@ -177,12 +138,10 @@ export function evaluateKeepValue(
     if (!isWilly && !hasVolcanic && bangCount >= 3) v -= 12;
     return clamp(v, 30, 88);
   }
-  if (name === "GATLING") return 76;
-  if (name === "INDIANS!") return 74;
-  if (name === "DUEL") return 66 + (myRole === "outlaw" ? 6 : 0);
-  if (name === "PUNCH") return 64;
-  if (name === "SPRINGFIELD") return hand.length >= 2 ? 62 : 34;
-  if (name === "BRAWL") return living >= 3 && hand.length >= 2 ? 64 : 28;
+  if (name === "GATLING" || name === "INDIANS!" || name === "PUNCH") return baseKeep;
+  if (name === "DUEL") return baseKeep + (myRole === "outlaw" ? 6 : 0);
+  if (name === "SPRINGFIELD") return hand.length >= 2 ? baseKeep : 34;
+  if (name === "BRAWL") return living >= 3 && hand.length >= 2 ? baseKeep : 28;
   if (
     name === "BUFFALO RIFLE" ||
     name === "PEPPERBOX" ||
@@ -191,29 +150,28 @@ export function evaluateKeepValue(
     name === "HOWITZER"
   ) {
     const dup = (me.greenCards || []).some((g) => norm(g.card.name) === name);
-    return dup ? 20 : 66;
+    return dup ? 20 : baseKeep;
   }
 
   // Blue passive equipment
   if (name === "BARREL") {
     if (hasEquippedByName(me, "BARREL")) return isJose ? 50 : 18;
-    return 84 + (lowHp ? 8 : 0);
+    return baseKeep + (lowHp ? 8 : 0);
   }
   if (name === "MUSTANG" || name === "HIDEOUT") {
     if (hasEquippedByName(me, name)) return isJose ? 48 : 18;
-    return 78 + (lowHp ? 8 : 0);
+    return baseKeep + (lowHp ? 8 : 0);
   }
   if (name === "SCOPE" || name === "BINOCULAR") {
     if (hasEquippedByName(me, name)) return isJose ? 48 : 18;
-    return 74;
+    return baseKeep;
   }
 
   // Blue weapons
-  const def = CardRegistry.get(card);
   if (def?.slotKey === "weapon" || card.weaponRange) {
     if (name === "VOLCANIC") {
       if (hasVolcanic) return isJose ? 48 : 18;
-      return 74;
+      return baseKeep;
     }
     const curRange = getWeaponRange(snapshot, me);
     const newRange = card.weaponRange ?? def?.weaponRange ?? 1;
@@ -224,53 +182,59 @@ export function evaluateKeepValue(
     return isJose ? 46 : 22;
   }
 
-  return 45;
+  return baseKeep;
 }
 
-// Score in-play card value for steal/destroy selection
+// Score in-play card value across 3-band stance
 export function evaluateInPlayCardValue(
   card: EngineCard,
   area: "EQUIPMENT" | "GREEN" | "JUDGEMENT",
   owner: SanitizedPlayerState,
-  isEnemy: boolean
+  stanceOrIsEnemy: ManipulationStance | boolean,
+  turnUrgency: number = 1
 ): number {
+  const stance: ManipulationStance =
+    typeof stanceOrIsEnemy === "boolean"
+      ? stanceOrIsEnemy
+        ? "HOSTILE"
+        : "ALLY_RESCUE"
+      : stanceOrIsEnemy;
+  const urgency = clamp(turnUrgency, 0, 1);
   const name = norm(card.name);
 
   if (area === "JUDGEMENT") {
     if (name === "JAIL") {
-      // Never free an enemy; high value to free an ally
-      return isEnemy ? -120 : 95;
+      if (stance === "ALLY_RESCUE") return 95 * (0.75 + 0.25 * urgency);
+      if (stance === "NEUTRAL") return -80;
+      return -Infinity;
     }
     if (name === "DYNAMITE") {
-      // Saving ally from Dynamite is critical; removing enemy Dynamite is bad
-      return isEnemy ? -45 : 105;
+      if (stance === "ALLY_RESCUE") return 105 * (0.75 + 0.25 * urgency);
+      if (stance === "NEUTRAL") return -35;
+      return -60;
     }
-    return isEnemy ? 10 : 40;
+    if (stance === "ALLY_RESCUE") return 40 * (0.75 + 0.25 * urgency);
+    return stance === "NEUTRAL" ? -40 : -60;
   }
 
-  if (!isEnemy) {
-    // Do not strip allies of helpful equipment or green cards
-    return -70;
-  }
+  if (stance === "ALLY_RESCUE") return -90;
+  if (stance === "NEUTRAL") return -40;
+
+  const def = CardRegistry.get(card);
+  const hostileMult = 0.85 + 0.15 * urgency;
+  let baseThreat = def?.aiMeta?.inPlayThreatValue ?? (area === "EQUIPMENT" ? 60 : 66);
 
   if (area === "EQUIPMENT") {
-    if (name === "BARREL") return 92;
-    if (name === "MUSTANG") return 86;
-    if (name === "HIDEOUT") return 84;
-    if (name === "VOLCANIC") return owner.handCount >= 2 ? 94 : 74;
-    if (name === "SCOPE" || name === "BINOCULAR") return 76;
-    if (card.weaponRange) return 56 + card.weaponRange * 7;
-    return 60;
+    if (name === "VOLCANIC") {
+      baseThreat = owner.handCount >= 2 ? 94 : 74;
+    } else if (card.weaponRange && !def?.aiMeta?.inPlayThreatValue) {
+      baseThreat = 56 + card.weaponRange * 7;
+    }
+  } else if (name === "CANTEEN") {
+    baseThreat = owner.hp <= 2 ? 78 : 62;
   }
 
-  // Green cards in front of enemy
-  if (name === "PONY EXPRESS") return 88;
-  if (name === "BIBLE") return 84;
-  if (name === "HOWITZER" || name === "BUFFALO RIFLE") return 82;
-  if (name === "CONESTOGA" || name === "CAN CAN") return 78;
-  if (name === "SOMBRERO" || name === "IRON PLATE" || name === "TEN GALLON HAT") return 72;
-  if (name === "CANTEEN") return owner.hp <= 2 ? 78 : 62;
-  return 66;
+  return baseThreat * hostileMult;
 }
 
 // Estimate target defensive capacity E_def(i)
@@ -280,12 +244,13 @@ export function estimateTargetDefense(
 ): number {
   const turnPlayer = getPlayerById(snapshot, snapshot.turnPlayerId);
   const equipEffective = isEquipmentEffective(target, turnPlayer, snapshot);
+  const targetSkills = SkillRegistry.getActiveDefinitions(target, snapshot);
   let def = 0;
 
   if (equipEffective && Boolean(target.equipments?.barrel)) {
     def += 0.25;
   }
-  if (hasSkill(target, "Jourdonnais", snapshot)) {
+  if (targetSkills.some((d) => Boolean(d.passive?.innateBarrel))) {
     def += 0.25;
   }
   if (equipEffective) {
@@ -295,9 +260,9 @@ export function estimateTargetDefense(
     def += readyGreenDef * 0.9;
   }
 
-  const perCardRate = hasSkill(target, "Elena Fuente", snapshot)
+  const perCardRate = targetSkills.some((d) => Boolean(d.substitution?.allowAnyHandAsMissed))
     ? 0.85
-    : hasSkill(target, "Calamity Janet", snapshot)
+    : targetSkills.some((d) => Boolean(d.substitution?.allowBangAsMissed))
     ? 0.48
     : 0.3;
   def += Math.min(target.handCount, 6) * perCardRate;

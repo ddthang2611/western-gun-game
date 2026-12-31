@@ -1,8 +1,14 @@
 import React from "react";
 import { TABLE_SIZE_OPTIONS } from "@core/domain/expansions";
-import type { ExpansionOptionInfo, GameSettings } from "@core/domain/types";
+import type {
+  BotDifficultyMode,
+  ExpansionOptionInfo,
+  GameSettings,
+} from "@core/domain/types";
 import { useI18n } from "@core/i18n";
 import { MobileExpansionsGrid } from "./MobileExpansionsGrid";
+
+const BOT_DIFFICULTY_OPTIONS: readonly BotDifficultyMode[] = ["normal", "hard", "mixed"];
 
 export interface MobileSettingsSheetProps {
   roomStatus: string;
@@ -11,6 +17,7 @@ export interface MobileSettingsSheetProps {
   targetPlayers: number;
   humanCount: number;
   autoFillBots: boolean;
+  botDifficulty: BotDifficultyMode;
   catalog: ExpansionOptionInfo[];
   selectedExpansions: string[];
   tunnelUrl: string | null;
@@ -31,6 +38,7 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
   targetPlayers,
   humanCount,
   autoFillBots,
+  botDifficulty,
   catalog,
   selectedExpansions,
   tunnelUrl,
@@ -80,6 +88,24 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
           <span>{t("lobby.autoFillBots")}</span>
         </label>
       </div>
+
+      <label className="mobile-lobby__field">
+        <span className="mobile-lobby__label">{t("lobby.botDifficulty")}</span>
+        <select
+          value={botDifficulty}
+          disabled={!canEditSettings}
+          onChange={(e) =>
+            onUpdateSetting("botDifficulty", e.target.value as BotDifficultyMode)
+          }
+          className="mobile-lobby__select"
+        >
+          {BOT_DIFFICULTY_OPTIONS.map((mode) => (
+            <option key={mode} value={mode}>
+              {t(`lobby.botDifficulty.${mode}`)}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <div className="mobile-lobby__field">
         <div className="mobile-lobby__label-row">

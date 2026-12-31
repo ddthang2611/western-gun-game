@@ -1,12 +1,17 @@
 import { CardRegistry } from "../../engine/rules/cards/card_registry";
 import { EventRuleRegistry } from "../../engine/rules/events/event_rule_registry";
 import { PlayerCommand } from "../../engine/types/actions";
-import { SanitizedGameState } from "../../engine/core/state/fog_of_war";
+import { SanitizedGameState, SanitizedPlayerState } from "../../engine/core/state/fog_of_war";
+import { BotDecisionContext } from "../bot_types";
+import { evaluateKeepValue } from "../bot_card_evaluator";
+import { computeHostility } from "../bot_target_scorer";
 import {
   buildCommandSignature,
   calculateDistance,
+  getAlivePlayers,
   getBangLimit,
   getEquippedBlueCards,
+  getPhase3HandLimit,
   getPlayerById,
   getWeaponRange,
   hasEquippedByName,
@@ -15,6 +20,77 @@ import {
   isImmuneToCard,
 } from "../bot_state_utils";
 import { norm } from "./bot_planner_helpers";
+
+// Solve Phase 3 excess discard
+export function solvePhase3Discard(ctx: BotDecisionContext): PlayerCommand {
+  const { snapshot, me, hand, botId } = ctx;
+  if (Boolean(snapshot.myState?.isGhost || me.isGhost)) {
+    return { playerId: botId, type: "END_TURN" };
+  }
+  const handLimit = getPhase3HandLimit(me, snapshot);
+  const excess = hand.length - handLimit;
+  if (excess <= 0) {
+    return { playerId: botId, type: "END_TURN" };
+  }
+
+  const isAbandonedMineTop =
+    ctx.difficulty === "hard" &&
+    EventRuleRegistry.resolveDiscardDestination(snapshot, "PHASE_3_EXCESS") ===
+      "DECK_TOP";
+
+  if (!isAbandonedMineTop) {
+    const ranked = [...hand].sort(
+      (a, b) =>
+        evaluateKeepValue(a, ctx) - evaluateKeepValue(b, ctx) ||
+        a.id.localeCompare(b.id)
+    );
+    return {
+      playerId: botId,
+      type: "DISCARD_CARD",
+      discardCardIds: ranked.slice(0, excess).map((c) => c.id),
+    };
+  }
+
+  const alive = getAlivePlayers(snapshot, false);
+  const meIdx = alive.findIndex((p) => p.id === botId);
+  let nextSeat: SanitizedPlayerState | undefined;
+  if (meIdx !== -1 && alive.length > 1) {
+    const nextIdx =
+      snapshot.direction === 1
+        ? (meIdx + 1) % alive.length
+        : (meIdx - 1 + alive.length) % alive.length;
+    nextSeat = alive[nextIdx];
+  }
+
+  const hostilityNext = nextSeat ? computeHostility(nextSeat, ctx) : 0;
+  const hFactor = Math.max(-1, Math.min(1, hostilityNext / 100));
+
+  const ranked = hand
+    .map((card) => {
+      const keep = evaluateKeepValue(card, ctx);
+      const baseKeep = CardRegistry.get(card)?.aiMeta?.baseKeepValue ?? 45;
+      const kDiscard = keep + hFactor * 0.35 * baseKeep;
+      return { card, keep, kDiscard };
+    })
+    .sort(
+      (a, b) =>
+        a.kDiscard - b.kDiscard ||
+        a.keep - b.keep ||
+        a.card.id.localeCompare(b.card.id)
+    );
+
+  const chosen = ranked.slice(0, excess);
+  // Last discarded ID lands on deck top
+  if (hostilityNext > 0) {
+    chosen.reverse();
+  }
+
+  return {
+    playerId: botId,
+    type: "DISCARD_CARD",
+    discardCardIds: chosen.map((item) => item.card.id),
+  };
+}
 
 // Build fallback command for forced card
 export function buildForcedCardFallback(

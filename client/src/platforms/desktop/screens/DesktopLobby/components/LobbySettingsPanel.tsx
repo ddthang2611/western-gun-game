@@ -1,5 +1,9 @@
 import React, { useMemo } from "react";
-import type { ExpansionOptionInfo, GameSettings } from "@core/domain/types";
+import type {
+  BotDifficultyMode,
+  ExpansionOptionInfo,
+  GameSettings,
+} from "@core/domain/types";
 import {
   TABLE_SIZE_OPTIONS,
   resolveExpansionCatalog,
@@ -7,6 +11,8 @@ import {
 import { useI18n } from "@core/i18n";
 import { ExpansionSelectorList } from "./ExpansionSelectorList";
 import { LobbyInviteLinks } from "./LobbyInviteLinks";
+
+const BOT_DIFFICULTY_OPTIONS: readonly BotDifficultyMode[] = ["normal", "hard", "mixed"];
 
 export interface LobbySettingsPanelProps {
   settings: GameSettings;
@@ -19,6 +25,7 @@ export interface LobbySettingsPanelProps {
   copiedUrl: string | null;
   onChangeTargetPlayers: (targetPlayers: number) => void;
   onToggleAutoFillBots: (enabled: boolean) => void;
+  onChangeBotDifficulty: (difficulty: BotDifficultyMode) => void;
   onToggleExpansion: (expId: string, enabled: boolean) => void;
   onCopyUrl: (url: string) => void;
 }
@@ -34,6 +41,7 @@ export const LobbySettingsPanel: React.FC<LobbySettingsPanelProps> = ({
   copiedUrl,
   onChangeTargetPlayers,
   onToggleAutoFillBots,
+  onChangeBotDifficulty,
   onToggleExpansion,
   onCopyUrl,
 }) => {
@@ -44,6 +52,7 @@ export const LobbySettingsPanel: React.FC<LobbySettingsPanelProps> = ({
   );
   const targetPlayers = settings.targetPlayers || 5;
   const autoFillBots = settings.autoFillBots ?? true;
+  const botDifficulty: BotDifficultyMode = settings.botDifficulty ?? "normal";
   const canEditSettings = isHost && status === "waiting";
   const permissionLabel =
     status === "in_game"
@@ -104,6 +113,30 @@ export const LobbySettingsPanel: React.FC<LobbySettingsPanelProps> = ({
               <span>{t("lobby.autoFillBots")}</span>
             </label>
           </div>
+        </div>
+
+        <div className="lobby-screen__form-group">
+          <label
+            htmlFor="lobby-settings-bot-difficulty"
+            className="lobby-screen__label"
+          >
+            {t("lobby.botDifficulty")}
+          </label>
+          <select
+            id="lobby-settings-bot-difficulty"
+            value={botDifficulty}
+            disabled={!canEditSettings}
+            onChange={(e) =>
+              onChangeBotDifficulty(e.target.value as BotDifficultyMode)
+            }
+            className="lobby-screen__select"
+          >
+            {BOT_DIFFICULTY_OPTIONS.map((mode) => (
+              <option key={mode} value={mode}>
+                {t(`lobby.botDifficulty.${mode}`)}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="lobby-screen__form-group">

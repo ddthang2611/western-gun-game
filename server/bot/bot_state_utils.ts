@@ -1,9 +1,10 @@
 import { CardRegistry } from "../engine/rules/cards/card_registry";
+import { SkillRegistry } from "../engine/rules/cards/skill_registry";
 import { EventRuleRegistry } from "../engine/rules/events/event_rule_registry";
 import { EngineCard, Suit } from "../engine/types/cards";
 import { PlayerCommand } from "../engine/types/actions";
 import { SanitizedGameState, SanitizedPlayerState } from "../engine/core/state/fog_of_war";
-import { InPlayCardEntry } from "./bot_types";
+import { InPlayCardEntry, VirtualTurnState } from "./bot_types";
 
 export interface DistanceOverride {
   addedAttackerEquip?: EngineCard;
@@ -49,14 +50,10 @@ export function hasSkill(
   snapshot: SanitizedGameState
 ): boolean {
   if (!player) return false;
-  if (EventRuleRegistry.suppressesSkills(snapshot)) return false;
   const target = skillName.trim().toLowerCase();
-  const hasBase = (player.characters || []).some(
-    (c) => c.name.trim().toLowerCase() === target
+  return SkillRegistry.getActiveDefinitions(player, snapshot).some(
+    (def) => def.name.toLowerCase() === target || def.id.toLowerCase() === target
   );
-  if (hasBase) return true;
-  if (player.copiedCharacter?.name.trim().toLowerCase() === target) return true;
-  return false;
 }
 
 // Check equipment active status
@@ -69,7 +66,9 @@ export function isEquipmentEffective(
   if (
     turnPlayer &&
     turnPlayer.id !== target.id &&
-    hasSkill(turnPlayer, "Belle Star", snapshot)
+    SkillRegistry.getActiveDefinitions(turnPlayer, snapshot).some(
+      (def) => Boolean(def.passive?.negateOthersInPlayDuringOwnTurn)
+    )
   ) {
     return false;
   }
@@ -84,7 +83,7 @@ export function getEffectiveSuit(
   return EventRuleRegistry.getEffectiveSuit(snapshot, card);
 }
 
-// Check Apache Kid diamond immunity
+// Check suit immunity from active skills
 export function isImmuneToCard(
   target: SanitizedPlayerState,
   card: EngineCard,
@@ -92,8 +91,10 @@ export function isImmuneToCard(
   snapshot: SanitizedGameState
 ): boolean {
   if (target.id === attacker.id) return false;
-  if (!hasSkill(target, "Apache Kid", snapshot)) return false;
-  return getEffectiveSuit(card, snapshot) === "diamonds";
+  const suit = getEffectiveSuit(card, snapshot);
+  return SkillRegistry.getActiveDefinitions(target, snapshot).some(
+    (def) => def.passive?.immuneToOtherPlayersSuit === suit
+  );
 }
 
 // List all equipped blue cards
@@ -142,15 +143,16 @@ export function getAllInPlayCards(player: SanitizedPlayerState): InPlayCardEntry
   return entries;
 }
 
-// Calculate distance with optional hypothetical overrides
-export function calculateDistance(
+// Shared seat distance computation
+function computeDistanceFromSeats(
+  alive: SanitizedPlayerState[],
   snapshot: SanitizedGameState,
   attacker: SanitizedPlayerState,
+  attackerEquips: EngineCard[],
   defender: SanitizedPlayerState,
-  override?: DistanceOverride
+  defenderEquips: EngineCard[]
 ): number {
   if (attacker.id === defender.id) return 0;
-  const alive = getAlivePlayers(snapshot, true);
   const fromIdx = alive.findIndex((p) => p.id === attacker.id);
   const toIdx = alive.findIndex((p) => p.id === defender.id);
   if (fromIdx === -1 || toIdx === -1) return Infinity;
@@ -163,34 +165,82 @@ export function calculateDistance(
 
   let defMod = 0;
   if (isEquipmentEffective(defender, turnPlayer, snapshot)) {
-    const defCards = getEquippedBlueCards(defender).filter(
-      (c) => c.id !== override?.removedDefenderCardId
-    );
-    const hasMustang = defCards.some((c) => normalizeName(c.name) === "MUSTANG");
-    const hasHideout = defCards.some((c) => normalizeName(c.name) === "HIDEOUT");
-    if (hasMustang) defMod += 1;
-    if (hasHideout) defMod += 1;
+    if (defenderEquips.some((c) => normalizeName(c.name) === "MUSTANG")) defMod += 1;
+    if (defenderEquips.some((c) => normalizeName(c.name) === "HIDEOUT")) defMod += 1;
   }
-  if (!isAmbush && hasSkill(defender, "Paul Regret", snapshot)) {
-    defMod += 1;
+  if (!isAmbush) {
+    for (const def of SkillRegistry.getActiveDefinitions(defender, snapshot)) {
+      defMod += def.passive?.defenseDistanceBonus ?? 0;
+    }
   }
 
   let offMod = 0;
   if (isEquipmentEffective(attacker, turnPlayer, snapshot)) {
-    const offCards = [...getEquippedBlueCards(attacker)];
-    if (override?.addedAttackerEquip) {
-      offCards.push(override.addedAttackerEquip);
-    }
-    const hasScope = offCards.some((c) => normalizeName(c.name) === "SCOPE");
-    const hasBinocular = offCards.some((c) => normalizeName(c.name) === "BINOCULAR");
-    if (hasScope) offMod += 1;
-    if (hasBinocular) offMod += 1;
+    if (attackerEquips.some((c) => normalizeName(c.name) === "SCOPE")) offMod += 1;
+    if (attackerEquips.some((c) => normalizeName(c.name) === "BINOCULAR")) offMod += 1;
   }
-  if (!isAmbush && hasSkill(attacker, "Rose Doolan", snapshot)) {
-    offMod += 1;
+  if (!isAmbush) {
+    for (const def of SkillRegistry.getActiveDefinitions(attacker, snapshot)) {
+      offMod -= def.passive?.offenseDistanceBonus ?? 0;
+    }
   }
 
   return Math.max(1, baseDistance + defMod - offMod);
+}
+
+// Calculate distance with optional hypothetical overrides
+export function calculateDistance(
+  snapshot: SanitizedGameState,
+  attacker: SanitizedPlayerState,
+  defender: SanitizedPlayerState,
+  override?: DistanceOverride
+): number {
+  if (attacker.id === defender.id) return 0;
+  const alive = getAlivePlayers(snapshot, true);
+  const defenderEquips = getEquippedBlueCards(defender).filter(
+    (c) => c.id !== override?.removedDefenderCardId
+  );
+  const attackerEquips = [...getEquippedBlueCards(attacker)];
+  if (override?.addedAttackerEquip) {
+    attackerEquips.push(override.addedAttackerEquip);
+  }
+  return computeDistanceFromSeats(
+    alive,
+    snapshot,
+    attacker,
+    attackerEquips,
+    defender,
+    defenderEquips
+  );
+}
+
+// Calculate distance against virtual turn state
+export function calculateVirtualDistance(
+  virtualState: VirtualTurnState,
+  snapshot: SanitizedGameState,
+  attackerId: string,
+  defenderId: string
+): number {
+  if (attackerId === defenderId) return 0;
+  const alive = getAlivePlayers(snapshot, true).filter((p) => {
+    const m = virtualState.playerMetrics.get(p.id);
+    return m ? m.survivalProb > 0 && (p.isGhost || m.hp > 0) : true;
+  });
+  const attacker = alive.find((p) => p.id === attackerId);
+  const defender = alive.find((p) => p.id === defenderId);
+  if (!attacker || !defender) return Infinity;
+  const attackerEquips =
+    virtualState.equipByPlayer.get(attackerId) ?? getEquippedBlueCards(attacker);
+  const defenderEquips =
+    virtualState.equipByPlayer.get(defenderId) ?? getEquippedBlueCards(defender);
+  return computeDistanceFromSeats(
+    alive,
+    snapshot,
+    attacker,
+    attackerEquips,
+    defender,
+    defenderEquips
+  );
 }
 
 // Get effective attacker weapon range
@@ -216,9 +266,24 @@ export function getBangLimit(
   const hasVolcanic =
     normalizeName(player.equipments?.weapon?.name || "") === "VOLCANIC" &&
     isEquipmentEffective(player, turnPlayer, snapshot);
-  const baseLimit =
-    hasVolcanic || hasSkill(player, "Willy the Kid", snapshot) ? Infinity : 1;
+  const hasUnlimitedSkill = SkillRegistry.getActiveDefinitions(player, snapshot).some(
+    (def) => Boolean(def.passive?.unlimitedBang)
+  );
+  const baseLimit = hasVolcanic || hasUnlimitedSkill ? Infinity : 1;
   return EventRuleRegistry.getBangLimit(snapshot, player, baseLimit);
+}
+
+// Resolve Phase 3 hand limit from SkillRegistry
+export function getPhase3HandLimit(
+  player: SanitizedPlayerState,
+  snapshot: SanitizedGameState
+): number {
+  for (const def of SkillRegistry.getActiveDefinitions(player, snapshot)) {
+    if (def.passive?.phase3HandLimit !== undefined) {
+      return def.passive.phase3HandLimit;
+    }
+  }
+  return Math.max(0, Math.floor(player.hp));
 }
 
 // Check if active event blocks playing card
@@ -230,7 +295,9 @@ export function isCardBlockedByEvent(
   if (EventRuleRegistry.canPlayCard(snapshot, player, card)) return true;
   if (
     normalizeName(card.name) === "MISSED!" &&
-    hasSkill(player, "Calamity Janet", snapshot) &&
+    SkillRegistry.getActiveDefinitions(player, snapshot).some((def) =>
+      Boolean(def.substitution?.allowMissedAsBang)
+    ) &&
     EventRuleRegistry.canPlayCard(snapshot, player, { ...card, name: "BANG!" })
   ) {
     return true;
@@ -253,18 +320,13 @@ export function isHandMissedCard(
 ): boolean {
   const name = normalizeName(card.name);
   if (name === "MISSED!") return true;
-  if (name === "DODGE" && reactionType !== "EVENT_RUSSIAN_ROULETTE") return true;
-  if (
-    name === "BANG!" &&
-    reactionType !== "EVENT_RUSSIAN_ROULETTE" &&
-    hasSkill(player, "Calamity Janet", snapshot)
-  ) {
+  if (reactionType === "EVENT_RUSSIAN_ROULETTE") return false;
+  if (name === "DODGE") return true;
+  const defs = SkillRegistry.getActiveDefinitions(player, snapshot);
+  if (defs.some((def) => Boolean(def.substitution?.allowAnyHandAsMissed))) {
     return true;
   }
-  if (
-    reactionType !== "EVENT_RUSSIAN_ROULETTE" &&
-    hasSkill(player, "Elena Fuente", snapshot)
-  ) {
+  if (name === "BANG!" && defs.some((def) => Boolean(def.substitution?.allowBangAsMissed))) {
     return true;
   }
   return false;
@@ -278,7 +340,12 @@ export function isHandBangCard(
 ): boolean {
   const name = normalizeName(card.name);
   if (name === "BANG!") return true;
-  if (name === "MISSED!" && hasSkill(player, "Calamity Janet", snapshot)) {
+  if (
+    name === "MISSED!" &&
+    SkillRegistry.getActiveDefinitions(player, snapshot).some((def) =>
+      Boolean(def.substitution?.allowMissedAsBang)
+    )
+  ) {
     return true;
   }
   return false;

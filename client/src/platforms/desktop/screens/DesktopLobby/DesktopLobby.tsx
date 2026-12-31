@@ -279,6 +279,9 @@ export const DesktopLobby: React.FC<DesktopLobbyProps> = ({
                 onToggleAutoFillBots={(enabled) =>
                   updateSetting("autoFillBots", enabled)
                 }
+                onChangeBotDifficulty={(difficulty) =>
+                  updateSetting("botDifficulty", difficulty)
+                }
                 onToggleExpansion={toggleExpansion}
                 onCopyUrl={(url) => void handleCopyUrl(url)}
               />

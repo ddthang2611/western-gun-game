@@ -78,12 +78,15 @@ export type ArenaEntryKind =
   | "DISCARD_CARD"
   | "REVEAL_CARD";
 
+export type BotDifficultyMode = "normal" | "hard" | "mixed";
+
 export interface GameSettings {
   dualCharacterEnabled: boolean;
   dualCharacterHpRule: "strict" | "balanced" | "juggernaut";
   expansions: string[];
   targetPlayers: number;
   autoFillBots: boolean;
+  botDifficulty?: BotDifficultyMode;
 }
 
 export interface TargetSelectionPayload {

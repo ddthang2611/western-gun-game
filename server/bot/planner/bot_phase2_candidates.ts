@@ -1,4 +1,5 @@
 import { CardRegistry } from "../../engine/rules/cards/card_registry";
+import { SkillRegistry } from "../../engine/rules/cards/skill_registry";
 import { EventRuleRegistry } from "../../engine/rules/events/event_rule_registry";
 import { BotActionCandidate, BotDecisionContext } from "../bot_types";
 import {
@@ -19,7 +20,6 @@ import {
   scoreHealTarget,
 } from "../bot_target_scorer";
 import {
-  countBangCardsInHand,
   evaluateEquipOrJudgement,
   norm,
   pickCheapestExtraDiscard,
@@ -28,6 +28,23 @@ import {
   scoreBrawlPlay,
   scoreSaloonPlay,
 } from "./bot_planner_helpers";
+
+// Compute binomial probability P(Y <= maxSuccesses)
+function computeBinomialCdf(n: number, q: number, maxSuccesses: number): number {
+  if (maxSuccesses < 0) return 0;
+  if (maxSuccesses >= n) return 1;
+  if (q <= 0) return 1;
+  if (q >= 1) return 0;
+
+  let cdf = 0;
+  let prob = Math.pow(1 - q, n);
+  const ratio = q / (1 - q);
+  for (let j = 0; j <= maxSuccesses; j++) {
+    cdf += prob;
+    prob *= ((n - j) / (j + 1)) * ratio;
+  }
+  return Math.min(1, Math.max(0, cdf));
+}
 
 // Collect ready green card activations
 export function collectReadyGreenCandidates(
@@ -71,8 +88,10 @@ export function collectReadyGreenCandidates(
         const sel = pickBestManipulationArea(target, isSteal, ctx, {
           allowHand: true,
           sourceCard: entry.card,
+          selfPlacedJailCardIds: ctx.selfPlacedJailCardIds,
         });
-        if (sel && sel.utility > 22) {
+        if (!sel || sel.utility <= 0) continue;
+        if (sel.utility > 22) {
           pushCand(
             out,
             {
@@ -83,7 +102,7 @@ export function collectReadyGreenCandidates(
               targetArea: sel.targetArea,
               targetCardId: sel.targetCardId,
             },
-            sel.utility + 14,
+            sel.utility + 12,
             `green_${name.toLowerCase()}`
           );
         }
@@ -243,8 +262,9 @@ export function collectHandCardCandidates(
         const sel = pickBestManipulationArea(target, isSteal, ctx, {
           allowHand: true,
           sourceCard: card,
+          selfPlacedJailCardIds: ctx.selfPlacedJailCardIds,
         });
-        if (!sel) continue;
+        if (!sel || sel.utility <= 0) continue;
         const net = sel.utility - extraCost;
         if (net > 16) {
           pushCand(
@@ -294,17 +314,37 @@ export function collectHandCardCandidates(
       continue;
     }
 
-    // Duel card
+    // Duel card with HP and ammo risk
     if (name === "DUEL") {
-      const myBangs = countBangCardsInHand(ctx, card.id);
+      const bangCards = hand.filter((c) => {
+        if (c.id === card.id) return false;
+        const n = norm(c.name);
+        return n === "BANG!" || (n === "MISSED!" && isCalamity);
+      });
+      const myBangs = bangCards.length;
+      const bangKeepValue =
+        myBangs > 0
+          ? bangCards.reduce((sum, c) => sum + evaluateKeepValue(c, ctx), 0) / myBangs
+          : CardRegistry.get("BANG!")?.aiMeta?.baseKeepValue ?? 66;
+      const selfHpCost = me.isGhost ? 0 : me.hp <= 1 ? 118 : me.hp === 2 ? 82 : me.hp === 3 ? 40 : 22;
+
       for (const target of ctx.alivePlayers) {
         if (target.id === botId) continue;
         const base = scoreAttackTarget(target, ctx, { card });
         if (base <= 12) continue;
-        const oppExpectedBangs = target.handCount * 0.28;
-        const winAdvantage = (myBangs - oppExpectedBangs) * 16;
-        if (me.hp <= 1 && myBangs < oppExpectedBangs + 0.5) continue;
-        const net = base + winAdvantage;
+
+        const targetSkills = SkillRegistry.getActiveDefinitions(target, snapshot);
+        const oppBangRate = targetSkills.some((d) => Boolean(d.substitution?.allowMissedAsBang))
+          ? 0.48
+          : 0.28;
+        const pHitDuel = computeBinomialCdf(target.handCount, oppBangRate, myBangs);
+        const selfDmgProb = 1 - pHitDuel;
+
+        if (!me.isGhost && me.hp <= 1 && selfDmgProb > 0.35) continue;
+
+        const expectedBangSpent = Math.min(myBangs, target.handCount * oppBangRate);
+        const ammoCost = 0.35 * expectedBangSpent * bangKeepValue;
+        const net = base * pHitDuel - selfDmgProb * selfHpCost - ammoCost;
         if (net > 18) {
           pushCand(
             out,
@@ -374,6 +414,7 @@ export function collectHandCardCandidates(
           const sel = pickBestManipulationArea(target, false, ctx, {
             allowHand: false,
             sourceCard: card,
+            selfPlacedJailCardIds: ctx.selfPlacedJailCardIds,
           });
           if (sel && sel.targetArea !== "HAND" && sel.targetCardId && sel.utility > 52) {
             pushCand(

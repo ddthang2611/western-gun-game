@@ -1,3 +1,4 @@
+import { performance } from "perf_hooks";
 import { PlayerCommand } from "../../engine/types/actions";
 import { EngineCard } from "../../engine/types/cards";
 import { SanitizedPlayerState } from "../../engine/core/state/fog_of_war";
@@ -5,11 +6,14 @@ import {
   BOT_MAX_ACTIONS_PER_TURN,
   BotActionCandidate,
   BotDecisionContext,
+  BotDecisionTrace,
+  BotSequenceTrace,
 } from "../bot_types";
 import {
   calculateDistance,
   canUseBeerHeal,
   getEffectiveSuit,
+  getPhase3HandLimit,
   getWeaponRange,
   hasSkill,
 } from "../bot_state_utils";
@@ -33,9 +37,7 @@ export function solvePhase3Discard(ctx: BotDecisionContext): PlayerCommand {
   if (Boolean(snapshot.myState?.isGhost || me.isGhost)) {
     return { playerId: botId, type: "END_TURN" };
   }
-  const handLimit = hasSkill(me, "Sean Mallory", snapshot)
-    ? 10
-    : Math.max(0, me.hp);
+  const handLimit = getPhase3HandLimit(me, snapshot);
   const excess = hand.length - handLimit;
   if (excess <= 0) {
     return { playerId: botId, type: "END_TURN" };
@@ -52,12 +54,15 @@ export function solvePhase3Discard(ctx: BotDecisionContext): PlayerCommand {
   };
 }
 
-// Plan best Phase 2 action
-export function planPhase2Action(ctx: BotDecisionContext): PlayerCommand {
+// Evaluate and rank Phase 2 candidates
+function evaluatePhase2Candidates(ctx: BotDecisionContext): {
+  viable: BotActionCandidate[];
+  forcedFallback: PlayerCommand | null;
+} {
   const { botId, turnMemory, snapshot, me, hand } = ctx;
 
   if (turnMemory.actionsTaken >= BOT_MAX_ACTIONS_PER_TURN) {
-    return { playerId: botId, type: "END_TURN" };
+    return { viable: [], forcedFallback: null };
   }
 
   const candidates: BotActionCandidate[] = [];
@@ -89,21 +94,92 @@ export function planPhase2Action(ctx: BotDecisionContext): PlayerCommand {
         c.score > 4 &&
         !turnMemory.rejectedSignatures.has(c.signature)
     )
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score || a.signature.localeCompare(b.signature));
 
-  if (viable.length === 0) {
-    if (forcedId) {
-      const forcedFallback = buildForcedCardFallback(
-        snapshot,
-        botId,
-        turnMemory.rejectedSignatures
-      );
-      if (forcedFallback) return forcedFallback;
-    }
-    return { playerId: botId, type: "END_TURN" };
+  const forcedFallback =
+    viable.length === 0 && forcedId
+      ? buildForcedCardFallback(snapshot, botId, turnMemory.rejectedSignatures)
+      : null;
+
+  return { viable, forcedFallback };
+}
+
+// Plan best Phase 2 action
+export function planPhase2Action(ctx: BotDecisionContext): PlayerCommand {
+  const { viable, forcedFallback } = evaluatePhase2Candidates(ctx);
+  if (viable.length > 0) return viable[0].command;
+  return forcedFallback ?? { playerId: ctx.botId, type: "END_TURN" };
+}
+
+// Plan Phase 2 action with top-5 trace
+export function planNormalPhase2WithTrace(ctx: BotDecisionContext): {
+  command: PlayerCommand;
+  trace: BotDecisionTrace;
+} {
+  const startedAt = performance.now();
+  const { viable, forcedFallback } = evaluatePhase2Candidates(ctx);
+  const command: PlayerCommand =
+    viable.length > 0
+      ? viable[0].command
+      : forcedFallback ?? { playerId: ctx.botId, type: "END_TURN" };
+
+  const topSequences: BotSequenceTrace[] =
+    viable.length > 0
+      ? viable.slice(0, 5).map((cand) => ({
+          steps: [
+            {
+              command: cand.command,
+              label: cand.reason,
+              stepScore: cand.score,
+            },
+          ],
+          stepScoreSum: cand.score,
+          terminalDelta: 0,
+          totalScore: cand.score,
+        }))
+      : forcedFallback
+      ? [
+          {
+            steps: [
+              {
+                command: forcedFallback,
+                label: "forced_fallback",
+                stepScore: 0,
+              },
+            ],
+            stepScoreSum: 0,
+            terminalDelta: 0,
+            totalScore: 0,
+          },
+        ]
+      : [];
+
+  const beliefs: Record<string, { deputy: number; outlaw: number; renegade: number }> = {};
+  for (const [playerId, b] of ctx.beliefs.entries()) {
+    beliefs[playerId] = {
+      deputy: b.deputy,
+      outlaw: b.outlaw,
+      renegade: b.renegade,
+    };
   }
 
-  return viable[0].command;
+  const computeTimeMs = Math.max(0, performance.now() - startedAt);
+  const trace: BotDecisionTrace = {
+    botId: ctx.botId,
+    difficulty: ctx.difficulty,
+    stateSeq: ctx.snapshot.stateSeq,
+    phase:
+      ctx.snapshot.matchPhase === "PLAYING"
+        ? `PHASE_${ctx.snapshot.currentPhase}`
+        : ctx.snapshot.matchPhase,
+    computeTimeMs,
+    baselineEndTurnScore: 0,
+    chosenCommand: command,
+    beliefs,
+    topSequences,
+  };
+
+  return { command, trace };
 }
 
 // Collect active character skill plays
