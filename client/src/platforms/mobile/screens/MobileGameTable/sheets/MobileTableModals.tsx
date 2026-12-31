@@ -142,6 +142,20 @@ export const MobileTableModals: React.FC<MobileTableModalsProps> = (props) => {
           />
         )}
 
+      {m.modalGates.isVultureSamPickerOpen &&
+        m.modalGates.vultureSamTargetPlayer &&
+        m.modalGates.vultureSamSplit && (
+          <MobileCardPickerSheet
+            key={`vulture-sam-${m.modalGates.vultureSamSplit.victimId}-${m.modalGates.vultureSamSplit.remainingCount}`}
+            targetPlayer={m.modalGates.vultureSamTargetPlayer}
+            action="steal"
+            cardName={tChar({ name: "VULTURE SAM" }).primary.name}
+            allowHand={m.modalGates.vultureSamSplit.handCount > 0}
+            allowInPlay={m.modalGates.vultureSamSplit.tableCards.length > 0}
+            onConfirm={m.handleConfirmVultureSamSplit}
+          />
+        )}
+
       {m.modalGates.isGameOverOpen && m.effectiveGameOver && (
         <MobileGameOverSheet
           gameOver={m.effectiveGameOver}

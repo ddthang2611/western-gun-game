@@ -4,6 +4,7 @@ import { DomainEvent } from "../../types/actions";
 import { DeckManager } from "../deck/deck_manager";
 import { SeatManager } from "../board/seat_manager";
 import { SkillHooks } from "../../rules/interact/skill_hooks";
+import { VultureSamDualScavenge } from "../../rules/interact/special/vulture_sam_dual_scavenge";
 import { WinConditionEvaluator } from "./win_condition";
 import { getAllEquippedCards } from "../utils/inventory";
 
@@ -45,28 +46,39 @@ export class EliminationHandler {
 
     const events: DomainEvent[] = [];
 
-    // Collect all cards from player
-    const cardsToTransfer: EngineCard[] = [
-      ...deadPlayer.handCards,
-      ...getAllEquippedCards(deadPlayer),
-      ...deadPlayer.greenCards.map((g) => g.card),
-      ...deadPlayer.judgements.map((j) => j.card),
-    ];
+    // Collect hand and table cards
+    const victimHandCards: EngineCard[] = [...deadPlayer.handCards];
+    const victimTableCards = VultureSamDualScavenge.collectTableCards(deadPlayer);
 
     deadPlayer.handCards = [];
     deadPlayer.equipments = { extras: [] };
     deadPlayer.greenCards = [];
     deadPlayer.judgements = [];
 
-    // Skip triggers when ghost leaves play
+    // Ghost discards hand, Vulture Sam takes table
     if (wasGhost) {
-      this.discardCards(state, cardsToTransfer, deckManager);
+      if (victimHandCards.length > 0) {
+        DeckManager.discardCardsWithRule(
+          state,
+          victimHandCards,
+          "EVENT_CLEANUP",
+          deckManager
+        );
+      }
+      VultureSamDualScavenge.distribute(
+        state,
+        deadPlayer,
+        [],
+        victimTableCards,
+        events,
+        { discardReason: "EVENT_CLEANUP", deckManager }
+      );
       events.push({
         type: "GHOST_LEFT_PLAY",
         payload: {
           playerId: deadPlayer.id,
           playerName: deadPlayer.name,
-          discardedCount: cardsToTransfer.length,
+          discardedCount: victimHandCards.length + victimTableCards.length,
         },
         timestamp: Date.now(),
       });
@@ -94,31 +106,28 @@ export class EliminationHandler {
     const aliveOrder = SeatManager.getClockwisePlayers(state, originId, true).filter(
       (p) => !p.isDead && p.id !== deadPlayer.id
     );
-    const vultureSam = aliveOrder.find(
-      (p) =>
-        !p.isDead &&
-        !p.isGhost &&
-        p.id !== deadPlayer.id &&
-        SkillHooks.hasSkill(p, "Vulture Sam", state)
+    const willTriggerGameOver = WinConditionEvaluator.evaluate(state, {
+      killerId: killerPlayer?.id,
+      victimRole: deadPlayer.role,
+    }).gameOver;
+    const isSheriffDeputyKill = Boolean(
+      killerPlayer &&
+        !killerPlayer.isDead &&
+        killerPlayer.isSheriff &&
+        deadPlayer.role === "deputy"
     );
-
-    if (vultureSam) {
-      vultureSam.handCards.push(...cardsToTransfer);
-      events.push({
-        type: "VULTURE_SAM_SCAVENGED",
-        payload: {
-          scavengerId: vultureSam.id,
-          scavengerName: vultureSam.name,
-          victimId: deadPlayer.id,
-          victimName: deadPlayer.name,
-          cardCount: cardsToTransfer.length,
-          cardsCount: cardsToTransfer.length,
-        },
-        timestamp: Date.now(),
-      });
-    } else {
-      this.discardCards(state, cardsToTransfer, deckManager);
-    }
+    const scavengeRes = VultureSamDualScavenge.distribute(
+      state,
+      deadPlayer,
+      victimHandCards,
+      victimTableCards,
+      events,
+      {
+        deckManager,
+        deferredSheriffKillerId: isSheriffDeputyKill ? killerPlayer?.id : undefined,
+        skipInteractiveIfGameOver: willTriggerGameOver,
+      }
+    );
 
     // Outlaw bounty for killer
     if (killerPlayer && !killerPlayer.isDead && deadPlayer.role === "outlaw") {
@@ -177,7 +186,11 @@ export class EliminationHandler {
     }
 
     // Sheriff penalty after elimination draws
-    if (killerPlayer && !killerPlayer.isDead && killerPlayer.isSheriff && deadPlayer.role === "deputy") {
+    if (
+      !scavengeRes.deferredSheriffPenaltyHandled &&
+      isSheriffDeputyKill &&
+      killerPlayer
+    ) {
       const sheriffLoss: EngineCard[] = [
         ...killerPlayer.handCards,
         ...getAllEquippedCards(killerPlayer),

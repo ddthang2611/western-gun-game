@@ -318,6 +318,22 @@ export interface PendingElGringoPickInfo {
   remainingSteals: number;
 }
 
+export interface PendingVultureSamSplitCard {
+  area: "EQUIPMENT" | "GREEN" | "JUDGEMENT";
+  card: Card;
+  judgementType?: "JAIL" | "DYNAMITE";
+}
+
+export interface PendingVultureSamSplitInfo {
+  victimId: string;
+  victimName?: string;
+  currentPickerId: string | null;
+  pickerOrder: string[];
+  handCount: number;
+  tableCards: PendingVultureSamSplitCard[];
+  remainingCount: number;
+}
+
 export interface StructuredLogEntry {
   id: string;
   eventType: string;
@@ -378,6 +394,7 @@ export interface TableState {
   pendingBrawlPick?: PendingBrawlPickInfo | null;
   pendingLuckyDukePick?: PendingLuckyDukePickInfo | null;
   pendingElGringoPick?: PendingElGringoPickInfo | null;
+  pendingVultureSamSplit?: PendingVultureSamSplitInfo | null;
   gameOver?: GameOverInfo | null;
   activeEvent?: ActiveEventInfo | null;
   eventDeckCount?: number;

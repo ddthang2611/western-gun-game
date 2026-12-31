@@ -4,6 +4,7 @@ import { CommandResult, DomainEvent, PlayerCommand } from "../../../types/action
 import { DeckManager } from "../../../core/deck/deck_manager";
 import { PendingReaction, ReactionType } from "../../../types/interactions";
 import { AoePipeline } from "../pipeline/aoe_pipeline";
+import { VultureSamDualScavenge } from "../special/vulture_sam_dual_scavenge";
 import { AtomicEffects } from "../primitives/atomic_effects";
 import {
   countPlayerTotalCards,
@@ -73,6 +74,12 @@ export function pruneStaleReactions(
       const attacker = state.players.get(head.attackerId);
       if (!victim || victim.isDead || !attacker || attacker.isDead || attacker.handCards.length === 0) {
         state.activeChain.shift();
+        continue;
+      }
+      break;
+    }
+    if (head.type === "VULTURE_SAM_DUAL_SCAVENGE") {
+      if (VultureSamDualScavenge.pruneOrAutoResolve(state, head, events)) {
         continue;
       }
       break;

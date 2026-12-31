@@ -250,6 +250,7 @@ export function useLiveTableSession({
               pendingBrawlPick: null,
               pendingLuckyDukePick: null,
               pendingElGringoPick: null,
+              pendingVultureSamSplit: null,
               gameOver: p as unknown as GameOverInfo,
             }));
           }

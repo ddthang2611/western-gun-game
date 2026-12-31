@@ -139,6 +139,20 @@ export const DesktopTableModals: React.FC<DesktopTableModalsProps> = (props) => 
           />
         )}
 
+      {m.modalGates.isVultureSamPickerOpen &&
+        m.modalGates.vultureSamTargetPlayer &&
+        m.modalGates.vultureSamSplit && (
+          <DesktopCardPickerModal
+            key={`vulture-sam-${m.modalGates.vultureSamSplit.victimId}-${m.modalGates.vultureSamSplit.remainingCount}`}
+            targetPlayer={m.modalGates.vultureSamTargetPlayer}
+            action="steal"
+            cardName="VULTURE SAM"
+            allowHand={m.modalGates.vultureSamSplit.handCount > 0}
+            allowInPlay={m.modalGates.vultureSamSplit.tableCards.length > 0}
+            onConfirm={m.handleConfirmVultureSamSplit}
+          />
+        )}
+
       {m.modalGates.isGameOverOpen && m.effectiveGameOver && (
         <DesktopGameOverModal
           gameOver={m.effectiveGameOver}

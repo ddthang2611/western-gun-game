@@ -15,6 +15,10 @@ export function getExpectedActorIdsFromSimState(simState: SimulationState): stri
   if (head) {
     if (head.type === "LUCKY_DUKE_PICK") return [head.playerId];
     if (head.type === "EL_GRINGO_PICK") return [head.victimId];
+    if (head.type === "VULTURE_SAM_DUAL_SCAVENGE") {
+      const pickerId = head.pickerOrder[head.currentPickerIndex];
+      return pickerId ? [pickerId] : [];
+    }
     if (head.type === "BRAWL_CARD_PICK") return [head.actorPlayerId];
     if (
       head.type === "GENERAL_STORE_DRAFT" ||
@@ -62,6 +66,9 @@ export function getExpectedActorIdsFromSnapshot(snapshot: SanitizedGameState): s
 
   if (snapshot.pendingLuckyDukePick) return [snapshot.pendingLuckyDukePick.playerId];
   if (snapshot.pendingElGringoPick) return [snapshot.pendingElGringoPick.victimId];
+  if (snapshot.pendingVultureSamSplit?.currentPickerId) {
+    return [snapshot.pendingVultureSamSplit.currentPickerId];
+  }
   if (snapshot.pendingBrawlPick) return [snapshot.pendingBrawlPick.actorPlayerId];
   if (snapshot.generalStore?.currentPickerId) return [snapshot.generalStore.currentPickerId];
 

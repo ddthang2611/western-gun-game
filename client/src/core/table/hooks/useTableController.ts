@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Character } from "@core/domain/types";
+import type { Character, Player } from "@core/domain/types";
 import { useI18n } from "@core/i18n";
 import type { GameTableViewProps } from "../types/tableSession";
 import { computeActionHint } from "../utils/actionHints";
@@ -375,12 +375,70 @@ export function useTableController({
     !isArenaSettling &&
     !liveVm.isStepAnimating;
 
+  const vultureSamSplit = !isMock ? state.pendingVultureSamSplit : null;
+  const vultureSamTargetPlayer = useMemo<Player | undefined>(() => {
+    if (!vultureSamSplit || vultureSamSplit.currentPickerId !== state.myPlayerId) {
+      return undefined;
+    }
+    const baseVictim = state.players.find((p) => p.id === vultureSamSplit.victimId);
+    const equipmentCards = vultureSamSplit.tableCards
+      .filter((entry) => entry.area === "EQUIPMENT")
+      .map((entry) => entry.card);
+    const greenCards = vultureSamSplit.tableCards
+      .filter((entry) => entry.area === "GREEN")
+      .map((entry) => ({
+        id: entry.card.id,
+        card: entry.card,
+        isDelay: false,
+      }));
+    const judgements = vultureSamSplit.tableCards
+      .filter((entry) => entry.area === "JUDGEMENT")
+      .map((entry) => ({
+        id: entry.card.id,
+        type:
+          entry.judgementType ||
+          (entry.card.name.toUpperCase().includes("DYNAMITE")
+            ? ("DYNAMITE" as const)
+            : ("JAIL" as const)),
+        card: entry.card,
+      }));
+    return {
+      id: vultureSamSplit.victimId,
+      name: vultureSamSplit.victimName || baseVictim?.name || "Unknown",
+      seatIndex: baseVictim?.seatIndex ?? 0,
+      isHost: false,
+      isReady: true,
+      isOnline: true,
+      isDead: true,
+      hp: 0,
+      maxHp: baseVictim?.maxHp ?? 0,
+      isSheriff: Boolean(baseVictim?.isSheriff),
+      characters: baseVictim?.characters || [],
+      handCount: vultureSamSplit.handCount,
+      equipments: { extras: equipmentCards },
+      greenCards,
+      judgements,
+      hasJail: judgements.some((j) => j.type === "JAIL"),
+      hasDynamite: judgements.some((j) => j.type === "DYNAMITE"),
+    };
+  }, [state.myPlayerId, state.players, vultureSamSplit]);
+  const isVultureSamPickerOpen =
+    !isMatchEnded &&
+    Boolean(vultureSamTargetPlayer) &&
+    !isCardPickerOpen &&
+    !isBrawlPickerOpen &&
+    !isLuckyDukeOpen &&
+    !isElGringoPickerOpen &&
+    !isArenaSettling &&
+    !liveVm.isStepAnimating;
+
   const isDefenseOpen = !isMock
     ? !isMatchEnded &&
       Boolean(state.myPendingReaction) &&
       !state.pendingBrawlPick &&
       !state.pendingLuckyDukePick &&
       !state.pendingElGringoPick &&
+      !state.pendingVultureSamSplit &&
       !isArenaSettling &&
       !liveVm.isStepAnimating
     : forcedModal === "defense";
@@ -443,6 +501,9 @@ export function useTableController({
       isElGringoPickerOpen,
       elGringoAttacker,
       elGringoPick,
+      isVultureSamPickerOpen,
+      vultureSamTargetPlayer,
+      vultureSamSplit,
       isGeneralStoreOpen,
       isGameOverOpen,
       isCombatLogOpen,

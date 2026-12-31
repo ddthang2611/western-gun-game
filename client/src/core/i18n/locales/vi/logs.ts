@@ -90,7 +90,7 @@ export const LOGS_VI: Record<string, string> = {
   PEDRO_RAMIREZ_DRAW: "{actor} kích hoạt [Pedro Ramirez]: rút {card} từ chồng bài bỏ.",
   JESSE_JONES_STEAL: "{actor} kích hoạt [Jesse Jones]: cướp lá đầu từ {target}.",
   PAT_BRENNAN_STEAL: "{actor} kích hoạt [Pat Brennan]: cướp {card} của {target}.",
-  VULTURE_SAM_SCAVENGED: "{actor} kích hoạt [Vulture Sam]: thu toàn bộ {count} lá{fromPart}.",
+  VULTURE_SAM_SCAVENGED: "{actor} kích hoạt [Vulture Sam]: thu {count} lá{fromPart}.",
   GREG_DIGGER_HEALED: "{actor} kích hoạt [Greg Digger]: hồi {healedAmount} máu.",
   HERB_HUNTER_DRAW: "{actor} kích hoạt [Herb Hunter]: rút {drawnCount} lá bài.",
   SUZY_LAFAYETTE_TRIGGERED: "{actor} kích hoạt [Suzy Lafayette]: rút 1 lá khi hết bài.",

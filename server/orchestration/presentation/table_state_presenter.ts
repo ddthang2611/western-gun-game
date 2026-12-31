@@ -264,6 +264,25 @@ export function buildTableState(
       }
     : null;
 
+  const mappedVultureSamSplit = snapshot.pendingVultureSamSplit
+    ? {
+        victimId: snapshot.pendingVultureSamSplit.victimId,
+        victimName:
+          nameById.get(snapshot.pendingVultureSamSplit.victimId) ||
+          snapshot.pendingVultureSamSplit.victimName ||
+          "Unknown",
+        currentPickerId: snapshot.pendingVultureSamSplit.currentPickerId,
+        pickerOrder: [...snapshot.pendingVultureSamSplit.pickerOrder],
+        handCount: snapshot.pendingVultureSamSplit.handCount,
+        tableCards: snapshot.pendingVultureSamSplit.tableCards.map((entry) => ({
+          area: entry.area,
+          card: mapClientCard(entry.card),
+          judgementType: entry.judgementType,
+        })),
+        remainingCount: snapshot.pendingVultureSamSplit.remainingCount,
+      }
+    : null;
+
   const hostName = hostId ? nameById.get(hostId) : undefined;
   const activeSkillDefs = mySimPlayer
     ? SkillRegistry.getActiveDefinitions(mySimPlayer, simState)
@@ -368,6 +387,7 @@ export function buildTableState(
     pendingBrawlPick: mappedBrawlPick,
     pendingLuckyDukePick: mappedLuckyDukePick,
     pendingElGringoPick: mappedElGringoPick,
+    pendingVultureSamSplit: mappedVultureSamSplit,
     gameOver: snapshot.gameOver || null,
     matchPaused,
     turnTimer: turnTimer ?? null,

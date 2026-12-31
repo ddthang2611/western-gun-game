@@ -2,6 +2,7 @@ import { GameEngine } from "../../engine/game_engine";
 import { DomainEvent, PlayerCommand } from "../../engine/types/actions";
 import { InteractManager } from "../../engine/rules/interact/interact_manager";
 import { SkillHooks } from "../../engine/rules/interact/skill_hooks";
+import { VultureSamDualScavenge } from "../../engine/rules/interact/special/vulture_sam_dual_scavenge";
 import { getAllEquippedCards, pickFirstTargetCard } from "../../engine/core/utils/inventory";
 
 export class InactivityTimeoutService {
@@ -80,6 +81,15 @@ export class InactivityTimeoutService {
         if (res.success) {
           mutated = true;
           if (res.events?.length) collectedEvents.push(...res.events);
+        }
+      } else if (head?.type === "VULTURE_SAM_DUAL_SCAVENGE") {
+        const fallbackCmd = VultureSamDualScavenge.buildTimeoutCommand(head);
+        if (fallbackCmd) {
+          const res = engine.handleCommand(fallbackCmd);
+          if (res.success) {
+            mutated = true;
+            if (res.events?.length) collectedEvents.push(...res.events);
+          }
         }
       } else if (head && "storePool" in head) {
         const pickerId = head.draftOrder?.[head.currentPickerIndex];

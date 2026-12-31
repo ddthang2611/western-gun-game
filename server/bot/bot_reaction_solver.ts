@@ -331,6 +331,60 @@ export function solveActiveChain(
     };
   }
 
+  if (snapshot.pendingVultureSamSplit?.currentPickerId === botId) {
+    const split = snapshot.pendingVultureSamSplit;
+    const myIdx = split.pickerOrder.indexOf(botId);
+    const nextPickerId =
+      split.pickerOrder.length > 1 && myIdx !== -1
+        ? split.pickerOrder[(myIdx + 1) % split.pickerOrder.length]
+        : undefined;
+    const nextPicker = nextPickerId ? getPlayerById(snapshot, nextPickerId) : undefined;
+    const nextIsEnemy = Boolean(nextPicker && computeHostility(nextPicker, ctx) > 25);
+
+    let bestEntry = split.tableCards[0];
+    let bestScore = -Infinity;
+    for (const entry of split.tableCards) {
+      let score = evaluateKeepValue(entry.card, ctx);
+      if (nextIsEnemy && nextPicker) {
+        score += estimateDenyBonus(entry.card, nextPicker) * 0.35;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestEntry = entry;
+      }
+    }
+
+    if (bestEntry && (split.handCount === 0 || bestScore >= 42)) {
+      return {
+        playerId: botId,
+        type: "SELECT_STOLEN_CARD",
+        targetPlayerId: split.victimId,
+        targetArea: bestEntry.area,
+        targetCardId: bestEntry.card.id,
+      };
+    }
+
+    if (split.handCount > 0) {
+      return {
+        playerId: botId,
+        type: "SELECT_STOLEN_CARD",
+        targetPlayerId: split.victimId,
+        targetArea: "HAND",
+      };
+    }
+
+    if (bestEntry) {
+      return {
+        playerId: botId,
+        type: "SELECT_STOLEN_CARD",
+        targetPlayerId: split.victimId,
+        targetArea: bestEntry.area,
+        targetCardId: bestEntry.card.id,
+      };
+    }
+    return null;
+  }
+
   if (snapshot.pendingBrawlPick?.actorPlayerId === botId) {
     const targetId = snapshot.pendingBrawlPick.currentTargetId;
     const target = getPlayerById(snapshot, targetId);

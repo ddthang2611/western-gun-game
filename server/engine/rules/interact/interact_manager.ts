@@ -3,6 +3,7 @@ import { EngineCard } from "../../types/cards";
 import { PlayerCommand, CommandResult, DomainEvent } from "../../types/actions";
 import { DeckManager } from "../../core/deck/deck_manager";
 import { DraftStore } from "./handlers/draft_store";
+import { VultureSamDualScavenge } from "./special/vulture_sam_dual_scavenge";
 import { ActiveSkills } from "./handlers/active_skills";
 import { ReactionResolver } from "./reaction_resolver";
 import { CardExecutionPipeline } from "./card_execution_pipeline";
@@ -92,6 +93,9 @@ export class InteractManager {
     }
     if (head && head.type === "EL_GRINGO_PICK") {
       return DraftStore.handleElGringoSelect(state, player);
+    }
+    if (head && head.type === "VULTURE_SAM_DUAL_SCAVENGE") {
+      return VultureSamDualScavenge.handleSelect(state, player, command, deckManager);
     }
     if (!command.cardId) {
       return { success: false, message: "Card ID required to pick." };

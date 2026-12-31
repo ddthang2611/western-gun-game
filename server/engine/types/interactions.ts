@@ -97,8 +97,31 @@ export interface ElGringoPickState {
   remainingSteals: number;
 }
 
+export type VultureSamBufferArea = "EQUIPMENT" | "GREEN" | "JUDGEMENT";
+
+export interface VultureSamBufferCard {
+  area: VultureSamBufferArea;
+  card: EngineCard;
+  judgementType?: "JAIL" | "DYNAMITE";
+}
+
+export interface VultureSamDualScavengeState {
+  type: "VULTURE_SAM_DUAL_SCAVENGE";
+  victimId: string;
+  victimName: string;
+  handPool: EngineCard[];
+  tablePool: VultureSamBufferCard[];
+  pickerOrder: string[];
+  currentPickerIndex: number;
+  claimedCounts: Record<string, number>;
+  deferredSheriffPenalty?: {
+    killerId: string;
+  };
+}
+
 export type PendingInteraction =
   | GeneralStoreDraftState
   | BrawlCardPickState
   | LuckyDukePickState
-  | ElGringoPickState;
+  | ElGringoPickState
+  | VultureSamDualScavengeState;

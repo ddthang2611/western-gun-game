@@ -64,6 +64,7 @@ export const EMPTY_LIVE_TABLE: TableState = {
   pendingBrawlPick: null,
   pendingLuckyDukePick: null,
   pendingElGringoPick: null,
+  pendingVultureSamSplit: null,
   gameOver: null,
   activeEvent: null,
   matchPaused: false,
@@ -232,6 +233,7 @@ export function deriveBaseTableContext(params: {
         state.pendingBrawlPick ||
         state.pendingLuckyDukePick ||
         state.pendingElGringoPick ||
+        state.pendingVultureSamSplit ||
         state.pendingTurnStartChoice ||
         state.pendingPhase1Choice
     );

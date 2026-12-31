@@ -11,6 +11,7 @@ import { PendingReaction } from "../../types/interactions";
 import { DeckManager } from "../../core/deck/deck_manager";
 import { SeatManager } from "../../core/board/seat_manager";
 import { SkillHooks } from "../interact/skill_hooks";
+import { VultureSamDualScavenge } from "../interact/special/vulture_sam_dual_scavenge";
 import { EventRevealContext, EventRuleRegistry } from "./event_rule_registry";
 import { ExpansionManifestRegistry } from "../expansions/expansion_manifest";
 import { ArenaChainManager } from "../../core/arena/arena_chain_manager";
@@ -377,34 +378,31 @@ export class EventEngine {
     events: DomainEvent[]
   ): { extraTurnGranted: boolean; pendingInteraction?: boolean } {
     if (player.isGhost) {
-      DeckManager.discardCardsWithRule(state, player.handCards, "EVENT_CLEANUP");
+      const ghostHand = [...player.handCards];
+      const ghostTable = VultureSamDualScavenge.collectTableCards(player);
+
       player.handCards = [];
-
-      DeckManager.discardCardsWithRule(
-        state,
-        getAllEquippedCards(player),
-        "EVENT_CLEANUP"
-      );
       player.equipments = { extras: [] };
-
-      DeckManager.discardCardsWithRule(
-        state,
-        player.greenCards.map((g) => g.card),
-        "EVENT_CLEANUP"
-      );
       player.greenCards = [];
-
-      DeckManager.discardCardsWithRule(
-        state,
-        player.judgements.map((j) => j.card),
-        "EVENT_CLEANUP"
-      );
       player.judgements = [];
 
       player.isGhost = false;
       player.isDead = true;
       player.hp = 0;
       state.vendettaExtraTurnUsed = false;
+
+      if (ghostHand.length > 0) {
+        DeckManager.discardCardsWithRule(state, ghostHand, "EVENT_CLEANUP");
+      }
+
+      const scavengeRes = VultureSamDualScavenge.distribute(
+        state,
+        player,
+        [],
+        ghostTable,
+        events,
+        { discardReason: "EVENT_CLEANUP" }
+      );
 
       events.push(
         createDomainEvent("EVENT_GHOST_TOWN_EXIT", {
@@ -413,7 +411,10 @@ export class EventEngine {
         })
       );
 
-      return { extraTurnGranted: false };
+      return {
+        extraTurnGranted: false,
+        pendingInteraction: scavengeRes.pendingInteractive,
+      };
     }
 
     const rule = EventRuleRegistry.getRule(state.activeEvent?.effectCode);

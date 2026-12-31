@@ -204,6 +204,30 @@ export class BotRunner {
       };
     }
 
+    if (snap.pendingVultureSamSplit) {
+      if (snap.pendingVultureSamSplit.currentPickerId !== botId) return null;
+      const split = snap.pendingVultureSamSplit;
+      if (split.tableCards.length > 0) {
+        const entry = split.tableCards[0];
+        return {
+          playerId: botId,
+          type: "SELECT_STOLEN_CARD",
+          targetPlayerId: split.victimId,
+          targetArea: entry.area,
+          targetCardId: entry.card.id,
+        };
+      }
+      if (split.handCount > 0) {
+        return {
+          playerId: botId,
+          type: "SELECT_STOLEN_CARD",
+          targetPlayerId: split.victimId,
+          targetArea: "HAND",
+        };
+      }
+      return null;
+    }
+
     if (snap.pendingBrawlPick) {
       if (snap.pendingBrawlPick.actorPlayerId !== botId) return null;
       const target = snap.players.find(

@@ -13,6 +13,10 @@ import {
 } from "../../types/state";
 import { ArenaChainManager } from "../arena/arena_chain_manager";
 import { SkillHooks } from "../../rules/interact/skill_hooks";
+import {
+  VultureSamDualScavenge,
+  type VultureSamDualScavengeSnapshot,
+} from "../../rules/interact/special/vulture_sam_dual_scavenge";
 import type {
   LuckyDukeReason,
   PendingInteraction,
@@ -137,6 +141,7 @@ export interface SanitizedGameState {
   pendingBrawlPick: BrawlPickSnapshot | null;
   pendingLuckyDukePick: LuckyDukePickSnapshot | null;
   pendingElGringoPick: ElGringoPickSnapshot | null;
+  pendingVultureSamSplit: VultureSamDualScavengeSnapshot | null;
   gameOver?: {
     winner: string | null;
     message: string;
@@ -284,6 +289,11 @@ export class FogOfWarFilter {
           }
         : null;
 
+    const pendingVultureSamSplit: VultureSamDualScavengeSnapshot | null =
+      headChain && headChain.type === "VULTURE_SAM_DUAL_SCAVENGE"
+        ? VultureSamDualScavenge.projectSnapshot(headChain)
+        : null;
+
     let pendingCharacterSelect: SanitizedPendingCharacterChoice | null = null;
     if (state.matchPhase === "CHARACTER_SELECT") {
       const entry = state.pendingCharacterSelect.get(targetPlayerId);
@@ -383,6 +393,12 @@ export class FogOfWarFilter {
           remainingSteals: entry.remainingSteals,
         };
       }
+      if (entry.type === "VULTURE_SAM_DUAL_SCAVENGE") {
+        return {
+          type: entry.type,
+          ...VultureSamDualScavenge.projectSnapshot(entry),
+        };
+      }
       return entry;
     });
 
@@ -432,6 +448,7 @@ export class FogOfWarFilter {
       pendingBrawlPick,
       pendingLuckyDukePick,
       pendingElGringoPick,
+      pendingVultureSamSplit,
       gameOver: state.gameOver,
     };
   }

@@ -384,6 +384,22 @@ export function useTableModalActions({
     });
   }, [modalGates.elGringoAttacker, onSendLiveCommand, showLockedNotice, vm.isTurnLocked]);
 
+  const handleConfirmVultureSamSplit = useCallback(
+    (chosen: SelectedTargetCard) => {
+      if (vm.isTurnLocked) {
+        showLockedNotice();
+        return;
+      }
+      if (!modalGates.vultureSamSplit) return;
+      onSendLiveCommand("SELECT_STOLEN_CARD", {
+        targetPlayerId: modalGates.vultureSamSplit.victimId,
+        targetArea: mapRegionToTargetArea(chosen.region),
+        targetCardId: chosen.cardId,
+      });
+    },
+    [modalGates.vultureSamSplit, onSendLiveCommand, showLockedNotice, vm.isTurnLocked]
+  );
+
   const handleReturnToLobby = useCallback(() => {
     if (!isMock) {
       onSendLobbyReset();
@@ -428,6 +444,7 @@ export function useTableModalActions({
     handleConfirmBrawlPick,
     handleLuckyDukePick,
     handleConfirmElGringoPick,
+    handleConfirmVultureSamSplit,
     handleReturnToLobby,
     handleCloseCombatLog,
   };

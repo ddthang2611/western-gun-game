@@ -117,6 +117,7 @@ export class BotDecisionEngine {
     const hasAnyActiveChain = Boolean(
       snapshot.pendingLuckyDukePick ||
         snapshot.pendingElGringoPick ||
+        snapshot.pendingVultureSamSplit ||
         snapshot.pendingBrawlPick ||
         snapshot.generalStore
     );
